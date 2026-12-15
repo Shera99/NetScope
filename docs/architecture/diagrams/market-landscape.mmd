@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph L1["Слой 1: логика BGP, табличные"]
+    BT["bgp.tools"]
+    HE["HE BGP Toolkit"]
+    RS["RIPEstat"]
+    CA["CAIDA AS Rank"]
+    QR["Qrator Radar"]
+    CR["Cloudflare Radar"]
+  end
+  subgraph L2["Слой 2: измерения и observability"]
+    TE["ThousandEyes"]
+    KT["Kentik"]
+    CP["Catchpoint"]
+    PP["PingPlotter"]
+    OB["Obkio"]
+    GP["Globalping"]
+    AT["RIPE Atlas"]
+  end
+  subgraph L3["Слой 3: карты физической инфраструктуры"]
+    TG["TeleGeography"]
+    IP["Infrapedia"]
+    DM["Datacentermap"]
+    KM["map.kmcd.dev"]
+  end
+  PDB["PeeringDB: справочник сетей и IXP"]
+  NS["NetScope: маршрут A к B, kind, provenance, confidence"]
+  L1 -->|"логический путь, AS"| NS
+  L2 -->|"измеренный путь, MTR"| NS
+  L3 -->|"площадки и кабели, при G0-6"| NS
+  OSM["OSM telecom: ЦОД и станции высадки, неполно"] -->|"слой A, класс open-osm, ODbL"| NS
+  PDB -->|"IXP и площадки, после grant"| NS

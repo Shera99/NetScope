@@ -1,0 +1,23 @@
+flowchart LR
+    subgraph sg_terms ["Условия источника"]
+        lp["license_profile<br/>internal_use_allowed, display_scope,<br/>tile_distribution, export_allowed,<br/>retention_max_days, terminable"]
+        lg["license_grant<br/>письменное разрешение: область,<br/>оператор, срок, review_at"]
+        prodmode["Режим продукта<br/>community или commercial"]
+        operator["Статус оператора<br/>gate G0-1"]
+    end
+    watch["license watch<br/>URL, редакция, checksum"]
+    revoke["Отзыв или истечение grant"]
+    eff{"Эффективная политика<br/>профиль ∩ grants ∩ режим ∩ оператор"}
+    lp --> eff
+    lg --> eff
+    prodmode --> eff
+    operator --> eff
+    watch -->|"условия изменились"| eff
+    revoke --> eff
+    eff -->|"none"| etlBlock["ETL не загружает источник"]
+    eff -->|"qa_only"| qaZone["Только qa_pdb или qa_caida<br/>наружу — агрегаты качества"]
+    eff -->|"pipeline"| calc["Вычисления prod<br/>значение несёт source_set"]
+    calc --> check{"Класс вывода входит<br/>в display_scope всех предков?"}
+    check -->|"да"| pub["Публичный вывод<br/>per_object: карточки, маршруты<br/>aggregate<br/>bulk: PMTiles, списки, экспорт"]
+    check -->|"нет"| deny["null + SOURCE_NOT_DISPLAYABLE<br/>запись в audit"]
+    eff -->|"источник снят"| runbook["Runbook отзыва<br/>тайлы ≤ 4 ч<br/>источник целиком ≤ 1 рабочий день"]

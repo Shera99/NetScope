@@ -1,0 +1,28 @@
+flowchart LR
+    subgraph SRC["Источники и лицензионные уровни"]
+        RIS["RIS и RouteViews MRT<br/>уровень A, 60 + 40 сессий"]
+        REF["IX-F allowlist, iptoasn,<br/>GeoNames, DB-IP Lite"]
+        GP["Globalping MTR, 3 probes<br/>уровень B, письмо G0-2"]
+    end
+    subgraph CORE["NetScope: modular monolith, PostgreSQL 18 + PostGIS"]
+        RIB["RIB-вид на версию<br/>не реже раза в 8 ч"]
+        SUBS["Конечные точки и подстановка<br/>S0–S4 и L0–L5"]
+        GEO["Геопроекция, профиль MVP<br/>диск rtt_bound не больше 300 км"]
+        CONF["Confidence и representativeness<br/>считает API"]
+        LIC["Политика лицензий D-29<br/>source_set, fail-closed"]
+    end
+    subgraph OUT["Ответ API: конверт PathObservation"]
+        LO["kind = logical_observed<br/>1a, схематичная дуга"]
+        ME["kind = measured<br/>1b, диски и список hop'ов"]
+        PH["kind = physical_inferred<br/>резерв, Phase 1.5"]
+        CMP["compare до 8 маршрутов<br/>только через projection"]
+    end
+    RIS --> RIB --> SUBS
+    REF & GP --> SUBS
+    SUBS --> LO & ME
+    REF & GP --> GEO
+    GEO --> ME
+    CONF --> LO & ME
+    LIC -.-> LO & ME
+    LO & ME --> CMP
+    PH -.->|"не в MVP"| CMP

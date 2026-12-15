@@ -1,0 +1,20 @@
+flowchart TD
+  Norm["Норма: full"]
+  Red["Клиент: reduced<br/>pixelRatio не выше 1,5, без antialias,<br/>упрощённая геометрия, top-N вдвое"]
+  Tab["Клиент: table-only<br/>нет WebGL2 или потерян контекст"]
+  Adm["Сервер: admission control<br/>оценка ожидания больше 60 с"]
+  Prov["Измерения: 429 провайдера<br/>снижение скорости, под-бакет снимается первым"]
+  Kill["Измерения: kill-switch<br/>measured выключен"]
+  Reb["Данные: DATA_REBUILDING<br/>маршруты недоступны, остальное работает"]
+  Ro["Платформа: origin недоступен<br/>карта и тайлы работают, баннер"]
+  Atlas["BGP-атлас<br/>только logical_observed"]
+
+  Norm -->|"выбор пользователя; автопереход по frame time после замеров SP-04"| Red
+  Red --> Tab
+  Norm -->|"нет WebGL2"| Tab
+  Norm --> Adm
+  Adm --> Prov
+  Prov --> Kill
+  Kill --> Atlas
+  Norm --> Reb
+  Reb --> Ro

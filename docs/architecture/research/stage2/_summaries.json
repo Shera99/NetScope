@@ -1,0 +1,1137 @@
+[
+ {
+  "key": "architect",
+  "model": "opus",
+  "report": "docs/architecture/research/stage2/architect.md",
+  "verdict_counts": {
+   "REFUTED": 1,
+   "PARTIALLY": 2,
+   "CONFIRMED": 20,
+   "UNVERIFIABLE": 2
+  },
+  "corrections_needed": 9,
+  "changes_made": "1) Lambda: «≤900 с» заменено на «до 1 800 с, Managed Instances async до 5 400 с, MicroVMs до 8 ч». Отказ от serverless теперь обоснован моделью FaaS без состояния; D4 для serverless 1→2, итог 3,40→3,50, порядок стилей не изменился. Уточнён CPU Workers: по умолчанию 30 с. 2) BGP-таблица: убрана привязка «07.2026»; добавлены данные CIDR Report на 2026-12-14 (1 094 366 IPv4, 270 190 IPv6, 80 187 AS) и APNIC на конец 2025 года; снимок RIB пересчитан на 1,4 млн префиксов. 3) Оценка 57%: добавлены 2019 год, 72,3% для пяти проектов и оговорка, что слепое пятно ≠ 43% (раздел 1, FR-ANL-05, 3.4.4). 4) Cloudflare Radar: [S]→[V], источник перенесён в официальные. 5) RouteViews: интервалы 2 ч / 15 мин подтверждены листингами архива, [V] — вердикт оспорен. Commercial Terms найдены: атрибуция, логотип, шаблонный текст, отзывно. 6) Atlas: потолок назван пределом расхода; добавлены переводы кредитов, квота LIR (≈555 one-off/сутки) и разрешение по ст. 4.5. 7) Публичность Atlas: настройка измерения против ст. 8.3 и 4.6. 8) IPinfo Lite: разобран ShareAlike по разделу 4 CC BY-SA 4.0, предусмотрен отдельный набор и запрет массовых выгрузок. 9) Globalping: «вероятно, да» → [U]. 10) Учтены пропущенные факты: MaxMind EULA 2026-02-12 (license watch), RIS Live (аутентификация, отключение медленных клиентов, буфер и переподключение в роли stream), атрибуция RIS и RouteViews в интерфейсе и API, PeeringDB, TeleGeography (встраивание запрещено). 11) Mapbox и определение test в Globalping подняты до [V]. 12) Обновлены R1, R3, R5, R6, разделы 2, 5, 6, 7 и статус. Добавлен раздел 8 с таблицей «Было/Стало» и четырьмя оспоренными или уточнёнными вердиктами.",
+  "executive_summary": "Главные драйверы NetScope — достоверность и лицензии, а не масштаб. Три класса маршрутов (логический BGP, измеренный traceroute, физическая реконструкция) закрепляются в единой модели PathObservation. Обязательные поля: kind, granularity, vantage_point, observed_at, provenance, confidence. Большинство источников ограничивают коммерческое использование: RIPEstat, Atlas, PeeringDB, CAIDA, TeleGeography, GeoLite, Radar (CC BY-NC). RIS и RouteViews разрешены для коммерции, но только с атрибуцией и отзывно. У IPinfo Lite есть ShareAlike для производных баз. Поэтому архитектура должна быть license-aware: профили лицензий, генерация атрибуции, license watch, режимы community и commercial. Измерения — дефицитный ресурс. Потолок Atlas 1 млн кредитов в сутки ограничивает расход, а не доход, а коммерческое использование требует разрешения RIPE NCC. Рекомендован гибрид: modular monolith с runtime-ролями api/ingest/measure/tiles (stream — в Phase 2) и статические тайлы через CDN. Оценки стилей: гибрид 4,25, монолит 3,75, serverless 3,50, микросервисы 3,40. После исправления лимитов Lambda (теперь до 30 мин) serverless отклонён из-за модели FaaS без состояния, а не из-за таймаута. Нужен Phase 0 из 9 spikes; go/no-go решают SP-01 (лицензии), SP-02 (экономика измерений) и SP-04 (mobile). По итогам проверки фактов исправлено 13 пунктов и учтено 6 пропущенных фактов. Оспорен вердикт по интервалам RouteViews: теперь [V] по листингам архива.",
+  "recommendations": [
+   {
+    "topic": "Архитектурный стиль (ADR-001)",
+    "recommendation": "Гибрид: modular monolith с runtime-ролями api/ingest/measure/tiles (stream — в Phase 2); слои карты отдаются статическими тайлами из object storage через CDN.",
+    "rationale": "Лучшая взвешенная оценка, 4,25/5. Тяжёлые нагрузки и ключи провайдеров изолированы, а стоимость остаётся как у монолита. Путь эволюции понятен, триггеры выделения сервисов заданы.",
+    "alternatives_rejected": "Микросервисы (3,40) — эксплуатация не по силам 2–5 инженерам. Serverless (3,50; после исправления лимитов Lambda поднят с 3,40) — FaaS без состояния не подходит для круглосуточного WebSocket RIS Live и графа AS в памяти. Чистый монолит (3,75) — риск для p95 и секретов.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Каноническая модель маршрута (ADR-002)",
+    "recommendation": "PathObservation с обязательными kind (LOGICAL_OBSERVED / LOGICAL_INFERRED / MEASURED / PHYSICAL_INFERRED / PROJECTION), granularity, vantage_point, observed_at, provenance, confidence. Маршруты разных классов сравниваются только через проекции на общий уровень детализации.",
+    "rationale": "Ключевое доменное правило ТЗ становится проверяемым: контрактные тесты и визуальная регрессия.",
+    "alternatives_rejected": "Несвязанные модели на каждый класс (сравнивать трудно); один «маршрут» без классов (нарушает ТЗ).",
+    "confidence": "high"
+   },
+   {
+    "topic": "License-aware архитектура (ADR-012)",
+    "recommendation": "Реестр источников с лицензионными профилями; провенанс на уровне набора и записи. Генератор атрибуции (логотип, ссылка, шаблонный текст) работает в интерфейсе и в API. Мониторинг изменений условий (license watch). Наборы под ShareAlike (IPinfo Lite) хранятся раздельно. Режимы community и commercial переключаются конфигурацией.",
+    "rationale": "Большинство источников ограничивают коммерцию [V]. RIS и RouteViews дают отзывную лицензию с обязательной атрибуцией [V]. MaxMind меняет EULA в одностороннем порядке (редакция 2026-02-12) [V]. По разделу 4 CC BY-SA 4.0 ShareAlike распространяется на нашу базу, если в неё включена существенная часть данных [V].",
+    "alternatives_rejected": "«Сначала сделать, потом разбираться» — риск переписать модель данных и потерять функции.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Объём маршрутов в MVP",
+    "recommendation": "В MVP: LOGICAL_OBSERVED, MEASURED (асинхронно, от ближайшего probe с явной подстановкой), PHYSICAL_INFERRED в базовой форме, PROJECTION. Кабели-кандидаты и LOGICAL_INFERRED переносятся в Phase 2 по итогам SP-05.",
+    "rationale": "Главное отличие продукта видно без алгоритмов с недоказанной точностью.",
+    "alternatives_rejected": "Только BGP (слабое отличие); полная физическая реконструкция в MVP (точность не доказать).",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Измерения (ADR-016)",
+    "recommendation": "Измерения асинхронные: политика целей, квоты, суточный бюджет, объединение запросов, кеш до 30 мин, абстракция провайдера (Atlas, Globalping), предупреждение о публичности. Ёмкость планировать по реально набранным кредитам (свои probes/anchor, спонсорство, переводы, квота LIR), а не по потолку 1 млн/сутки. Globalping в режиме commercial — только после прочтения ToS.",
+    "rationale": "Квоты и цены подтверждены [V]. Потолок ограничивает расход, а не доход [V]. Коммерческое использование Atlas — по разрешению, ст. 4.5 [V]. ToS Globalping не прочитан [U].",
+    "alternatives_rejected": "Синхронные измерения; свои probes в MVP (лишняя эксплуатация).",
+    "confidence": "high"
+   },
+   {
+    "topic": "Загрузка BGP (ADR-009)",
+    "recommendation": "Сначала пакетная загрузка снимков RIS и RouteViews (оба коммерчески допустимы при атрибуции), стриминг RIS Live — с Phase 2. Роль stream буферизует поток, переподключается и досинхронизирует пропуски из MRT updates. В синхронном пути пользователя — никаких внешних API.",
+    "rationale": "Цель свежести MVP ≤ 10 ч. Интервалы: RIS bview — 8 ч, updates — 5 мин; RouteViews RIB — 2 ч, updates — 15 мин [V]. RIS Live может ввести аутентификацию и отключает медленных клиентов [V].",
+    "alternatives_rejected": "Стриминг с первого дня — сложность без ценности для MVP.",
+    "confidence": "high"
+   },
+   {
+    "topic": "NFR как fitness functions",
+    "recommendation": "Принять целевые NFR из 3.3 как стартовые: p95 каталога ≤ 200 мс, логический маршрут ≤ 500 мс, LCP mobile p75 ≤ 2,5 с, доступность чтения 99,5%, бюджет ≤ €1 500/мес. Закрепить их в CI.",
+    "rationale": "Без измеримых целей технологии выбрать нельзя. Пороги CWV подтверждены [V].",
+    "alternatives_rejected": "Цели «как можно быстрее».",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Инфраструктура MVP (ADR-013, ADR-021)",
+    "recommendation": "В MVP без Kubernetes, отдельного брокера и графовой БД, пока spikes не покажут нужду; очередь на основе БД или outbox.",
+    "rationale": "Принципы ТЗ §12 и размер команды.",
+    "alternatives_rejected": "Брокер и оркестратор «на вырост».",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Phase 0",
+    "recommendation": "4–6 недель, 9 spikes; go/no-go решают SP-01 (лицензии, включая ToS Globalping, ShareAlike IPinfo и BY/BY-SA RouteViews), SP-02 (экономика и время измерений) и SP-04 (отрисовка на mobile).",
+    "rationale": "Три главных риска кабинетным исследованием не снять.",
+    "alternatives_rejected": "Сразу в разработку.",
+    "confidence": "high"
+   },
+   {
+    "topic": "История и аккаунты",
+    "recommendation": "Собирать историю (снимки, свои измерения, события) с MVP, интерфейс — в Phase 2. Минимальный аккаунт в MVP нужен для доступа к измерениям; анонимам — только чтение и кеш. API проектировать от контракта OpenAPI с MVP.",
+    "rationale": "Свои измерения задним числом не восстановить. Квоты на пользователя — главная защита от злоупотреблений.",
+    "alternatives_rejected": "История с Phase 2; анонимные измерения с лимитом по IP.",
+    "confidence": "medium"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "netscope-product-analyst",
+    "question": "Стартовый режим — community или commercial? Калибровка MAU/DAU. Приемлема ли подстановка ближайшего probe вместо точки A? Рассматривать ли членство в RIPE NCC (LIR) ради 1 млн кредитов Atlas в месяц (стоимость — [U])?"
+   },
+   {
+    "for_role": "netscope-infra-researcher",
+    "question": "Письменно подтвердить: PeeringDB AUP для публичной карты с платным тарифом; ToS Globalping; ShareAlike IPinfo Lite для API-ответов; расхождение ссылок BY и BY-SA на странице RouteViews; условия IPmap; действует ли ещё опция non-public измерений Atlas."
+   },
+   {
+    "for_role": "netscope-routing-engineer",
+    "question": "Отбор 50–100 vantage points (и проверка интервалов RIB/updates на выбранных коллекторах RouteViews); точность LOGICAL_INFERRED; SP-02 — сравнение Atlas и Globalping; семантика общих узлов (SP-08)."
+   },
+   {
+    "for_role": "netscope-data-engineer",
+    "question": "Размер снимков RIB при 1,4 млн префиксов × 100 vantage (SP-03); объём истории (SP-07); нужно ли колоночное хранилище в Phase 2."
+   },
+   {
+    "for_role": "netscope-backend-architect",
+    "question": "Языки с учётом библиотек MRT и BGP; очередь или outbox; доставка асинхронных результатов (SSE, WebSocket или polling); буфер и переподключение для роли stream."
+   },
+   {
+    "for_role": "netscope-frontend-architect",
+    "question": "Движок карты и подложка с учётом лицензии и цены (Mapbox: 50 тыс. загрузок бесплатно, далее $5 за 1 000); реалистичны ли бюджеты mobile из 3.3.3."
+   },
+   {
+    "for_role": "netscope-devops-engineer",
+    "question": "Хостинг с учётом цен 2026 года (Hetzner [U]); бюджет 3.3.6; хостинг своих probes или anchor; плановая проверка изменений условий источников (license watch)."
+   },
+   {
+    "for_role": "netscope-security-engineer",
+    "question": "TargetPolicy, квоты, защита от SSRF (S-09, S-10); публичность измерений Atlas (ст. 8.3) и GDPR; ключи провайдеров только в роли measure."
+   }
+  ],
+  "risks": [
+   "AR-01: лицензии блокируют коммерческое использование (RIPEstat, Atlas, PeeringDB, CAIDA, TeleGeography, GeoLite, Radar); даже разрешённые RIS и RouteViews дают лишь отзывную лицензию",
+   "AR-02: ожидание «маршрута из моей точки A» невыполнимо, продукт могут счесть неточным",
+   "AR-03: низкая точность физической реконструкции вводит в заблуждение",
+   "AR-04: кредиты Atlas — предел расхода, а не доход; коммерческое использование требует разрешения RIPE NCC; ToS Globalping не прочитан",
+   "AR-05: бесплатные источники без SLA меняют условия в одностороннем порядке (RIPEstat 429 с 09.2025, MaxMind EULA 2026-02-12, у RIS Live может появиться аутентификация)",
+   "AR-06: производительность карты на mobile при большом числе линий",
+   "AR-07: взрывной рост объёма BGP-снимков и истории (≈1,4 млн префиксов на 2026-12)",
+   "AR-08: платформу используют как сканер, есть риск потерять доступ к Atlas",
+   "AR-09: охват ТЗ не по силам 2–5 инженерам",
+   "AR-10: рост цен на хостинг (Hetzner 2026, точные цены [U])",
+   "AR-11: ShareAlike IPinfo Lite может распространиться на производные наборы при массовой выгрузке",
+   "AR-14: невидимые AS-связи (данные 2019 года: видно ≤57–72% известных) искажают анализ отказов; подавать результат как «нижнюю оценку»"
+  ]
+ },
+ {
+  "key": "infra",
+  "model": "opus",
+  "report": "docs/architecture/research/stage2/infra.md",
+  "verdict_counts": {
+   "CONFIRMED": 16,
+   "PARTIALLY": 7,
+   "UNVERIFIABLE": 3
+  },
+  "corrections_needed": 12,
+  "changes_made": "Добавлен раздел 8 «Исправления по итогам проверки фактов» (20 строк Было/Стало/Основание) и подраздел «Оспоренные вердикты» (7 пунктов). Исправлено:\n- TeleGeography — два датированных снимка (694/1 893 печатная карта 02.03.2026; 715/1 930 API 14.12.2026), ошибочная оценка «900–1 000» удалена, цена «не публикуется [V]»;\n- CIDR v6 — 38 365 → 38 401;\n- лимиты PeeringDB — дословная цитата и полная строка в таблице C;\n- IP2Location — два режима лицензии: CC-базы только по CC BY-SA, §5(c) и §5(b) — для прочих; исправлена собственная ошибка применения §3 и §5(b) к CC-базам;\n- RIPE ToS ст. 3.5 — полная цитата и ст. 2.2, «нет явного права» вместо «запрещено»;\n- CAIDA Public AUA — «молчит» в резюме и D.1; ITDK уточнён;\n- Cloudflare Radar — [V] только для API, остальное [S], чужие слои брать у первоисточников;\n- ODbL — оговорка о Produced Work в резюме и D.3;\n- AfTerFibre — понижен до [S]/[U], отложен, отмечен переезд домена;\n- ITU — общие условия некоммерческие [V], исключён из коммерческого контура;\n- NRO — [V] по первичному PDF, добавлен показатель «Assigned to RIRs» ≈130 837;\n- MaxMind — §6.1 ↔ CC BY-SA как открытый юридический вопрос;\n- RIS — уточнён объём разрешения по умолчанию;\n- PCH — уточнение о версии лицензии.\n\nРекомендации D.1 и D.2: добавлен уровень «Отложить до подтверждения». Добавлены риски R11–R12, строка «Юрист» и новые адресаты внешних писем, обновлены источники.\n\nОспорено: GeoNames (about.html прямо называет CC BY 4.0), Huston (статья доступна, 77 900 / 36 100), частично — IP2Location, TeleGeography, PeeringDB и формулировка о RIS.",
+  "executive_summary": "Главный риск NetScope — лицензии данных, а не технологии. Ключевые глобальные источники референса map.kmcd.dev не дают открытой лицензии для коммерции: AUP PeeringDB исключает «any other commercial application», сырые геоданные TeleGeography продаются по годовой лицензии без публичной цены, данные Radar API — CC BY-NC 4.0, PCH — CC BY-NC-SA. Master AUA CAIDA допускает только «commercial internal testing», а Public AUA о коммерции молчит. Объём TeleGeography: печатная карта 2026 года — 694 кабеля и 1 893 станции, живой API на 14.12.2026 — 715 кабелей и 1 930 landing points. Открытой глобальной наземной оптики нет. По итогам проверки фактов уточнено:\n- для IP2Location LITE базы DB1/DB11/ASN подчиняются только CC BY-SA 4.0, а п. 5(c) действует лишь для прочих LITE-баз;\n- отношение MaxMind EULA §6.1 к CC BY-SA — юридически открытый вопрос;\n- ITU по умолчанию некоммерческий;\n- лицензия AfTerFibre не подтверждена;\n- RIPE ToS ст. 3.5 не даёт явного права на редистрибуцию, но и не запрещает её.\n\nПолитика A/B/C сохраняется. Уровень A — открытые источники (RIR stats, iptoasn, IPinfo Lite, DB-IP Lite, GeoNames, Natural Earth, Wikidata, OSM отдельным слоем). Уровень B — нужно письменное разрешение (PeeringDB, CAIDA, RIPE IPmap). Уровень C — платно (TeleGeography). Добавлена категория «отложить до подтверждения лицензии».",
+  "recommendations": [
+   {
+    "topic": "Политика источников",
+    "recommendation": "Ввести реестр data_source (license_code, commercial_use, api_redistribution, share_alike, attribution_text) и трёхуровневую политику: A — брать сразу; B — письменное разрешение; C — платно. Добавить категорию «Отложить до подтверждения лицензии» (AfTerFibre; MaxMind для публичного показа). ETL блокирует источники с commercial_use='no'.",
+    "rationale": "Лицензии ключевых источников несовместимы с коммерцией без разрешения или оплаты; нужна прослеживаемость для атрибуции, ShareAlike и запрета реэкспорта.",
+    "confidence": "high",
+    "alternatives_rejected": "Единая слитая БД без происхождения записей — нарушает ODbL/AUP и не даёт Confidence Score."
+   },
+   {
+    "topic": "IXP и ЦОД (PeeringDB)",
+    "recommendation": "Перед стартом разработки отправить в PeeringDB письменный запрос: NetScope как инструмент анализа и troubleshooting, без bulk-реэкспорта, без poc, с атрибуцией. Синхронизация через peeringdb-py как staging и ETL в свою схему.",
+    "rationale": "Альтернатив с сопоставимым покрытием нет: PCH — NC; IXPDB — неясные условия; в OSM около 4,9 тыс. ЦОД без связей «сеть ↔ площадка».",
+    "confidence": "medium",
+    "alternatives_rejected": "PCH (CC BY-NC-SA), Infrapedia (not for resale), ATLAS (провенанс неизвестен)."
+   },
+   {
+    "topic": "Подводные кабели",
+    "recommendation": "Для коммерческого запуска заложить бюджет на TeleGeography Geocoded Data License (цена по запросу). Без бюджета — запуск без слоя кабелей или со слоем OSM с пометкой «incomplete». Публичные JSON submarinecablemap.com и старые GitHub-копии не использовать.",
+    "rationale": "Данные доступны только платным подписчикам; публичные эндпоинты не лицензированы, GitHub-копии — CC BY-NC-SA 3.0. В OSM около 3 % landing stations (62 из ≈1 900).",
+    "confidence": "high",
+    "alternatives_rejected": "Скрейпинг submarinecablemap.com; Wikidata (без геометрии); ITU (некоммерческое по умолчанию, кабели от TeleGeography)."
+   },
+   {
+    "topic": "IP-геолокация",
+    "recommendation": "По умолчанию IPinfo Lite (страна и ASN, CC BY-SA 4.0) + DB-IP Lite (город, CC BY 4.0). Резерв — IP2Location LITE DB11, только базы из CC-перечня (DB1/DB11/ASN). MaxMind GeoLite — только для внутренней аналитики до юридической оценки. Для хопов: geofeed → IXP-префикс → RIPE IPmap → hostname → DB-IP → страна RIR, с уровнем точности в UI.",
+    "rationale": "По §1(d) и §2 соглашения IP2Location CC-базы подчиняются только CC BY-SA 4.0, а §5(c) касается прочих LITE-баз. По MaxMind EULA §6.1 раскрытие допустимо только в рамках CC, а страница Commercial GeoLite относит показ к котировке — граница неясна.",
+    "confidence": "medium",
+    "alternatives_rejected": "IP2Location LITE DB3–DB9 (§5(c), §5(b)); MaxMind в публичном контуре без лицензии или юридического заключения."
+   },
+   {
+    "topic": "AS-связи и организации (CAIDA)",
+    "recommendation": "В MVP использовать CAIDA AS-rel и AS2Org после письменного подтверждения от data-info@caida.org. В Phase 2 — собственный вывод AS-связей из RIS (разрешение по умолчанию, в том числе для платных продуктов, при атрибуции) и RouteViews.",
+    "rationale": "Public AUA молчит о коммерции и даёт непередаваемую лицензию «only for» оговорённых целей. Запрет — интерпретация, поэтому письменное подтверждение снижает риск.",
+    "confidence": "medium",
+    "alternatives_rejected": "Cloudflare Radar API как источник AS-связей (CC BY-NC 4.0)."
+   },
+   {
+    "topic": "Геолокация инфраструктурных IP (RIPE IPmap)",
+    "recommendation": "Использовать API и ежедневные дампы IPmap после письменного ответа RIPE NCC (atlas@ripe.net).",
+    "rationale": "Ст. 3.5 ToS запрещает редистрибуцию, «unless permitted as part of» сервиса, а ст. 2.2 даёт приоритет условиям сервиса. Отдельных условий IPmap нет, значит явного права нет.",
+    "confidence": "medium",
+    "alternatives_rejected": "Базы «IP → город» для backbone — ненадёжны на core-IP."
+   },
+   {
+    "topic": "Share-alike и раздельное хранение",
+    "recommendation": "OSM, Overture и CC BY-SA-данные держать в отдельных слоях или таблицах, без построчного слияния с PeeringDB и TeleGeography. Атрибуция обязательна. Учесть право получателя Produced Work запросить данные и Derivative DB. До публичного API (Phase 3) — юридическая экспертиза.",
+    "rationale": "ODbL: публичная Derivative DB остаётся под ODbL. CC BY-SA 4.0: существенная часть базы в собственной БД делает её Adapted Material.",
+    "confidence": "high",
+    "alternatives_rejected": "Обогащение записей PeeringDB координатами OSM с отдачей наружу."
+   },
+   {
+    "topic": "Наземная оптика",
+    "recommendation": "Не обещать слой terrestrial fiber в MVP. В Phase 2+ — OSM-слой «community-mapped, incomplete» с confidence low. Региональные наборы (AfTerFibre) — только после подтверждения лицензии.",
+    "rationale": "Глобального открытого набора нет. ITU по умолчанию некоммерческий. Лицензия AfTerFibre видна только во вторичном источнике.",
+    "confidence": "high",
+    "alternatives_rejected": "ITU BBmaps (некоммерческие условия), Internet Atlas (академический доступ), Infrapedia."
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "netscope-product-analyst",
+    "question": "Будет ли NetScope коммерческим с первого дня? Есть ли некоммерческая редакция? Есть ли бюджет на TeleGeography Geocoded Data?"
+   },
+   {
+    "for_role": "netscope-principal-architect",
+    "question": "Принять ADR: политика уровней A/B/C с категорией «отложить до подтверждения», реестр data_source, запрет реэкспорта B/C через публичный API, юрист до Phase 3?"
+   },
+   {
+    "for_role": "юрист (через владельца продукта)",
+    "question": "(1) MaxMind: допускает ли CC BY-SA 4.0 в EULA §6.1 публичный показ «IP → местоположение» без Commercial License? (2) CAIDA Public AUA: допустимо ли коммерческое использование при молчании текста? (3) Граница Derivative Database (ODbL) и Adapted Material (CC BY-SA) для каноничной модели NetScope."
+   },
+   {
+    "for_role": "netscope-routing-engineer",
+    "question": "Можно ли в Phase 2 заменить CAIDA AS-rel собственным выводом из RIS и RouteViews? Подтвердить лицензию RouteViews (CC BY 4.0 у меня только [S])."
+   },
+   {
+    "for_role": "netscope-data-engineer",
+    "question": "Синхронизация PeeringDB (peeringdb-py как staging, без poc); ротация GeoLite через 30 дней; whitelist только CC-баз IP2Location (DB1/DB11/ASN); снимки с датой для слоя кабелей."
+   },
+   {
+    "for_role": "оркестратор / владелец продукта (внешние письма)",
+    "question": "Отправить запросы: PeeringDB (AUP), data-info@caida.org, atlas@ripe.net (IPmap), ixpdb-admin@euro-ix.net, sales@telegeography.com, APNIC Labs (aspop), NSRC (AfTerFibre), ITU BDT (BBmaps), MaxMind (публичный показ под бесплатной EULA)."
+   }
+  ],
+  "risks": [
+   "R1: PeeringDB не одобрит коммерческое использование — нет слоя IXP и ЦОД (fallback: IX-F JSON от IXP + OSM).",
+   "R2: нет бюджета на TeleGeography — нет легального слоя подводных кабелей.",
+   "R3: неверная трактовка share-alike (ODbL, CC BY-SA) при публичном API.",
+   "R4: изменение условий источников (MaxMind §9–10, RIS — отзываемое разрешение, IP2Location v1.1 — изменения через 30 дней после публикации).",
+   "R5: качество самодекларации PeeringDB и IX-F, неполнота OSM.",
+   "R6: ошибочная геолокация роутеров (MPLS, anycast, удалённый пиринг) — ложная физика маршрута.",
+   "R7: ограничения на публикацию карт критической инфраструктуры в отдельных юрисдикциях [U].",
+   "R8: устаревание данных (ITDK — лаг больше года, схематичная геометрия кабелей); объёмы TeleGeography дрейфуют между снимками.",
+   "R9: использование недокументированных JSON TeleGeography «по образцу» референса.",
+   "R10: персональные данные (PeeringDB poc, WHOIS) и GDPR.",
+   "R11: случайное использование IP2Location LITE вне CC-перечня (DB3–DB9) — попадание под §5(c) и §5(b).",
+   "R12: неясное соотношение MaxMind EULA §6.1 и CC BY-SA для публичного показа."
+  ]
+ },
+ {
+  "key": "routing",
+  "model": "opus",
+  "report": "docs/architecture/research/stage2/routing.md",
+  "verdict_counts": {
+   "CONFIRMED": 16,
+   "PARTIALLY": 7,
+   "UNVERIFIABLE": 1
+  },
+  "corrections_needed": 8,
+  "changes_made": "Исправлены разделы: Резюме (п. 2, 5, 6, 8), Метод, A.1–A.6, B.1, B.2, B.4, B.10, B.11, Часть C (потолок confidence по типу; правило «литературные цифры — не вероятности»), Часть D, рекомендации R2, R3, R4, R6, R10, R14, Риски 1–5 и 8, Открытые вопросы, Источники.\n\nСущественные правки:\n- Квоты Atlas переведены на официальную страницу UDM Quotas, лимит аккаунта — `max_daily_credits`.\n- Лимиты RIPEstat — со страницы Data API; добавлен запрет комбинирования.\n- Atlas: ToS v3.5 ст. 4.5 [V], default permission — [S/U]; исправлена трактовка ст. 10.2 → 4.6.\n- Globalping: прочитан ToS (публичность данных, запрет обхода лимитов, запрет security-тестирования, разделение consumer/business); обновлено число probes.\n- RouteScope перечитан по PDF: 70–88% — это совпадение длины пути, точное совпадение — 3–35%.\n- iPlane 70% атрибутирован IMC 2006.\n- Неполнота AS-графа — по ToN 2010 [V].\n- Hoiho: доля geohint 8,8%.\n- Даты Atlas, оговорки RouteViews (FRR) и Nautilus; ASPA — rev. -33.\n- RIS Live: `client=` и заготовка под токен.\n- Учтены 6 пропущенных фактов.\n\nДобавлен раздел «Исправления по итогам проверки фактов»: таблица из 23 строк и 5 оспоренных или уточнённых вердиктов (6, исправление 6, 16, 17, 10).",
+  "executive_summary": "Отчёт исправлен по итогам проверки фактов. Ключевой домен без изменений. «Путь между двумя произвольными IP» без probe рядом с A получить нельзя. Логический, измеренный и физический маршруты остаются разными сущностями. AS path наблюдается напрямую лишь у ~1,1% AS.\n\nГлавные поправки:\n1. Точность инференса AS-путей хуже, чем было указано. По PDF RouteScope «70–88%» — это совпадение длины пути при известном первом AS-хопе. Точное совпадение — 3–35%, данные 2003–2004. Поэтому в Confidence Score добавлен потолок по типу: инференс не выше Low. Инферированный путь показывается как набор кандидатов.\n2. Globalping остаётся основным on-demand провайдером. ToS (действует с 2026-11-06) коммерцию для business-пользователей не запрещает. Но результаты измерений публичны (§3), обход лимитов запрещён (§5), security-тестирование запрещено (§6.8).\n3. RIPE Atlas: по ToS v3.5, ст. 4.5, коммерция только с предварительного разрешения. Страница default permission отдаёт 404. Квоты UDM подтверждены официальной страницей, но лимит читается из `max_daily_credits`.\n4. RIPEstat запрещает и комбинирование с другими источниками.\n5. Неполнота AS-графа уточнена по ToN 2010 (теперь [V]). ASPA: rev. -33, IESG Evaluation.\n\nОспорено:\n- вердикт 6 — квоты Atlas есть на официальной странице;\n- исправление 6 (Hoiho → APNIC) — неприменимо;\n- вердикты 16 и 17 — частично, по тегам.",
+  "recommendations": [
+   {
+    "topic": "R1 Модель домена",
+    "recommendation": "Отдельные сущности measured / bgp_observed / inferred / physical_hypothesis с полем method; никаких гибридных линий без пометки",
+    "rationale": "Требование ТЗ; источники различаются по природе и точности",
+    "alternatives_rejected": "Единый Route без типа",
+    "confidence": "high"
+   },
+   {
+    "topic": "R2 BGP-данные в prod",
+    "recommendation": "Собственная RIB из RIS и RouteViews MRT плюс RIS Live (BGPKIT parser/broker; BGPStream запасной). Два независимых источника и локальный архив MRT. Обязательная атрибуция RIS и RV в UI, отчётах и экспорте. RIS Live — с параметром client= и заготовкой под токен",
+    "rationale": "Коммерция разрешена с атрибуцией, но разрешения RIS/RV отзывные; аутентификация RIS Live может появиться",
+    "alternatives_rejected": "RIPEstat как основной backend; bgp.tools/HE",
+    "confidence": "high"
+   },
+   {
+    "topic": "R3 RIPEstat",
+    "recommendation": "Только прототип и fallback; запросить письменное разрешение; sourceapp. Без разрешения данные RIPEstat не попадают в prod и не комбинируются с другими источниками",
+    "rationale": "ToS ст. 3.3 запрещает коммерцию, перераспространение и комбинирование в коммерческом продукте без письменного разрешения",
+    "alternatives_rejected": "Полный отказ (теряем быстрый старт)",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R4 On-demand traceroute",
+    "recommendation": "Globalping — основной (auth, credits, при росте — договорённость об увеличении лимитов). RIPE Atlas — fallback в коммерческом prod только после письменного разрешения RIPE NCC. Единый адаптер MeasurementProvider читает квоты из API (/v1/limits, max_daily_credits). До запуска — письменное подтверждение Globalping о показе результатов в платном продукте; фильтр целей из-за публичности измерений",
+    "rationale": "Globalping: 12 тыс. тестов/сутки бесплатно, коммерция для business не запрещена, но Measurement Data публичны (§3). Atlas: ToS v3.5 ст. 4.5 — предварительное разрешение",
+    "alternatives_rejected": "Своя сеть probes (Phase 3); NLNOG RING; измерения из браузеров пользователей ради суммарной квоты (риск нарушения ToS §5)",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R5 Подбор probe",
+    "recommendation": "Иерархия L0–L5 с явным уровнем в UI; без probe не показывать «измеренный» путь",
+    "rationale": "Фундаментальное ограничение traceroute",
+    "alternatives_rejected": "Probe «где угодно»",
+    "confidence": "high"
+   },
+   {
+    "topic": "R6 AS path",
+    "recommendation": "BGP_SELF → BGP_NEIGHBOR → inferred (valley-free с наблюдаемыми суффиксами) → traceroute-mapped как валидация; инферированный путь — как top-k кандидатов с потолком Low",
+    "rationale": "RouteScope (PDF): точное совпадение 3–35%, путь в наборе кандидатов 16–82%, 70–88% — только совпадение длины при известном первом хопе; данные 2003–2004",
+    "alternatives_rejected": "Чистая Gao-Rexford-симуляция; показ одного инферированного пути как «маршрута»",
+    "confidence": "high"
+   },
+   {
+    "topic": "R7 AS relationships",
+    "recommendation": "Собственный инференс AS-Rank на своих RIB; CAIDA и BGPKIT только для QA",
+    "rationale": "CAIDA AUA не даёт коммерцию; лицензия BGPKIT as2rel не указана",
+    "alternatives_rejected": "CAIDA в prod без разрешения",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R8 Геолокация хопов",
+    "recommendation": "Каскад IXP LAN → Hoiho → RTT feasibility → IPmap → geo-IP (prior); хранить радиус и метод",
+    "rationale": "Hoiho точен на хостнеймах с geohint, но geohint лишь у ~8,8% роутеров; geo-IP для роутеров ненадёжен (данные 2017)",
+    "alternatives_rejected": "Только MaxMind/GeoLite",
+    "confidence": "high"
+   },
+   {
+    "topic": "R9 Физический путь",
+    "recommendation": "Только для measured-путей; top-3 кабеля со скорингом в стиле Nautilus плюс латентная проверка; наземные участки — коридор",
+    "rationale": "Nautilus top-1 ≈77% на 328 отобранных линках; без traceroute гипотезы слишком слабые",
+    "alternatives_rejected": "Рисовать кабель по BGP-пути",
+    "confidence": "high"
+   },
+   {
+    "topic": "R10 Confidence Score",
+    "recommendation": "Взвешенное геометрическое среднее факторов плюс потолок по типу (inferred/гипотезы ≤ B); показывать score, weakest и coverage; литературные цифры не использовать как вероятности; калибровка в Phase 2",
+    "rationale": "Без потолка инференс получает ~0,66 (Medium), что противоречит опубликованной точности",
+    "alternatives_rejected": "Бинарный флаг; ML-модель в MVP",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R11–R13 Сравнение, latency, изменения",
+    "recommendation": "Jaccard + LCS по уровням; RTT min/p50/IQR, RTT_lb, inflation, без one-way; детектор изменений на RIS Live в Phase 2",
+    "rationale": "Простые объяснимые меры; физические ограничения; стоимость периодических измерений",
+    "alternatives_rejected": "Графовые ядра/embeddings; RTT/2 без оговорки; периодический traceroute для всех запросов",
+    "confidence": "high"
+   },
+   {
+    "topic": "R14 Failure analysis",
+    "recommendation": "Phase 3; state-graph valley-free; граф по многолетней истории updates; всегда метка «нижняя граница связности»",
+    "rationale": "Один снимок пропускает 10–20% связей Tier-1/2 и ≥85% связей контент-сетей (до 90% их peer-связей); история закрывает Tier-1 и c2p, но не peer (ToN 2010)",
+    "alternatives_rejected": "«Единственная точка отказа» без оговорок",
+    "confidence": "high"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Principal Architect",
+    "question": "Принять ли разделение measured / bgp_observed / inferred / physical_hypothesis как ядро доменной модели и потолок confidence по типу для инференса? Какой путь отчёта канонический: routing-engineer.md или routing.md?"
+   },
+   {
+    "for_role": "Security Engineer",
+    "question": "Как обращаться с публичностью целей и результатов в Globalping (всегда, ToS §3) и Atlas? Квоты на пользователя и анти-скан с учётом запрета security-тестирования (Globalping ToS §6.8)? Можно ли запускать измерения из браузера пользователя, учитывая запрет обхода лимитов (ToS §5)?"
+   },
+   {
+    "for_role": "Product Analyst",
+    "question": "Приемлем ли UX «нет probe рядом с A → нет измеренного пути» и предупреждение «цель измерения станет публичной»? Нужна ли функция «путь от меня»?"
+   },
+   {
+    "for_role": "Frontend Architect",
+    "question": "Как показать инферированный путь набором кандидатов? Как оформить обязательный блок атрибуции RIS и RouteViews в UI, отчётах и экспорте? Стиль линии = тип, прозрачность = confidence?"
+   },
+   {
+    "for_role": "Юрист / владелец продукта",
+    "question": "Письма: в RIPE NCC (RIPEstat с учётом комбинирования; Atlas — ст. 4.5 и актуальные условия default permission), в Globalping Limited (показ результатов в платном продукте, увеличение лимитов), в CAIDA (AUA), в bgp.tools (платный API)."
+   },
+   {
+    "for_role": "Infra Researcher",
+    "question": "Лицензия кабельных данных (landing points, RFS, владельцы) для коммерции; условия PeeringDB и PCH."
+   },
+   {
+    "for_role": "Data Engineer",
+    "question": "Горизонт хранения RIB и updates: для R14 нужна многолетняя история updates. Как её хранить и сжимать? Стенд для замера скорости RIS Live firehose."
+   },
+   {
+    "for_role": "Backend Architect",
+    "question": "Адаптер MeasurementProvider: квоты из API провайдеров (/v1/limits, max_daily_credits), отказ создания измерения как штатная ветка, кэш по (AS источника, /24 цели, TTL)."
+   },
+   {
+    "for_role": "Fact-checker",
+    "question": "Остаётся проверить: условия default permission Atlas (страница 404), лицензии IPmap, Hoiho, IHR, IODA, Team Cymru, первоисточники IMC 2006 (Madhyastha) и SIGMETRICS 2008 (PDF 403)."
+   }
+  ],
+  "risks": [
+   "Лицензионный: RIPEstat и RIPE Atlas — только с письменного разрешения RIPE NCC; CAIDA и Cloudflare Radar (NC) в продукт без договора нельзя. Globalping: коммерция разрешена, но явной лицензии на перераспространение результатов нет.",
+   "Разрешения RIS и RouteViews отзывные (RIS — «at any time», в том числе для всех сразу); митигирование — два BGP-источника и локальный архив MRT.",
+   "Атрибуция RIS и RouteViews — обязательное требование к UI, отчётам и экспорту; при нарушении лицензия отзывается.",
+   "Приватность: цели и результаты Globalping публичны всегда; у Atlas публичны по условию default permission; непубличные данные Atlas видны хостам probes и публичны в агрегате.",
+   "Злоупотребления: NetScope может стать прокси для сканирования. Globalping запрещает security-тестирование, нарушение пользователя ударит по аккаунту NetScope. Нужны квоты, запрет bogon/private-целей и дедуп.",
+   "Точность инференса AS-путей низкая: точное совпадение 3–35% на данных 2003–2004; современная точность не измерена.",
+   "Покрытие vantage points: Atlas ~4,3 тыс. AS, Globalping ~1,6 тыс. ASN. Для многих запросов будет только L4–L5 или вообще ничего.",
+   "Неполнота AS-графа (особенно peer-связей) делает failure analysis пессимистичной нижней границей.",
+   "Операционный: RIS Live без SLA и может ввести аутентификацию; квоты Atlas и Globalping персональны и меняются; ToS Globalping меняются «from time to time».",
+   "Артефакты traceroute: load balancing, MPLS-невидимость, third-party адреса, ICMP rate limiting."
+  ]
+ },
+ {
+  "key": "geospatial",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/geospatial.md",
+  "verdict_counts": {
+   "PARTIALLY": 6,
+   "CONFIRMED": 20,
+   "UNVERIFIABLE": 1
+  },
+  "corrections_needed": 11,
+  "changes_made": "Приняты все вердикты, оспоренных нет. PostGIS: ветка 3.7 (3.7.0 от 2026-10-30), R1 = 3.7.x, 3.6.4 допустим, 3.6.0 = 2025-09-01 по release notes. PeeringDB AUP переформулирован: запрещены воспроизведение, хранение и передача без разрешения, а не «любое коммерческое использование». Лицензия TeleGeography помечена [U] как критичный риск. R2: $0,015 сейчас и $0,0185 с 2027. Размер Protomaps z0–10 (~4 ГБ) помечен [E]. Таблица стоимости объявлена порядком величины. deck.gl cullMode уточнён: это умолчание GlobeView, а не требование GreatCircleLayer. Ссылка h3-pg заменена на postgis/h3-pg. Для martin cp указан вывод в MBTiles, вывод в pmtiles нужно проверить на стенде. Лимит тайла Tippecanoe 500 КБ подтверждён ([V]). Добавлен раздел «Исправления по итогам проверки фактов» с таблицей.",
+  "executive_summary": "Геомодель NetScope строится на трёх классах объектов с разной достоверностью координат: facility (точные), IXP и кабели (приблизительные), реконструированные маршруты. У каждой геометрии обязательны поля точности. PostGIS остаётся единым геохранилищем, но по итогам проверки рекомендуется актуальная ветка 3.7 (3.7.0 от 2026-10-30), а 3.6.4 допустима как обкатанная альтернатива. Статические слои малы (694 кабельные системы, около 5,9 тыс. facility), поэтому идут через Tippecanoe в PMTiles на R2/S3 с CDN. Динамические слои во второй фазе отдаёт Martin 2.x. Базовая карта: на MVP OpenFreeMap, в продакшене собственный Protomaps. Оценки стоимости self-host остаются порядком величины. Критичные лицензионные риски: PeeringDB запрещает хранение и воспроизведение без письменного разрешения, а лицензия на геометрию кабелей TeleGeography не подтверждена: известна только платная лицензия на датасет. Оба вопроса нужно закрыть до Stage 3.",
+  "recommendations": [
+   {
+    "topic": "Версия PostGIS",
+    "recommendation": "PostGIS 3.7.x (3.6.4 допустим), geometry(4326) плюс касты к geography",
+    "rationale": "3.7.0 вышла 2026-10-30 (PG 14–19); нужно проверить совместимость с h3 и pg_trgm",
+    "confidence": "high",
+    "alternatives_rejected": "geography везде; файловые GDAL-источники без БД"
+   },
+   {
+    "topic": "Статические слои",
+    "recommendation": "Tippecanoe → PMTiles → R2/S3 + CDN",
+    "rationale": "Слои малы и меняются редко, сервер тайлов не нужен",
+    "confidence": "high"
+   },
+   {
+    "topic": "Динамические слои",
+    "recommendation": "Martin v2.x поверх PostGIS function sources в Phase 2",
+    "rationale": "Активная разработка, Apache-2.0 или MIT",
+    "confidence": "medium",
+    "alternatives_rejected": "pg_tileserv, Tegola: активность не подтверждена"
+   },
+   {
+    "topic": "Базовая карта",
+    "recommendation": "MVP на OpenFreeMap, продакшен на собственном Protomaps PMTiles z0–10; OSM tile server не использовать",
+    "rationale": "Политика OSMF; платные тарифы дороги при росте. Оценка стоимости [E], порядок величины",
+    "confidence": "medium",
+    "alternatives_rejected": "MapTiler, Stadia, CARTO"
+   },
+   {
+    "topic": "Лицензии данных",
+    "recommendation": "Получить письменное разрешение PeeringDB и лицензию или альтернативу для кабелей TeleGeography до Stage 3; слой кабелей за feature-flag",
+    "rationale": "AUP запрещает хранение и воспроизведение без разрешения; лицензия на геометрию кабелей не подтверждена",
+    "confidence": "high"
+   },
+   {
+    "topic": "Линии и globe",
+    "recommendation": "Mercator по умолчанию, globe как переключатель; нативные слои MapLibre, deck.gl только при необходимости; Spike по линиям на globe",
+    "rationale": "GlobeView в deck.gl экспериментален; у GlobeView по умолчанию cullMode back",
+    "confidence": "medium"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Network Infrastructure Researcher",
+    "question": "Какая лицензия действует на геометрию кабелей TeleGeography и есть ли открытая альтернатива?"
+   },
+   {
+    "for_role": "Product / Business Analyst",
+    "question": "Допустим ли слой facility/IXP на PeeringDB при коммерческой модели и кто запрашивает письменное разрешение?"
+   },
+   {
+    "for_role": "DevOps",
+    "question": "Какая реальная нагрузка range-запросов на одну загрузку карты (Spike) и какой CDN-тариф?"
+   },
+   {
+    "for_role": "Principal Architect",
+    "question": "Выбрать PostGIS 3.7.x или 3.6.4 с учётом совместимости с PG и h3."
+   }
+  ],
+  "risks": [
+   "Критично: PeeringDB AUP: хранение и воспроизведение данных без письменного разрешения запрещены",
+   "Критично: лицензия на геометрию кабелей TeleGeography не подтверждена, коммерческое использование без договора недопустимо",
+   "Оценки стоимости self-host basemap — порядок величины, допущения не проверены",
+   "Globe-режим: ограничения MapLibre и deck.gl (culling, depth, heatmap), поведение длинных линий не проверено",
+   "OpenFreeMap без SLA",
+   "Совместимость PostGIS 3.7 с h3 и версией PG не проверена"
+  ]
+ },
+ {
+  "key": "backend",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/backend.md",
+  "verdict_counts": {
+   "CONFIRMED": 15,
+   "PARTIALLY": 6
+  },
+  "corrections_needed": 8,
+  "changes_made": "Добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (нет). Исправлено в тексте: источники и метки по потоку RIS; RIPEstat (8 параллельных запросов — [V], sourceapp, 429 — [U]); PeeringDB (150 ASN — рекомендация, интервал >=2 с, User-Agent, 40/мин на пользователя/организацию, частота sync); python-igraph заменён на igraph; pytricia — LGPL-3.0, R4 дополнен; оговорки к замерам графов, LPM и бенчмарку bgpkit; Last-Event-ID — replay вручную; учтены пропущенные факты (лимит результатов Atlas, X-RIS-Subscribe, аутентификация RIS Live, условия Dragonfly).",
+  "executive_summary": "Рекомендации не изменились. Основной backend: Python 3.12–3.14 с FastAPI в виде модульного монолита. Rust входит как зависимость (bgpkit-parser, MIT, через pybgpkit-parser), собственного нативного сервиса в MVP нет. Парсинг RIB стал дёшев (по changelog авторов около 2,3 с на 55,8 млн элементов), но end-to-end на порядок медленнее. Kafka в MVP не нужен. Фоновые задачи: procrastinate на PostgreSQL. Кеш: in-process плюс Postgres, Valkey по триггерам. Dragonfly и Redis 8 не брать из-за лицензий. API: REST и OpenAPI 3.1, RFC 9457, Idempotency-Key, 202 → SSE с запасным polling. PeeringDB только как локальное зеркало. Остальные внешние API идут через integration gateway с token bucket, retry, circuit breaker и ledger кредитов. Лицензионные риски: cousteau, sagan и igraph (GPL), pytricia (LGPL-3.0), psycopg (LGPL). По итогам fact-check исправлены источники и метки по потоку RIS, лимитам RIPEstat и PeeringDB, имени пакета igraph, лицензии pytricia, оговоркам к замерам и семантике Last-Event-ID в FastAPI SSE.",
+  "recommendations": [
+   {
+    "topic": "R1 Основной язык",
+    "recommendation": "Python 3.12–3.14 + FastAPI, Pydantic v2, SQLAlchemy 2.x + asyncpg, httpx; модульный монолит",
+    "rationale": "I/O-bound профиль, экосистема домена, нативный SSE (FastAPI >=0.135)",
+    "confidence": "high"
+   },
+   {
+    "topic": "R2/R3 Гибрид и парсинг MRT",
+    "recommendation": "Rust как зависимость: bgpkit-parser (MIT) через pybgpkit-parser/CLI; фильтры на стороне Rust; замер на реальном RIB до Stage 5; без своего нативного сервиса в MVP",
+    "rationale": "Бенчмарк авторов: 55,8 млн элементов за ~2 с; end-to-end на порядок медленнее [E]",
+    "alternatives_rejected": "pybgpstream (2020, C-зависимость), mrtparse только для тестов",
+    "confidence": "high"
+   },
+   {
+    "topic": "R4 LPM",
+    "recommendation": "LPM в PostgreSQL (inet/GiST); pytricia (LGPL-3.0, допустимо как зависимость закрытого SaaS) для батчей, внести в реестр лицензий; py-radix не брать без замера на целевой платформе",
+    "rationale": "Порядок разницы воспроизведён независимо; причина медленности py-radix не установлена",
+    "alternatives_rejected": "py-radix",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R5 Граф AS",
+    "recommendation": "NetworkX для прототипа, rustworkx для горячих путей; пакет igraph (бывш. python-igraph, GPL) не брать",
+    "rationale": "Порядок igraph < rustworkx < NetworkX подтверждён; значения зависят от железа и способа сборки",
+    "confidence": "medium"
+   },
+   {
+    "topic": "R7-R9 Очереди и кеш",
+    "recommendation": "procrastinate (PG), без Kafka/RabbitMQ в MVP; Valkey по триггерам; не Dragonfly и не Redis 8",
+    "rationale": "Лицензии (SAL <=100 vCPU и право изменения условий; RSAL/SSPL/AGPL); arq в maintenance",
+    "confidence": "high"
+   },
+   {
+    "topic": "R10 API",
+    "recommendation": "REST /v1, OpenAPI 3.1, RFC 9457, Idempotency-Key, 202 + SSE (replay по Last-Event-ID реализовать самостоятельно) + polling",
+    "rationale": "FastAPI читает Last-Event-ID только как заголовок, буфер событий нужно строить самим",
+    "confidence": "high"
+   },
+   {
+    "topic": "R11 Интеграции",
+    "recommendation": "Единый gateway: token bucket, retry, breaker, кеш, ledger кредитов Atlas (100k результатов/сутки, one-off x2); RIPEstat: sourceapp, <=8 одновременных запросов/IP; PeeringDB: локальное зеркало, >=2 с между запросами, User-Agent; RIS Live: фильтр X-RIS-Subscribe сразу и конфиг для возможной аутентификации",
+    "rationale": "Официально подтверждённые лимиты",
+    "confidence": "high"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "data-source-researcher",
+    "question": "Условия коммерческого использования и хранения копий данных RIPEstat, PeeringDB, RIPE Atlas, CAIDA AS Relationships и MaxMind GeoLite2 в SaaS."
+   },
+   {
+    "for_role": "network-routing-engineer",
+    "question": "Реализация valley-free/Gao–Rexford и требования к графу, которых нет в готовых библиотеках."
+   },
+   {
+    "for_role": "devops",
+    "question": "Нужна ли on-prem поставка: от этого зависят GPL/LGPL-зависимости (pytricia, psycopg, cousteau, igraph)."
+   }
+  ],
+  "risks": [
+   "Накладные расходы pybgpkit-parser не проверены; замер на реальном RIB до Stage 5",
+   "Бенчмарки bgpkit и собственные замеры [E] зависят от железа",
+   "Лицензии: GPLv3 (cousteau, sagan, igraph), LGPL (pytricia, psycopg) блокируют или усложняют on-prem поставку",
+   "RIS Live может ввести аутентификацию; без X-RIS-Subscribe полный фид перегрузит consumer",
+   "Цифры потока RIS подтверждены только вторично",
+   "Idempotency-Key — ещё Internet-Draft",
+   "bgpkit-parser быстро меняется (breaking changes), нужен пиннинг версий",
+   "Условия коммерческого использования данных внешних API не проверены"
+  ]
+ },
+ {
+  "key": "frontend",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/frontend.md",
+  "verdict_counts": {
+   "CONFIRMED": 18,
+   "PARTIALLY": 5,
+   "REFUTED": 1,
+   "UNVERIFIABLE": 1
+  },
+  "corrections_needed": 7,
+  "changes_made": "Добавлен раздел 17 с таблицей исправлений и подразделом «Оспоренные вердикты» (оспорено ничего). Исправлено: частота обновления kmcd (ежегодно, а не ежемесячно) в 4 местах; статус WebGPU deck.gl по v9.4.2 (picking поддерживается, расширения не портированы); источники и уточнения по globe-ограничениям v9.4.2 (ArcLayer/LineLayer, различия master/v10); убрана цифра «384 MB» для iOS Safari; OmniBuf (оба значения Brotli, без привязки throttle); Leaflet beta.6; оговорка по Shopify; уточнение по CSP-воркеру MapLibre 6; пометка kepler.gl latest=alpha; новый риск версии deck.gl 10 и пин 9.4.x. Рекомендации R1–R14 не изменились.",
+  "executive_summary": "Рекомендуемый стек не изменился. Это React 19, TypeScript strict и Vite 8 как SPA. Базовая карта и маршруты строятся на MapLibre GL JS 6.x. Маршруты рисуются нативными слоями MapLibre с обновлением через GeoJSONSource.updateData. Массовые слои делает deck.gl 9.4.x через MapLibreOverlay. По умолчанию включена проекция 2D Web Mercator. Globe доступен как опция на десктопе. Mapbox, Cesium, Leaflet, OpenLayers, globe.gl и kepler.gl не берутся как основа. Референс map.kmcd.dev написан на кастомном Three.js, поэтому копировать его движок не нужно. Для SEO страниц /as/{asn} и /ix/{id} после MVP используется SEO-оболочка, а не смена фреймворка. Проверка фактов исправила ряд утверждений. Автор kmcd обновляет карту ежегодно, а не ежемесячно. В deck.gl 9.4.2 на WebGPU picking поддерживается, но нет интерливинга с базовой картой, и большинство расширений не портировано. Ограничения globe разнесены по файлам документации v9.4.2. Лимит «384 MB» для iOS Safari не подтверждён. Уточнены оба значения Brotli для OmniBuf, версия Leaflet beta и оговорка про бенчмарк Shopify. Добавлен риск расхождения документации master (deck.gl v10 alpha) с версией 9.4.2, поэтому версию нужно пинить. Рекомендации R1–R14 остались прежними. Вердикты fact-checker'а приняты без оспаривания.",
+  "recommendations": [
+   {
+    "topic": "Фреймворк",
+    "recommendation": "React 19 + TS strict + Vite 8 SPA; SEO-оболочка для /as/{asn} и /ix/{id} в Phase 1.5/2; Next.js/TanStack Start только если SEO станет KPI №1",
+    "rationale": "Ядро продукта целиком клиентское WebGL, SSR ему ничего не даёт; SPA на CDN снимает серверный рантайм. Next static export не поддерживает headers/redirects, поэтому CSP пришлось бы задавать на CDN.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Карта и маршруты",
+    "recommendation": "MapLibre GL JS 6.x как основа; маршруты — нативные слои MapLibre (один GeoJSON-source, updateData diff)",
+    "rationale": "Свободная лицензия BSD-3, globe, vector tiles, feature-state. Маршруты — малые данные, независимы от экспериментального GlobeView deck.gl.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Массовые слои",
+    "recommendation": "deck.gl, версия пинится на 9.4.x, через @deck.gl/maplibre (MapLibreOverlay), lazy-load; доки читать по тегу v9.4.2, не по master; WebGPU не закладывать",
+    "rationale": "В 9.4.2 WebGPU: интерливинга нет, ключевые расширения (DataFilterExtension, PathStyleExtension) не портированы. master описывает v10 (alpha) и расходится по globe.",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Проекция",
+    "recommendation": "2D Mercator по умолчанию; globe — опция на desktop, на mobile скрыт",
+    "rationale": "Точность чтения, экспериментальный GlobeView, память WebGL на mobile.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Mapbox и прочие альтернативы",
+    "recommendation": "Mapbox GL JS, Cesium, Leaflet, OL, globe.gl, kepler.gl не использовать как основу",
+    "rationale": "Mapbox: проприетарная лицензия v2+ и биллинг map loads (счёт растёт при пересоздании карты в SPA). kepler.gl: latest = alpha. Cesium избыточен (1,78 MB gzip).",
+    "confidence": "high"
+   },
+   {
+    "topic": "Mobile",
+    "recommendation": "Уровни деградации A–D, pixelRatio ≤2, один WebGL-контекст, табличный fallback; бюджеты подтверждать спайками S1–S5 на реальных устройствах",
+    "rationale": "Числовой лимит canvas-памяти iOS не подтверждён; подтверждён только WebKit bug 300782 (reload loop при WebGL-нагрузке).",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Бюджеты по Shopify и kmcd",
+    "recommendation": "Не использовать «миллион дуг» Shopify для mobile и «ежемесячное обновление» kmcd как опору",
+    "rationale": "Shopify: preliminary-бенчмарк на M1. kmcd: автор обновляет карту ежегодно.",
+    "confidence": "high"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Security Engineer",
+    "question": "Нужен ли worker-src blob: в CSP при MapLibre 6 ESM (по данным проверки воркер грузится по URL; проверить на практике)?"
+   },
+   {
+    "for_role": "Performance Engineer",
+    "question": "Утвердить бюджеты 10.3/10.4 и план спайков S1–S5 на deck.gl 9.4.2 и матрице реальных устройств, особенно iOS."
+   },
+   {
+    "for_role": "Geospatial Engineer",
+    "question": "Формат тайлов, лицензия базовой карты, покрытие name:ru и кириллических глифов, RTL-плагин."
+   },
+   {
+    "for_role": "Network Routing Engineer",
+    "question": "Единое определение Confidence Score и формат hop-геолокации с радиусом неопределённости."
+   },
+   {
+    "for_role": "DevOps",
+    "question": "Если выбран Next static export или SPA, как задавать заголовки безопасности (CSP) на CDN и как организовать prerender SEO-оболочки."
+   },
+   {
+    "for_role": "Data Engineer",
+    "question": "Частота обновления статичных слоёв NetScope: у референса она ежегодная, нужно определить собственное расписание."
+   }
+  ],
+  "risks": [
+   "MapLibre 6.x — молодой major (июль 2026), частые минорные релизы",
+   "deck.gl + MapLibre globe: interleaved depth test, culling, экспериментальный GlobeView; поведение отличается между 9.4.2 и master (v10)",
+   "Документация master описывает deck.gl v10 (alpha) и расходится с 9.4.2: пинить 9.4.x, читать доки по тегу",
+   "WebGPU недоступен в MapLibre GL JS и не production-ready в deck.gl 9.4.2 (нет интерливинга, расширения не портированы)",
+   "iOS Safari: память и потеря WebGL-контекста, числовой лимит не подтверждён, нужны реальные устройства",
+   "Нет измерений FPS/памяти на реальных устройствах, все бюджеты — инженерные оценки",
+   "@deck.gl/maplibre и MapLibre 6 — ES-only: тестовый стек (Jest/CJS) должен поддерживать ESM",
+   "Зависимость честной индикации confidence от данных других ролей"
+  ]
+ },
+ {
+  "key": "data",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/data.md",
+  "verdict_counts": {
+   "REFUTED": 2,
+   "PARTIALLY": 2,
+   "CONFIRMED": 16
+  },
+  "corrections_needed": 10,
+  "changes_made": "Приняты все вердикты fact-checker; ключевые три перепроверены по первоисточникам. Исправлено: CAIDA AUA (лицензия на 1 год, коммерческое только внутреннее тестирование/оценка, иное - лицензия UCSD, purge, совместная IP; commercial_use=blocked; новая рекомендация 9a; ограничен backfill из архива CAIDA); TeleGeography (CC BY-SA 4.0 для карт, данные по платной лицензии, NC-SA снята); PG 19 inet_ops (не default ни в одной версии, изменения касаются btree_gist; DDL-комментарий исправлен); GeoLite (источники EULA vs документация, Commercial GeoLite License); RIPEstat (источник лимита); RouteViews (57 коллекторов, размеры updates); RIS bview 400-430 МБ; Neo4j CE помечен [S]; Prefect/Dagster (agreed to acquire, источники); Atlas (один день 2024); PeeringDB AUP (запрет рекламного таргетинга); RIS Live auth. Добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (оспорено: нет).",
+  "executive_summary": "Для MVP достаточно одной СУБД: PostgreSQL 18 + PostGIS 3.6 (5-летний объём 25-45 ГБ [E]). Графовая БД, ClickHouse и TimescaleDB в MVP не нужны; граф AS (~78 тыс. узлов) живёт в памяти backend, рёбра хранятся в as_link. Сырые BGP updates не храним (0.3-1 млрд сообщений/сутки), храним интервалы, path epochs и агрегаты; ClickHouse - по порогам из раздела 3.5. История - SCD2/интервалы плюс дневные снапшоты в объектном хранилище. Оркестрация MVP - cron/APScheduler с идемпотентными CLI и таблицей ingest_run; Dagster позже. Главный риск - лицензии. После проверки фактов усилено: CAIDA AUA разрешает только некоммерческое использование и коммерческое внутреннее тестирование/оценку на 1 год, поэтому слои CAIDA блокируются для коммерческого продукта до лицензии UCSD; TeleGeography - CC BY-SA для карт, данные по платной лицензии; RIPEstat и Atlas требуют разрешения RIPE NCC; PeeringDB AUP запрещает bulk-передачу и рекламный таргетинг; GeoLite - внутренние цели. Базовый слой BGP: собственная обработка MRT RIS/RouteViews и RIS Live (RIS разрешает коммерческое использование с атрибуцией, отзываемо). GiST inet_ops указывается явно во всех версиях PG, включая 19; остаёмся на PG 18.",
+  "recommendations": [
+   {
+    "topic": "Основное хранилище",
+    "recommendation": "PostgreSQL 18 + PostGIS 3.6 как единственная БД MVP; GiST inet_ops указывать явно; индексы btree_gist по inet/cidr не создавать",
+    "rationale": "Объём до 45 ГБ за 5 лет [E]; PG 18 поддерживается до 2030-11-14; AGE поддерживает только PG до 18; на PG 19 inet_ops тоже не default, а btree_gist inet/cidr блокирует pg_upgrade",
+    "confidence": "high",
+    "alternatives_rejected": "PG 19 (совместимость PostGIS/Timescale не подтверждена), отдельная гео-БД"
+   },
+   {
+    "topic": "Графовая БД",
+    "recommendation": "Не использовать; граф as_link в памяти backend, ad-hoc через рекурсивные CTE; Apache AGE как запас",
+    "rationale": "~78 тыс. узлов и до 1 млн рёбер [E]; алгоритмы над целым графом",
+    "confidence": "high",
+    "alternatives_rejected": "Neo4j CE (GPLv3, без HA), Memgraph (BSL)"
+   },
+   {
+    "topic": "История и BGP-события",
+    "recommendation": "Интервальные таблицы SCD2 + дневные снапшоты в объектном хранилище; сырые BGP updates не хранить, только path epochs и агрегаты; ClickHouse по порогам",
+    "rationale": "~250 строк/сутки изменений PeeringDB; 0.3-1 млрд сообщений/сутки в BGP",
+    "confidence": "high",
+    "alternatives_rejected": "Полные ежедневные снапшоты в БД, полная битемпоральность, ClickHouse/TimescaleDB в MVP"
+   },
+   {
+    "topic": "Лицензии: CAIDA",
+    "recommendation": "commercial_use=blocked для слоёв CAIDA (as-rel, as-org, prefix2as, AS Rank, PeeringDB-archive) в коммерческом продукте до лицензии UCSD OIC; в MVP только внутренняя оценка; механизм purge (срок 1 год)",
+    "rationale": "AUA: лицензия на 1 год, некоммерческое использование и коммерческое внутреннее тестирование и оценка; иное коммерческое требует лицензии UCSD; совместная IP; удаление копий",
+    "confidence": "high",
+    "alternatives_rejected": "Использовать CAIDA как есть; ждать разъяснения"
+   },
+   {
+    "topic": "Лицензии: TeleGeography",
+    "recommendation": "Не использовать публичные JSON /api/v3 в коммерческом продукте без лицензии; commercial_use=by_permission; атрибуция CC BY-SA 4.0 для карт",
+    "rationale": "Первоисточник: карты CC BY-SA 4.0, базы и raw-данные по платной лицензии, интерактивная карта не встраиваема; NC-SA не подтверждена",
+    "confidence": "medium",
+    "alternatives_rejected": "Опираться на CC BY-NC-SA из вторичных источников"
+   },
+   {
+    "topic": "BGP-источник",
+    "recommendation": "Ядро: собственная обработка MRT RIS/RouteViews + RIS Live; RIPEstat не критическая зависимость; в клиент RIS Live заложить поддержку токена",
+    "rationale": "RIPEstat запрещает коммерческое использование и комбинирование без письменного разрешения; RIS допускает коммерческое использование с атрибуцией (отзываемо)",
+    "confidence": "high",
+    "alternatives_rejected": "RIPEstat как основной API"
+   },
+   {
+    "topic": "IP-геолокация",
+    "recommendation": "Не использовать для локализации хопов; для конечных точек DB-IP Lite или IPinfo Lite с низким confidence; при необходимости GeoLite - платная Commercial GeoLite License",
+    "rationale": "GeoLite EULA: внутренние бизнес-цели, раскрытие третьим лицам с письменного согласия; точность инфраструктурных IP низкая",
+    "confidence": "medium",
+    "alternatives_rejected": "GeoLite City как основной слой"
+   },
+   {
+    "topic": "Provenance и лицензии в модели",
+    "recommendation": "data_source с флагами commercial_use/redistribution; отключаемые слои PeeringDB/CAIDA/TeleGeography/GeoLite; атрибуция из БД; confidence на уровне строки",
+    "rationale": "Лицензии различаются и могут запретить коммерческое использование",
+    "confidence": "high",
+    "alternatives_rejected": "Жёсткая вшитая логика"
+   },
+   {
+    "topic": "Оркестрация",
+    "recommendation": "MVP: cron/APScheduler + идемпотентные CLI + ingest_run; позже Dagster (запас Prefect)",
+    "rationale": "Минимум инфраструктуры; сделка Prefect/Dagster анонсирована 2026-07-13, закрытие не подтверждено",
+    "confidence": "high",
+    "alternatives_rejected": "Airflow 3, Prefect/Dagster с первого дня"
+   },
+   {
+    "topic": "Измерения",
+    "recommendation": "MVP: Globalping и/или собственные измерения; RIPE Atlas после письменного разрешения RIPE NCC",
+    "rationale": "Atlas T&C 4.5 требует предварительного разрешения; Globalping 250 тестов/ч без ключа",
+    "confidence": "medium",
+    "alternatives_rejected": "Массовая загрузка Atlas dumps (порядка 530 ГБ/сутки traceroute, измерение 2024-02-21)"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Заказчик / PM / юрист",
+    "question": "Коммерческий или некоммерческий продукт NetScope? Это определяет допустимость CAIDA (нужна лицензия UCSD OIC), TeleGeography, PeeringDB, RIPEstat, Atlas, GeoLite."
+   },
+   {
+    "for_role": "Юрист",
+    "question": "Запросить письменно: лицензию UCSD OIC на данные CAIDA, лицензию TeleGeography, разрешения RIPE NCC (Atlas/RIPEstat), использование PeeringDB в публичном сервисе, условия RouteViews (help@routeviews.org)."
+   },
+   {
+    "for_role": "Principal Architect",
+    "question": "Подтвердить единую PG 18 + PostGIS, граф в памяти backend, отложенные ClickHouse/TimescaleDB, а также архитектурный принцип отключаемых слоёв с purge для CAIDA."
+   },
+   {
+    "for_role": "Backend",
+    "question": "Язык worker, место и перезагрузка in-memory графа, выбор MRT-парсера (кандидат bgpkit-parser), поддержка токена в клиенте RIS Live."
+   },
+   {
+    "for_role": "Network/BGP Analyst",
+    "question": "Правила valley-free, vantage points, порог наблюдаемости AS-links для замены CAIDA собственным выводом отношений из MRT."
+   },
+   {
+    "for_role": "Geospatial",
+    "question": "Формат тайлов, упрощение геометрий кабелей, выбор GeoNames-файлов; источник кабельных данных, если лицензия TeleGeography не будет получена."
+   },
+   {
+    "for_role": "DevOps",
+    "question": "Объектное хранилище для снапшотов, мониторинг freshness, бюджет трафика на MRT, процедура purge данных CAIDA."
+   }
+  ],
+  "risks": [
+   "Лицензионные: CAIDA (коммерческое только внутренняя оценка, срок 1 год, удаление копий), TeleGeography (данные по платной лицензии), RIPEstat/Atlas (письменное разрешение), PeeringDB AUP, GeoLite (внутренние цели) - блокируют коммерческий запуск без письменных согласований",
+   "Отзыв разрешения RIS на коммерческое использование; смягчение - параллельный конвейер из RouteViews, условия лицензии RouteViews не подтверждены",
+   "Качество CAIDA: сбои сборки (LACNIC @del в 20260701/20260801)",
+   "PeeringDB: самодекларированные данные, 10% facility без координат, лимит 20 запр./мин анонимно",
+   "Физическая реконструкция landing point -> город -> facility вероятностна",
+   "Оценки числа AS-links и коллекторов RIS - [E]/[U], нужна калибровка при первой загрузке",
+   "Совместимость PG 19 с PostGIS/TimescaleDB/ip4r не подтверждена; в PG 19 btree_gist по inet/cidr блокирует pg_upgrade",
+   "Консолидация Prefect/Dagster: возможны изменения roadmap, закрытие сделки не подтверждено",
+   "RIS Live: нет SLA и лимитов, при отставании клиента соединение закрывается, аутентификация может появиться",
+   "Адреса TeleGeography /api/v3 без публичного соглашения, slug-и могут меняться"
+  ]
+ },
+ {
+  "key": "devops",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/devops.md",
+  "verdict_counts": {
+   "PARTIALLY": 3,
+   "CONFIRMED": 19,
+   "UNVERIFIABLE": 1
+  },
+  "corrections_needed": 6,
+  "changes_made": "Исправлены места в тексте отчёта: доступность CPX22/32/42 (резюме и рекомендация 2); источник +30–37% заменён на Tom's Hardware/Igor's Lab/The Register; уточнён объём июньского повышения; SLA Hetzner описан как смешанная формулировка; запрет сканирования процитирован дословно, добавлена необходимость письменного запроса в Hetzner; версии PG/PostGIS уточнены, PostGIS 3.7 по release notes поддерживает PG 14–19 [S]; пометка Single-AZ у RDS убрана. В конец добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (оспоренных нет, вердикт 22 частично снят перепроверкой).",
+  "executive_summary": "Рекомендуемая архитектура MVP прежняя: Docker Compose на 2 VM Hetzner плюс Kamal, self-hosted PostgreSQL/PostGIS с pgBackRest (WAL-G как запасной), PMTiles в Cloudflare R2 за CDN, Grafana Cloud Free с Alloy, Sentry и Healthchecks, секреты через SOPS+age. По итогам проверки фактов внесены поправки. На 2026-12-14 у Hetzner CPX22/32/42 тоже помечены «currently unavailable», а не только CX/CAX. Поэтому бюджет и тезис «MVP = 2 VM» зависят от подтверждения доступности, запасной вариант — AX42/OVH/DO. Источник роста цен +30–37% заменён на Tom's Hardware и Igor's Lab (The Register пишет «до 50%»). Июньское повышение касается только новых заказов и ресайзов. SLA Hetzner описан как смешанная формулировка. Запрет сканирования процитирован дословно: он не отличает traceroute от сканирования, нужен письменный запрос в abuse@/support. Версии PG/PostGIS уточнены, а PostGIS 3.7 по release notes поддерживает PG 14–19, но это стоит сверить на целевом образе. Пометка Single-AZ у RDS снята. Бюджеты 140–170 и 650–760 USD/мес не менялись.",
+  "recommendations": [
+   {
+    "topic": "Модель развёртывания",
+    "recommendation": "Docker Compose на 2 VM + Kamal 2.x; без k8s и PaaS в MVP",
+    "rationale": "PaaS в 3–4 раза дороже при постоянной нагрузке, k8s не окупается на малом числе узлов",
+    "confidence": "high",
+    "alternatives_rejected": "PaaS, k8s, ArgoCD"
+   },
+   {
+    "topic": "Провайдер",
+    "recommendation": "Hetzner Cloud HEL; AX42 для БД при росте; OVH/DO/B2 как вторая площадка и запасной вариант. До закупки подтвердить доступность CPX22/32/42 к заказу",
+    "rationale": "Лучшее соотношение цена/ресурсы, но на 2026-12-14 CX/CAX и CPX помечены unavailable, цены волатильны",
+    "confidence": "medium",
+    "alternatives_rejected": "AWS/GCP (x2–2,5 по цене)"
+   },
+   {
+    "topic": "PostgreSQL",
+    "recommendation": "Self-hosted PG 18 (или 19 после первого минорного патча) + PostGIS 3.7 с фиксированной минорной версией; совместимость проверить на целевом образе",
+    "rationale": "Экономия 55–200 USD/мес; PostGIS 3.7 заявляет PG 14–19 [S]",
+    "confidence": "high",
+    "alternatives_rejected": "Managed DO/RDS/Render"
+   },
+   {
+    "topic": "Бэкапы",
+    "recommendation": "pgBackRest 2.60.x в Hetzner OS и второй репозиторий R2/B2; WAL-G stable 3.0.10 как план Б; еженедельный авто-restore-test",
+    "rationale": "PITR, шифрование, S3; проект возобновлён при поддержке спонсоров",
+    "confidence": "high",
+    "alternatives_rejected": "WAL-G как основной, снапшоты VM"
+   },
+   {
+    "topic": "Тайлы/CDN",
+    "recommendation": "PMTiles в R2 + Cloudflare custom domain + Worker; копия данных Protomaps в своём хранилище; Bunny как запасной вариант",
+    "rationale": "Бесплатный egress, глобальный кэш",
+    "confidence": "medium",
+    "alternatives_rejected": "Hetzner OS без CDN, CloudFront"
+   },
+   {
+    "topic": "Observability",
+    "recommendation": "Grafana Cloud Free + Alloy + OTel + Sentry + Healthchecks; self-host LGTM при росте",
+    "rationale": "Нулевая стоимость, внешняя точка наблюдения",
+    "confidence": "medium",
+    "alternatives_rejected": "SigNoz, self-host Sentry"
+   },
+   {
+    "topic": "Активные измерения",
+    "recommendation": "Не запускать traceroute/сканирование с Hetzner без письменного согласования с abuse@/support; зонды — RIPE Atlas или другой провайдер",
+    "rationale": "Правило запрещает scanning of foreign networks or foreign IP addresses и не различает traceroute и сканирование",
+    "confidence": "medium",
+    "alternatives_rejected": "Молчаливое использование VM как зондов"
+   },
+   {
+    "topic": "CI/CD, секреты, HA-путь, SLO",
+    "recommendation": "GitHub Actions + GHCR + Kamal; SOPS+age; лестница HA 0→3; SLO со свежестью данных",
+    "rationale": "Минимум сложности, достаточно квот",
+    "confidence": "high",
+    "alternatives_rejected": "Self-hosted раннеры, Vault, сразу Patroni/k8s"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "devops (внутренний)",
+    "question": "Подтвердить в консоли заказа Hetzner или у поддержки реальную доступность CPX22/32/42 и получить письменное разрешение на traceroute/зонды с Cloud VM"
+   },
+   {
+    "for_role": "netscope-routing-engineer / security-engineer",
+    "question": "Будут ли активные traceroute/пробы с наших серверов и из какой сети?"
+   },
+   {
+    "for_role": "netscope-data-engineer",
+    "question": "Источники, интервалы обновления, объём сырых данных; нужен ли ClickHouse/Timescale?"
+   },
+   {
+    "for_role": "netscope-geospatial-engineer",
+    "question": "Собственный PMTiles или сторонний тайловый сервис? Проверить кэш Cloudflare на range-запросах PMTiles"
+   },
+   {
+    "for_role": "netscope-product-manager",
+    "question": "Целевой SLA MVP (99,5% или 99,9%) и география аудитории"
+   }
+  ],
+  "risks": [
+   "Hetzner: CX/CAX и CPX22/32/42 помечены unavailable, возможны дальнейшие повышения цен; заложить +30% и запасной вариант AX42/OVH/DO",
+   "ToS Hetzner: запрет scanning of foreign networks не отличает traceroute от сканирования, риск блокировки аккаунта",
+   "Единый узел БД в MVP является SPOF; закрывается PITR, restore-test и CDN-переживаемостью",
+   "Статус pgBackRest в 2026 (остановка, затем возобновление), нужен план Б на WAL-G",
+   "Совместимость PostGIS 3.7 с выбранной версией PG подтверждена только вторично, проверить на целевом образе",
+   "Cloudflare Free и кэш range-запросов PMTiles не проверены, нужен PoC",
+   "Бюджет AWS/GCP, volumes Hetzner и Bunny storage не верифицированы по первоисточникам"
+  ]
+ },
+ {
+  "key": "security",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/security.md",
+  "verdict_counts": {
+   "CONFIRMED": 12,
+   "PARTIALLY": 4,
+   "UNVERIFIABLE": 2,
+   "REFUTED": 1
+  },
+  "corrections_needed": 11,
+  "changes_made": "Исправлены (Edit) и добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (оспорено: ничего). Правки: ст. 7.1/8.1/8.5 ToS RIPE; оговорка по ст. 4.5 (данные против SaaS-обёртки); is_public [U] -> [V]; CVE-2024-4032 (3.12.4, 3.13.0a6, бэкпорты, severity); суммы 152-ФЗ и штраф за локализацию; Globalping credits (credits-страница актуальна, README устарел); RFC 9700 (SHOULD NOT / MUST NOT); оговорка по GitHub attestations; Breyer через EUR-Lex; уточнение OWASP про IP-литерал; добавлены ToS 4.2/4.6/8.3, лимит polling Globalping, Forwardable для 5f00::/16 и кредиты за probes.",
+  "executive_summary": "Отчёт Security Engineer исправлен по вердиктам fact-checker; ни один вердикт не оспорен. Измерения идут только через RIPE Atlas и Globalping, платформа сама пакеты в чужие сети не шлёт. Ядро защиты: единая канонизация цели, deny-list по IANA special-purpose registries (проверка по диапазонам, не по is_private), передача провайдеру проверенного IP-литерала, лимиты на пользователя и глобально, sweep-детекция, серверные сессии, OIDC+PKCE, API keys с SHA-256, audit-лог с HMAC-псевдонимом IP. Главный бизнес-риск — ToS: ст. 4.5 RIPE Atlas ограничивает коммерческое использование данных, а применимость к SaaS-обёртке — правовая неопределённость. Нужно письмо в RIPE NCC до платных тарифов. ToS Globalping не прочитан (SPA), это блокер для платных тарифов. Уточнено: ст. 8.5 не про abuse; is_public подтверждён (по умолчанию true); CVE-2024-4032 исправлен в 3.12.4 и 3.13.0a6; суммы штрафов 152-ФЗ приведены к [S]/[U]; RFC 9700 — implicit SHOULD NOT, ROPC MUST NOT.",
+  "recommendations": [
+   {
+    "topic": "Платные тарифы и ToS RIPE Atlas",
+    "recommendation": "До запуска платных тарифов направить письмо в RIPE NCC с описанием модели; отдельный аккаунт; в основном читать существующие публичные измерения, on-demand ограничить.",
+    "rationale": "Ст. 4.5 касается коммерческого использования данных Atlas; SaaS-обёртка над созданием измерений в ToS не решена (правовая неопределённость). Ст. 7.1/8.1/8.5 дают RIPE NCC право ограничить доступ.",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Globalping ToS",
+    "recommendation": "Запросить условия по перепродаже и измерениям как услуге у Globalping/jsDelivr (d@globalping.io) до платных тарифов.",
+    "rationale": "ToS не прочитан, страница credits говорит лишь о коммерческом использовании в рамках ToS.",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Канонизация и SSRF",
+    "recommendation": "Один строгий парсер, проверка по диапазонам IANA, а не по is_private; IP-литерал провайдеру; повторный резолв и post-check.",
+    "rationale": "CVE-2024-4032 (исправлен в 3.12.4/3.13.0a6, бэкпорты в 3.8.20–3.11.10), OWASP: DNS-проверка не защищает от rebinding, deny-list это last resort.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Auth",
+    "recommendation": "Серверные сессии, OIDC Authorization Code + PKCE, exact redirect, API keys SHA-256 со scopes.",
+    "rationale": "RFC 9700: PKCE для публичных клиентов MUST, implicit SHOULD NOT, ROPC MUST NOT.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Бюджет измерений",
+    "recommendation": "Кеш 15–60 мин, дедупликация и жёсткие per-user и global лимиты; калибровать в shadow-режиме.",
+    "rationale": "Traceroute с 5 probes on-demand стоит 300 кредитов; 1000 DAU по 10 запусков дают 3 млн кредитов/сутки при лимите 1 млн.",
+    "confidence": "high"
+   },
+   {
+    "topic": "Приватность и РФ",
+    "recommendation": "Глобальная аудитория без таргетинга РФ; IP не хранить в бизнес-таблицах; HMAC-псевдоним плюс префикс в audit.",
+    "rationale": "Breyer C-582/14 (EUR-Lex п. 57–64); локализация и штрафы 152-ФЗ подтверждены только вторичными источниками.",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Supply chain",
+    "recommendation": "SBOM плюс подпись образов (cosign или GitHub attestations); перед внедрением проверить требования к плану и приватным репозиториям.",
+    "rationale": "Документация attestations не описывает ограничения по плану.",
+    "confidence": "medium"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Юрист",
+    "question": "Допустима ли модель измерений по запросу пользователей через RIPE Atlas по ст. 3.1/3.3/4.5 ToS и нужно ли письменное разрешение RIPE NCC для платных тарифов?"
+   },
+   {
+    "for_role": "Юрист",
+    "question": "Что говорят ToS Globalping о перепродаже и измерениях как услуге (страница не читается, нужен запрос d@globalping.io)?"
+   },
+   {
+    "for_role": "Юрист",
+    "question": "Актуальные суммы штрафов КоАП ст. 13.11 в редакции 420-ФЗ и локализации по первоисточнику; нужен ли РФ-рынок?"
+   },
+   {
+    "for_role": "Продакт/бизнес",
+    "question": "Включает ли целевой рынок граждан РФ (определяет хостинг ПДн до выбора БД)?"
+   },
+   {
+    "for_role": "Data-research",
+    "question": "Какие ограничения целей (в т.ч. private IP) действуют в Atlas API создания измерений, и можно ли заменить on-demand существующими публичными измерениями?"
+   },
+   {
+    "for_role": "DevOps",
+    "question": "Какие требования плана и приватности репозитория у GitHub artifact attestations для нашего репозитория?"
+   }
+  ],
+  "risks": [
+   "Бан или ограничение аккаунта RIPE Atlas/Globalping при абьюзе (ст. 7.1/8.1/8.5 RIPE ToS)",
+   "Правовая неопределённость ст. 4.5 для SaaS-обёртки над измерениями Atlas",
+   "ToS Globalping не прочитан: перепродажа не подтверждена",
+   "Нехватка кредитов: 1000 DAU по 10 traceroute дают 3 млн кредитов/сутки при лимите 1 млн",
+   "TOCTOU при резолве hostname на стороне провайдера (DNS rebinding)",
+   "Публичность параметров и результатов Globalping раскрывает интерес пользователя к цели",
+   "Штрафы и локализация 152-ФЗ подтверждены только вторичными источниками",
+   "Ошибки классификации is_private/is_global в stdlib (CVE-2024-4032)"
+  ]
+ },
+ {
+  "key": "product",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/product.md",
+  "verdict_counts": {
+   "PARTIALLY": 7,
+   "CONFIRMED": 12,
+   "UNVERIFIABLE": 1
+  },
+  "corrections_needed": 10,
+  "changes_made": "Исправлены пункты по вердиктам проверки: kmcd (копирайт найден только в футере блога, для карты [U]; Go-пайплайн убран), bgp.tools (скрейпинг, лимиты, атрибуция), RouteViews (несоответствие CC BY/BY-SA, Commercial Terms [U]), Cloudflare Radar (источник лицензии графиков, NC для API, наследование RouteViews/CAIDA), CAIDA (коммерческое явно не разрешено), ThousandEyes ($2750, $0,85, остальное оценки FY2024), Catchpoint (диапазон, расхождение с Vendr guide), TeleGeography (CC BY-SA относится к картам, данные платные), счётчики PeeringDB и ASN, статус оценки выручки [E] с единым диапазоном $0,1–1,75 млн; добавлены пропущенные факты (PeeringDB bulk, GeoLite 1000/день, RIPEstat 6.1, отзывность RIS). Добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (оспорен частично только пункт 1).",
+  "executive_summary": "NetScope — продукт, который связывает логический (BGP), измеренный (traceroute) и физический пути в одном интерфейсе с оценкой достоверности. Референс map.kmcd.dev — красивая авторская карта без выбора A→B, сравнения и confidence. Рынок делится на табличные BGP-инструменты, дорогие observability-платформы и статичные карты кабелей. Средняя ценовая ниша ($20–200/мес) почти пуста. Главный риск — лицензии источников. RIPEstat, RIPE Atlas и Cloudflare Radar API (CC BY-NC) блокируют платное использование без письменного разрешения. CAIDA прямо коммерцию не разрешает. Данные кабелей TeleGeography платные: CC BY-SA в FAQ относится только к картам и скриншотам. RIS разрешён по умолчанию, но отзывно. Условия RouteViews Commercial Terms не прочитаны. Рекомендация: MVP бесплатный на RIS, RouteViews, открытых данных и Globalping, параллельно запрашивать разрешения и сделать юридический аудит. Монетизировать нужно собственную добавленную ценность. Оценка выручки третьего года $0,1–1,75 млн ARR целиком инженерная [E] и не должна влиять на архитектуру.",
+  "recommendations": [
+   {
+    "topic": "Позиционирование",
+    "recommendation": "Единый интерфейс для логического, измеренного и физического путей с Confidence Score и provenance",
+    "rationale": "Пробелы G1–G3: прямого аналога не найдено (оценка [E] по публичным описаниям)",
+    "confidence": "medium",
+    "alternatives_rejected": "Клон BGP-мониторинга"
+   },
+   {
+    "topic": "Данные MVP",
+    "recommendation": "RIS + RouteViews + PeeringDB (некоммерческий режим, без массовой локальной копии без разрешения) + открытый набор кабелей + Globalping",
+    "rationale": "Самые мягкие условия; RIS разрешение отзывное, нужен план миграции; RouteViews Commercial Terms прочитать до решения",
+    "confidence": "high",
+    "alternatives_rejected": "RIPEstat/Cloudflare Radar как основной источник"
+   },
+   {
+    "topic": "Монетизация",
+    "recommendation": "Старт бесплатный/некоммерческий; платные функции только после письменных разрешений (RIPE NCC, Cloudflare, PeeringDB, TeleGeography, CAIDA)",
+    "rationale": "Лицензионные ограничения, подтверждённые первичными источниками",
+    "confidence": "high",
+    "alternatives_rejected": "Платный продукт с первого дня"
+   },
+   {
+    "topic": "Юридический аудит",
+    "recommendation": "Юридическая проверка лицензий до платного запуска, включая RouteViews Commercial Terms и лицензию данных TeleGeography",
+    "rationale": "Часть условий не прочитана или противоречива",
+    "confidence": "high"
+   },
+   {
+    "topic": "Цены",
+    "recommendation": "Pro $9–19, Business $79–249, Enterprise от $1k/мес как гипотезы, проверить интервью и лендингом",
+    "rationale": "Ниша между £25 и $2000; оценки ThousandEyes и Catchpoint сторонние и неточные",
+    "confidence": "low"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Network Infrastructure Researcher",
+    "question": "Какие открытые источники кабелей и IXP-координат допускают коммерческое использование? Подтвердить CC BY-NC-SA 3.0 в старых репозиториях TeleGeography."
+   },
+   {
+    "for_role": "Заказчик/юрист",
+    "question": "Каковы RouteViews Commercial Terms of Use и нужна ли регистрация?"
+   },
+   {
+    "for_role": "Заказчик/юрист",
+    "question": "Нужно ли разрешение PeeringDB на локальный кэш и разрешение CAIDA на коммерческое использование?"
+   },
+   {
+    "for_role": "Заказчик",
+    "question": "Приоритет проекта: общественное благо или бизнес; организационная форма?"
+   },
+   {
+    "for_role": "Principal Architect",
+    "question": "Допустимо ли разделение источников по лицензии на уровне модели данных и запасной источник на случай отзыва разрешения RIS?"
+   }
+  ],
+  "risks": [
+   "Лицензии NC и «по разрешению» (RIPEstat, Atlas, Cloudflare, CAIDA, PeeringDB) блокируют платные функции",
+   "Разрешение RIS на коммерческое использование отзывное",
+   "Условия RouteViews Commercial Terms не прочитаны",
+   "Физический путь — реконструкция, риск неверных утверждений",
+   "Цены ThousandEyes и Catchpoint сторонние и неточные",
+   "Оценка рынка целиком [E], спрос не подтверждён интервью",
+   "Не проверены Qrator Radar, HE BGP, Infrapedia, Datacentermap, лимиты Globalping для хостинга и утверждение «никто не связывает три слоя»"
+  ]
+ },
+ {
+  "key": "performance",
+  "model": "sonnet",
+  "report": "docs/architecture/research/stage2/performance.md",
+  "verdict_counts": {
+   "CONFIRMED": 10,
+   "PARTIALLY": 8,
+   "UNVERIFIABLE": 4
+  },
+  "corrections_needed": 11,
+  "changes_made": "Исправлена цена R2 (0,015 сейчас, 0,0185 с 01.01.2027); оговорки по deck.gl (ScatterplotLayer, MBP 2015), MDPI (линии/полигоны, условия Mapbox vs MapLibre), диапазон canvas iOS 224–384 МБ с WebKit Bugzilla; PeeringDB — даты и округление; рёбра CAIDA — оценка, добавлена лицензия AUA и ограничения покрытия; Huston-цифры понижены до U; 2,93 млрд — пик одного пира; единые RPS (94/9/4 700); 40 Б/запись и бандлы помечены допущениями; добавлены замечания про планируемые кабели TeleGeography и отсутствие mobile-данных; добавлен раздел «Исправления по итогам проверки фактов» с таблицей и подразделом «Оспоренные вердикты» (нет).",
+  "executive_summary": "Данные интернета малы по меркам ГИС (IPv4 ≈1,09 млн префиксов, ≈80 тыс. ASN, IPv6 ≈270 тыс. на 14.12.2026), но сырой граф нерисуем: узкое место — GPU/клаттер при сотнях тысяч линий и поток BGP updates (≈1 млрд/сутки), который не хранится. Инфраструктурные слои (IXP, facilities, кабели: 694 системы/1 893 landing stations, включая планируемые) — единицы тысяч и отдаются векторными тайлами. Рекомендации не изменились: MapLibre + deck.gl, предрассчитанные MVT/PMTiles на CDN и R2, soft/hard-лимиты линий 2 000/5 000 desktop и 500/1 500 mobile (инженерная оценка, требует PoC), top-N на сервере, DPR ≤ 2, бюджеты LCP ≤ 2,5 с, INP ≤ 200 мс, JS ≤ 500 КБ gzip mobile. После fact-check исправлены: цена R2 ($0,015 сейчас, $0,0185 с 01.01.2027), оговорки по бенчмаркам deck.gl и MDPI, диапазон лимита canvas iOS 224–384 МБ без официальной документации, неподтверждённые цифры Huston понижены до [U], нагрузочная модель приведена к единым числам и помечена как допущения, добавлены условия лицензии CAIDA AUA. 5 PoC на реальных mobile-устройствах остаются обязательными.",
+  "recommendations": [
+   {
+    "topic": "Рендер карты",
+    "recommendation": "MapLibre GL JS + deck.gl (ленивая загрузка); большие слои — предварительно нарезанные MVT, не клиентский GeoJSON",
+    "rationale": "MVT+MapLibre лучший по FCP/TBT; в бенчмарке MDPI (GeoJSON, desktop, Chrome 131, MapLibre 4.7.1) MapLibre медленнее OL/Mapbox на линиях",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Лимиты линий",
+    "recommendation": "soft/hard 2 000/5 000 desktop, 500/1 500 mobile; top-N на сервере",
+    "rationale": "Инженерная оценка [E]: клаттер и fill-rate раньше предела вершин; замер deck.gl касается ScatterplotLayer на MacBook 2015, не линий и не mobile",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Хранилище и раздача тайлов",
+    "recommendation": "PMTiles/снапшоты в Cloudflare R2 + CDN; в бюджете хранение по $0,0185/ГБ·мес (с 01.01.2027), Class B $0,36/млн, egress $0",
+    "rationale": "Сейчас $0,015/ГБ·мес; хранилище — десятки ГБ, стоимость определяют Class B запросы (≈$8/мес MVP напрямую)",
+    "confidence": "high"
+   },
+   {
+    "topic": "Mobile",
+    "recommendation": "DPR ≤ 2, один WebGL-контекст, авто-деградация, RUM; проверка на реальных iPhone",
+    "rationale": "Лимит canvas iOS наблюдаемо 224–384 МБ, зависит от устройства/версии, официально не документирован",
+    "confidence": "medium"
+   },
+   {
+    "topic": "Сырые BGP updates",
+    "recommendation": "Не хранить; хранить производные события и агрегаты, фильтровать шумные пиры в ETL",
+    "rationale": "≈1 млрд updates/сутки (≈14 ТБ/год минимум при допущении 40 Б/запись); пик одного пира 2,93 млрд не типичен",
+    "confidence": "high"
+   },
+   {
+    "topic": "Инфраструктура MVP",
+    "recommendation": "Один API-пул + PostgreSQL/PostGIS + Redis + CDN/R2, без Kubernetes",
+    "rationale": "Модель [E]: ≈15 RPS API, ≈94 RPS тайлов на CDN (≈9 origin), ×50 ≈ 750 / 4 700 RPS; допущения не валидированы внешне",
+    "confidence": "medium"
+   },
+   {
+    "topic": "PoC до разработки",
+    "recommendation": "5 PoC: mobile stress-render, тайлы, valley-free на CAIDA (с подсчётом рёбер), prefix lookup, нагрузочный тест; замер размера бандлов",
+    "rationale": "Нет прямых mobile-данных; рёбра AS-графа, бандлы и нагрузка — оценки",
+    "confidence": "high"
+   }
+  ],
+  "open_questions": [
+   {
+    "for_role": "Legal/Data",
+    "question": "Допустимо ли коммерческое использование CAIDA as-relationships под лицензией AUA и как оформлять цитирование?"
+   },
+   {
+    "for_role": "Network Infrastructure Researcher",
+    "question": "Точное число рёбер/узлов as-rel2, распределение p2c/p2p; полный подсчёт PeeringDB через API; как фильтровать планируемые кабели TeleGeography?"
+   },
+   {
+    "for_role": "DevOps",
+    "question": "Выбор CDN, стенд для load-теста, mobile-профили в CI, фиксация даты смены цен R2 (01.01.2027) в бюджете."
+   },
+   {
+    "for_role": "Geospatial",
+    "question": "Серверная кластеризация точек и генерация тайлов (tippecanoe/PostGIS) и размер тайлов на реальных данных."
+   }
+  ],
+  "risks": [
+   "Лимиты линий и mobile-пороги — инженерная оценка, бенчмарки сняты на desktop с дискретным GPU; без PoC на реальных устройствах возможна деградация на mobile.",
+   "Лимит canvas iOS не документирован и меняется по версиям/устройствам.",
+   "Нагрузочная модель опирается на непроверенные допущения (DAU, запросов на сессию, размер тайла).",
+   "Оценки числа рёбер CAIDA и размера BGP updates могут ошибаться до ×2 и более (40 Б/запись вероятно занижено).",
+   "Лицензия CAIDA AUA и покрытие AS-relationships (пропуски 2018, 2020, 2023) влияют на достоверность логических маршрутов.",
+   "Изменение цен R2 с 01.01.2027."
+  ]
+ }
+]

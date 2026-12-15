@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Локальные настройки Claude Code (личные разрешения, не для репозитория)
+.claude/settings.local.json
+
+# Артефакты рендера диаграмм (scripts/check-mermaid.sh --out)
+docs/architecture/diagrams/svg/
+
+# Окружение и секреты
+.env
+.env.*
+!.env.example

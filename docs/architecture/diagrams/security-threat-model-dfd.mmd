@@ -1,0 +1,60 @@
+flowchart LR
+  subgraph TB0["Граница 0: интернет"]
+    USR["Пользователь, браузер"]
+    ATK["Нарушитель: сканер, sybil, скрейпер"]
+    OWN["Владелец сети-цели"]
+  end
+  subgraph TB1["Граница 1: edge Cloudflare"]
+    CF["Cloudflare: DNS, WAF, DDoS,<br/>Turnstile, Access"]
+    PAGES["Pages и Worker: SPA, PMTiles"]
+    R2[("R2: PMTiles")]
+    TUN["Tunnel: cloudflared"]
+  end
+  subgraph TB2["Граница 2: app-хост, сети приложения"]
+    KP["kamal-proxy"]
+    API["api: authn, authz, TargetPolicy,<br/>GCRA, ledger, audit"]
+    WM["worker-measure:<br/>единственные ключи провайдера"]
+    WI["worker-ingest: парсеры MRT и дампов,<br/>задача выгрузки audit<br/>(очередь default или compute)"]
+    EGR["egress-proxy Squid:<br/>allowlist по ролям"]
+  end
+  subgraph TB3["Граница 3: data-хост, приватная сеть"]
+    PG[("PostgreSQL: сессии, квоты,<br/>ledger, audit")]
+    BK[("pgBackRest repo1")]
+  end
+  subgraph TB4["Граница 4: внешние сервисы"]
+    GP["Globalping API"]
+    IDP["GitHub, Google: вход"]
+    SRC["RIS, RouteViews, IX-F,<br/>iptoasn, DB-IP, архив RIPE NCC с VRP"]
+    OBS["Grafana Cloud, Sentry"]
+    REPO2[("repo2 pgBackRest:<br/>второй провайдер")]
+    WORM[("WORM audit:<br/>отдельный бакет")]
+  end
+  PRB["Probes Globalping"]
+  NET["Чужие сети: цели измерений"]
+  ADM["Администратор: SSH через<br/>Cloudflare Access по Tunnel"]
+
+  USR -->|"TLS"| CF
+  ATK -->|"запросы, перебор, sybil"| CF
+  OWN -->|"opt-out, abuse"| CF
+  CF --> PAGES
+  PAGES --> R2
+  CF -->|"только через Tunnel"| TUN
+  TUN --> KP
+  KP --> API
+  ADM -->|"Access: SSH, kill-switch, админ-операции"| CF
+  API <--> PG
+  WM <--> PG
+  WI --> PG
+  API -->|"OIDC, Turnstile, DoH"| EGR
+  WM -->|"HTTPS CONNECT"| EGR
+  WI -->|"HTTPS CONNECT"| EGR
+  EGR --> GP
+  EGR --> IDP
+  EGR --> SRC
+  EGR --> OBS
+  WI -->|"суточная выгрузка audit"| EGR
+  EGR --> WORM
+  PG --> BK
+  PG -->|"pgBackRest 443: исключение S5-31"| REPO2
+  GP -.-> PRB
+  PRB -.->|"пакеты измерений"| NET

@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant O as Оператор или license watch
+    participant P as PostgreSQL (license_grant)
+    participant A as api (сериализаторы)
+    participant T as Tiles pipeline
+    participant C as Cloudflare, R2
+    participant U as Клиент
+
+    O->>P: revoke license_grant or terms changed
+    P->>P: recompute effective policy, policy_epoch + 1
+    P-->>A: NOTIFY policy_epoch, reset L1
+    A->>A: source_set check, fail-closed
+    T->>P: find artifacts by artifact_lineage
+    T->>C: overwrite current.json, purge its URL, delete from R2, purge tiles
+    A->>C: purge snapshot URLs by artifact_lineage
+    A->>P: audit_event, mark snapshots
+    U->>C: GET /v1/ixps/id
+    C->>A: private, goes to origin, new ETag
+    A-->>U: 200 field null + SOURCE_NOT_DISPLAYABLE, or 404
+    Note over C,T: tiles at most 4 h, whole source at most 1 working day

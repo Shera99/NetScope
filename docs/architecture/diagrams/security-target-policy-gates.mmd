@@ -1,0 +1,47 @@
+flowchart TD
+  REQ["POST /v1/measurements"]
+  G0{"Ворота 0: сессия, CSRF,<br/>Turnstile, Idempotency-Key,<br/>kill-switch выключен"}
+  G1{"Ворота 1: канонизация<br/>только IP-литерал"}
+  G2{"Ворота 2: deny-list IANA,<br/>allowlist IPv6 2000::/3"}
+  G3{"Ворота 3: цель покрыта<br/>префиксом из prefix_origin"}
+  G4{"Ворота 4: opt-out"}
+  G5{"Ворота 5: адрес, похожий на<br/>абонентский, для непроверенных"}
+  G6{"Ворота 6: квоты пользователя<br/>и антисибил"}
+  G7{"Ворота 7: sweep-детектор<br/>shadow, enforce в Phase 1.5"}
+  G8{"Ворота 8: свежий результат<br/>в кеше с согласием?"}
+  G9{"Ворота 9: лимиты на цель<br/>IP, /24, ASN"}
+  G10{"Ворота 10: бюджет провайдера,<br/>admission control"}
+  TX["Одна транзакция:<br/>measurement, reserve, defer"]
+  HIT["200: результат из кеша,<br/>провайдер не вызывается"]
+  DENY["audit_event: deny<br/>Problem без раскрытия правила"]
+  WRK["worker-measure: повтор ворот 1-5<br/>и kill-switch перед вызовом"]
+  CALL["Globalping: MTR, 3 probes"]
+  POST["Post-check: dst_addr равен цели,<br/>валидация схемы, лимиты размера"]
+
+  REQ --> G0
+  G0 -->|"да"| G1
+  G1 -->|"да"| G2
+  G2 -->|"да"| G3
+  G3 -->|"да"| G4
+  G4 -->|"нет в opt-out"| G5
+  G5 -->|"не абонентский<br/>или проверенный"| G6
+  G6 -->|"в пределах"| G7
+  G7 -->|"не sweep"| G8
+  G8 -->|"нет"| G9
+  G8 -->|"да"| HIT
+  G9 -->|"в пределах"| G10
+  G10 -->|"есть бюджет"| TX
+  TX --> WRK
+  WRK --> CALL
+  CALL --> POST
+  G0 -->|"нет"| DENY
+  G1 -->|"нет"| DENY
+  G2 -->|"нет"| DENY
+  G3 -->|"нет"| DENY
+  G4 -->|"в opt-out"| DENY
+  G5 -->|"абонентский"| DENY
+  G6 -->|"превышено"| DENY
+  G7 -->|"sweep"| DENY
+  G9 -->|"превышено"| DENY
+  G10 -->|"нет"| DENY
+  WRK -->|"повтор не пройден"| DENY

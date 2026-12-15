@@ -1,0 +1,29 @@
+flowchart TB
+    day0["День 0: чек-лист T0<br/>оператор и юрисдикция (G0-1a), аккаунты<br/>на юрлицо, DPA, договор с юристом, команда"]
+    sp01["SP-01, неделя 1 Phase 0<br/>письма от оператора в день 1"]
+    customer["Заказчик: рынок РФ<br/>и горизонт монетизации"]
+    day0 --> g01a{"G0-1a<br/>предусловие T0"}
+    day0 --> sp01
+    g01a -->|"нет"| g01ano["T0 сдвигается,<br/>Phase 0 не стартует"]
+    sp01 --> pdbLetter["PeeringDB<br/>письмо в день 1"]
+    sp01 --> gpLetter["Globalping Limited<br/>пункты (а)–(ж)"]
+    sp01 --> tgLetter["TeleGeography"]
+    sp01 --> ixfCheck["IXP из allowlist<br/>условия IX-F export"]
+    sp01 --> lawyer["Юрист: заключения и смета"]
+    sp01 --> tmCheck["Юрист: поиск по товарным<br/>знакам до лендинга"]
+    sp01 --> otherLetters["RIPE NCC (Atlas, IPmap, архив RPKI),<br/>CAIDA, ARIN, Euro-IX, RouteViews,<br/>Protomaps, RIR, bgp.tools, BGPKIT"]
+    customer --> g01b{"G0-1b<br/>неделя 8"}
+    lawyer --> g07{"G0-7<br/>неделя 2"}
+    pdbLetter --> g09{"G0-9<br/>неделя 8"}
+    gpLetter --> g02{"G0-2<br/>до старта 1b"}
+    tgLetter --> g06{"G0-6<br/>неделя 6"}
+    g07 -->|"лимит на лицензии"| g06
+    g01b -->|"не принят к старту 1b"| g01bno["BGP-атлас публично, measured по инвайтам;<br/>регистрация закрыта, RU не включается"]
+    g07 -->|"не утверждено"| g07no["Публичный запуск заблокирован,<br/>лицензионные функции не планируются"]
+    g09 -->|"license_grant"| g09yes["PeeringDB: pipeline в объёме grant"]
+    g09 -->|"нет grant"| g09no["IXP только из IX-F, неполно,<br/>или без слоя; слой OSM остаётся"]
+    ixfCheck -->|"источник слоя до grant"| g09no
+    g02 -->|"разрешение есть"| g02yes["measured по инвайтам,<br/>публично после G0-1b"]
+    g02 -->|"нет"| g02no["BGP-атлас: measured выключен"]
+    g06 -->|"котировка и права в лимите"| g06yes["Кабели в 1a, если лицензия подписана<br/>до заморозки 1a, иначе в 1b"]
+    g06 -->|"нет, молчание или только внутреннее"| g06no["C-04 = C: без кабелей"]

@@ -1,0 +1,22 @@
+flowchart TD
+  pick["Пользователь выбирает 2–8 маршрутов:<br/>mobile до 5, по умолчанию 3, лимит по линиям"] --> callCmp{"Вызов compare"}
+  callCmp -->|"GET ?ids="| byId["Декодирование route_id: r1 — spec и release_id,<br/>пересчёт; выпуск удалён — текущий выпуск<br/>и superseded_route_id; m — результат измерения"]
+  callCmp -->|"POST спецификации"| bySpec["Построение маршрутов по спецификациям,<br/>как в GET /v1/routes"]
+  byId --> limits{"Не больше 8 маршрутов, тело в лимите,<br/>m-id только у вошедшего?"}
+  bySpec --> limits
+  limits -->|"нет"| errOut["Ошибка RFC 9457:<br/>VALIDATION_ERROR или 401 AUTH_REQUIRED"]
+  limits -->|"да"| tw{"Разница observed_at больше порога?<br/>один kind — 6 ч, logical и measured — 16 ч"}
+  tw -->|"нет"| gran{"Общая гранулярность"}
+  tw -->|"да"| warn["Предупреждение TIME_WINDOW_MISMATCH,<br/>сравнение продолжается"]
+  warn --> gran
+  gran -->|"есть логический путь"| asOnly["Только AS,<br/>IXP и город: null и KIND_NOT_APPLICABLE"]
+  gran -->|"только measured, 1b"| asIxpCity["AS, IXP, город с city_basis:<br/>метро якоря, одноплощадочный IXP, точка B;<br/>RTT, reached_share"]
+  asOnly --> proj["Построение projection:<br/>source_kind, source_id, method, lossy true"]
+  asIxpCity --> proj
+  proj --> normSeq["Нормализация последовательностей:<br/>без prepending, AS_SET и route server,<br/>свёртка siblings, исключение hop A–X–B"]
+  normSeq --> metrics["Метрики: число AS и hop, RTT min и p50,<br/>RTT_lb для логических, Jaccard"]
+  normSeq --> align["Выравнивание LCS и Myers по парам:<br/>общие участки, точки расхождения и схождения"]
+  align --> shared["Общие элементы по уровням<br/>с уровнем совпадения"]
+  metrics --> respCmp["Ответ: metrics, projections, shared,<br/>alignment, окно observed_at,<br/>meta.dataset_version = release_id"]
+  shared --> respCmp
+  respCmp --> ui["Клиент: таблица сравнения и подсветка общих<br/>участков на карте, пересчёт только для hover"]

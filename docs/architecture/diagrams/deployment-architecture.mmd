@@ -1,0 +1,103 @@
+flowchart TB
+  subgraph Users["Пользователи и команда"]
+    BRW["Браузер: desktop и mobile"]
+    ADM["Команда: админы и on-call"]
+  end
+
+  subgraph CF["Cloudflare: DNS, WAF, CDN, Tunnel, Access"]
+    EDGE["Единый origin app.domain<br/>WAF, CDN, rate limiting L0<br/>Cache Rules для публичных GET,<br/>Always Online выключен"]
+    ACC["Access: закрытая бета 1a<br/>и staging, FR-9"]
+    SSHA["Access: SSH к хостам,<br/>service token CI"]
+    PAGES[("Pages: статика SPA")]
+    RTR["Worker-маршрутизатор<br/>ровно /v1, /auth, /readyz, /health/data<br/>секретный заголовок на origin"]
+    TWK["Worker: PMTiles basemap<br/>Cache API, домен тайлов"]
+    R2[("R2: PMTiles по классам,<br/>current.json и manifest")]
+    TUN["Tunnel: исходящий канал,<br/>входящих портов нет"]
+    TRN["Turnstile"]
+  end
+
+  subgraph HZ["Hetzner, один парк HEL1 или FSN1: 2 выделенных хоста AX42, vSwitch или WireGuard, nftables, входящих портов нет"]
+    subgraph APP["app-хост: AX42, 8 ядер, 64 ГБ"]
+      CFD["cloudflared<br/>Tunnel и ssh-ingress"]
+      KPX["kamal-proxy<br/>health check, дренирование"]
+      API["api: 1 контейнер,<br/>2-3 процесса uvicorn,<br/>граф AS в памяти процесса"]
+      WING["worker-ingest<br/>heavy: ingest, tiles<br/>light: compute, default<br/>суточный снимок VRP"]
+      WMEA["worker-measure<br/>единственная роль с ключами<br/>провайдеров, сеть internal"]
+      EGR["egress-proxy: Squid<br/>allowlist по роли, SSRF-запрет"]
+      ALA["alloy: маскирование IP"]
+    end
+    subgraph DATAVM["data-хост: AX42, 8 ядер, 64 ГБ"]
+      PG[("PostgreSQL 18 + PostGIS 3.7<br/>procrastinate, RIB-вид UNLOGGED,<br/>GCRA UNLOGGED, pgBackRest в образе")]
+      ALD["alloy и exporters"]
+    end
+  end
+
+  subgraph DOC["DigitalOcean EU"]
+    STG["staging 24/7:<br/>все роли, свои аккаунты провайдеров"]
+    RST["restore-test еженедельно<br/>он же репетиция DR"]
+    DRS["DR-площадка:<br/>холодная, поднимается по runbook"]
+  end
+
+  subgraph OBJ["Объектные хранилища"]
+    OS1[("Hetzner Object Storage<br/>MRT-кеш до 72 ч, repo1")]
+    OS2[("Второй провайдер B2 или R2<br/>repo2 14 дней, отдельный бакет<br/>WORM audit и невосстановимые объекты")]
+  end
+
+  subgraph EXT["Внешние источники и провайдеры"]
+    SRC["RIS, RouteViews, каталоги,<br/>IX-F allowlist, RIR, iptoasn,<br/>архив RIPE NCC со снимками VRP"]
+    GP["Globalping API<br/>после письма G0-2"]
+  end
+
+  subgraph OBS["Наблюдаемость"]
+    GC["Grafana Cloud Free"]
+    SEN["Sentry без PII"]
+    HC["Healthchecks:<br/>heartbeat и dead man's switch"]
+    UPT["Внешний uptime-пробник<br/>в сети второго провайдера"]
+  end
+
+  subgraph CICD["CI/CD"]
+    GHA["GitHub Actions"]
+    GHCR[("GHCR: образы по digest")]
+  end
+
+  BRW --> EDGE
+  TRN -.-> EDGE
+  ACC -.-> EDGE
+  EDGE --> PAGES
+  EDGE --> RTR
+  EDGE --> TWK
+  TWK --> R2
+  EDGE --> R2
+  RTR --> TUN
+  TUN --> CFD
+  CFD --> KPX
+  KPX --> API
+  API --> PG
+  WING --> PG
+  WMEA --> PG
+  API -->|"OIDC, Turnstile, DoH, Sentry"| EGR
+  WING --> EGR
+  WMEA --> EGR
+  EGR --> SRC
+  EGR --> GP
+  EGR --> OS1
+  EGR -->|"новые PMTiles, манифест, purge"| R2
+  PG -->|"WAL и бэкапы"| OS1
+  PG -->|"WAL и бэкапы"| OS2
+  EGR -->|"снимки, WORM audit"| OS2
+  ALA -.-> GC
+  ALD -.-> GC
+  API -.-> SEN
+  WING -.->|"heartbeat"| HC
+  UPT -.->|"readyz, health/data"| EDGE
+  GHA --> GHCR
+  GHA -->|"Kamal по SSH,<br/>cloudflared access ssh"| SSHA
+  ADM --> SSHA
+  SSHA --> CFD
+  GHCR -->|"pull образа"| APP
+  GHCR --> STG
+  RST -.-> OS2
+  RST -.-> OS1
+  OS2 -.->|"восстановление"| DRS
+  GHCR -.-> DRS
+  TUN -.->|"тот же токен туннеля"| DRS

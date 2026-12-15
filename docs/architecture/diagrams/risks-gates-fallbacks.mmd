@@ -1,0 +1,48 @@
+flowchart LR
+    subgraph pre["День 0: чек-лист T0"]
+        g01a["G0-1a: оператор,<br/>юрисдикция"]
+        lawyer["Юрист: договор до T0;<br/>G0-7 смета - неделя 2"]
+        team["Команда укомплектована;<br/>атлас сначала; бюджет"]
+    end
+    subgraph ph0["Phase 0, недели 1-8"]
+        sp01["SP-01: письма от оператора<br/>(PeeringDB - день 1)"]
+        sp03["SP-03: RIB-вид<br/>G0-10, неделя 7"]
+        sp04["SP-04: клиент и edge<br/>G0-4, неделя 8"]
+        sp10["SP-10: интервью<br/>G0-8, неделя 6"]
+        g01b["G0-1b: рынок РФ,<br/>монетизация - неделя 8"]
+    end
+    subgraph ph1a["Phase 1a, середина"]
+        sp02["SP-02: экономика MTR<br/>G0-3"]
+        sp05["SP-05: профиль MVP<br/>G0-5, порог K5"]
+    end
+    subgraph fb["Запасные конфигурации (архитектура не меняется)"]
+        t0shift["T0 сдвигается:<br/>Phase 0 не стартует"]
+        nopublic["Любой публичный запуск<br/>заблокирован; закрытая бета идёт"]
+        invites["measured по инвайтам;<br/>публично - только атлас"]
+        atlas["BGP-атлас:<br/>measured выключен"]
+        nocab["C-04 = C:<br/>без кабелей"]
+        ixfonly["IXP только из IX-F<br/>и слой OSM, пометка неполно"]
+        pivot["Go или pivot<br/>на контрольной точке 1"]
+        preset["Урезанный пресет;<br/>custom limits - блокер measured"]
+        ladder["Настройка памяти,<br/>затем 40-60 сессий"]
+        tilesb["План Б тайлов,<br/>деградация mobile"]
+        listmode["Режим список или<br/>UX вокруг списка hop"]
+        scope["Пересмотр объёма 1a"]
+    end
+    g01a -->|"нет"| t0shift
+    team -->|"нет"| t0shift
+    g01a --> sp01
+    lawyer -->|"смета и лимит для G0-6"| sp01
+    lawyer -->|"G0-7 нет"| nopublic
+    sp01 -->|"G0-2 нет"| atlas
+    sp01 -->|"G0-6 нет"| nocab
+    sp01 -->|"G0-9 нет grant"| ixfonly
+    nocab -.->|"вместе с G0-9 нет"| pivot
+    ixfonly -.->|"вместе с G0-6 нет"| pivot
+    g01b -->|"нет к старту 1b"| invites
+    sp03 -->|"G0-10 нет"| ladder
+    sp03 --> sp05
+    sp04 -->|"G0-4 нет"| tilesb
+    sp10 -->|"G0-8 нет"| scope
+    sp02 -->|"G0-3 нет"| preset
+    sp05 -->|"G0-5 нет или K5 ниже 20%"| listmode

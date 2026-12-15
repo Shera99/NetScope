@@ -1,0 +1,82 @@
+flowchart TD
+  req["Запрос GET /v1/routes: a, b, kinds, at, vantage"] --> pin["Закрепить выпуск data_release:<br/>release_id, rib_version, graph_version"]
+  pin --> ribOk{"Текущая версия RIB-вида есть?"}
+  ribOk -->|"нет"| pRebuild["Problem 503 DATA_REBUILDING<br/>и Retry-After"]
+  ribOk -->|"да"| resolve["Разрешение конечных точек D-27:<br/>requested, effective, resolution_method, substitution"]
+  resolve --> resOk{"Точки разрешены однозначно?"}
+  resOk -->|"нет"| pEndpoint["Problem 422: ENDPOINT_AMBIGUOUS,<br/>ENDPOINT_NEEDS_NETWORK_CHOICE,<br/>ENDPOINT_UNRESOLVABLE"]
+  resOk -->|"да"| kindSplit{"Запрошенные kinds"}
+
+  subgraph sgLogical["Логический путь logical_observed, 1a"]
+    inRib{"pfx(B) есть в RIB-виде?"}
+    lpm["LPM по rib_prefix_vN:<br/>покрывающие префиксы B"]
+    perPeer["У каждого peer самый специфичный префикс,<br/>join as_path_vN"]
+    marks["Флаги prepending и AS_SET,<br/>сравнение без prepending"]
+    sLevel{"Подстановка S0–S4 дала путь?<br/>BGP_SELF, OBSERVED_SUFFIX, NEIGHBOR_VIEW,<br/>NEAREST_PEER, COMMON_TAIL"}
+    logicalGeo["Геометрия: панель AS-цепочки;<br/>схематичная дуга, только если pos у обоих концов"]
+    inRib -->|"да"| lpm
+    lpm --> perPeer
+    perPeer --> marks
+    marks --> sLevel
+    sLevel -->|"да"| logicalGeo
+  end
+
+  subgraph sgMeasuredGet["Измеренный путь в GET /v1/routes, 1b: ответ одинаков для всех"]
+    curated{"Курируемая цель<br/>и есть результат измерения?"}
+  end
+
+  kindSplit -->|"logical_observed"| inRib
+  kindSplit -->|"measured"| curated
+  inRib -->|"нет"| elNotInRib["Элемент unavailable:<br/>TARGET_NOT_IN_RIB"]
+  sLevel -->|"нет"| elNoVantage["Элемент unavailable:<br/>NO_VANTAGE_FOR_SUBSTITUTION"]
+  curated -->|"нет"| elNotRequested["Элемент unavailable:<br/>MEASUREMENT_NOT_REQUESTED и links.measure"]
+
+  logicalGeo --> conf["Confidence по таблице правил MVP:<br/>level, observation_level, weakest,<br/>coverage, basis; без score"]
+  curated -->|"да"| conf
+  conf --> repr["Репрезентативность S0–S4 или L0–L5:<br/>final_level = min(уровень, потолок)"]
+  repr --> lic["Проверка source_set при сериализации:<br/>иначе null и SOURCE_NOT_DISPLAYABLE"]
+  lic --> elReady["Элемент ready, route_id:<br/>r1.base64url(spec).release_id<br/>или m.measurement_id.result_index"]
+  elReady --> rs["RouteSet 200: data, meta, links;<br/>meta.dataset_version = release_id,<br/>sources, attribution"]
+  elNotInRib --> rs
+  elNoVantage --> rs
+  elNotRequested --> rs
+  pRebuild --> problem["Problem RFC 9457:<br/>code, reason_code, Retry-After при 429 и 503"]
+  pEndpoint --> problem
+
+  subgraph sgPost["POST /v1/measurements, 1b: ворота приёма по порядку S6-21"]
+    g07["Ворота 0–7: допуск, канонизация,<br/>deny-list IANA, цель в RIB по prefix_origin,<br/>opt-out, абонентские без PTR, квоты, sweep"]
+    cacheHit{"Ворота 8, кеш: точный IP, пресет,<br/>селектор probes, TTL 15–60 мин"}
+    tlim{"Ворота 9: лимиты на цель в норме?<br/>Считаются только обращения к провайдеру"}
+    budget{"Ворота 10: бюджет и admission,<br/>оценка ожидания не больше 60 с?"}
+    lsel{"Подбор probes: до L3 по умолчанию,<br/>при равном L — probe-якорь"}
+    ledger["Ledger reserve, запись measurement<br/>и defer задачи в одной транзакции, 202"]
+    gp["worker-measure повторяет ворота 1–5,<br/>Globalping MTR через egress-proxy,<br/>GCRA 350 тестов в час, TTL очереди 90 с"]
+    norm["Нормализация на выпуске данных:<br/>IP→AS ixf, prefix_origin, iptoasn,<br/>UNCONFIRMED_HOP_AS, flow_stable, reached"]
+    geoMvp["Геопроекция, профиль MVP:<br/>диск rtt_bound от probe-якоря для любого hop,<br/>подписи IXP, узлы probe и точки B"]
+    settle["Confidence по таблице правил,<br/>settle или refund, measurement_event,<br/>NOTIFY, SSE или polling"]
+    g07 --> cacheHit
+    cacheHit -->|"нет"| tlim
+    tlim -->|"да"| budget
+    budget -->|"да"| lsel
+    lsel -->|"probe есть"| ledger
+    ledger --> gp
+    gp --> norm
+    norm --> geoMvp
+    geoMvp --> settle
+  end
+
+  postReq["POST /v1/measurements:<br/>B только IP-литерал, согласие"] --> g07
+  g07 -->|"отказ"| pIntake["Problem без ресурса: 403 POLICY_DENIED,<br/>TARGET_OPTED_OUT; 422 TARGET_NOT_IN_RIB;<br/>429 QUOTA_EXHAUSTED"]
+  tlim -->|"нет"| pTarget["Problem 429 TARGET_RATE_LIMITED<br/>и Retry-After"]
+  budget -->|"нет"| pBudget["Problem 503 PROVIDER_BUDGET_EXHAUSTED<br/>и Retry-After"]
+  lsel -->|"нет probe"| pProbe["Problem 422: NO_PROBE_WITHIN_LEVEL,<br/>LEVEL_REQUIRES_EXPLICIT_CHOICE"]
+  cacheHit -->|"да"| cacheResp["200: результат из кеша с возрастом,<br/>лимит цели не расходуется"]
+  gp -->|"отказ после приёма"| rejected["Статус rejected или failed:<br/>перепроверка ворот, kill-switch,<br/>отказ провайдера"]
+  pIntake --> problem
+  pTarget --> problem
+  pBudget --> problem
+  pProbe --> problem
+  ledger -.->|"202, статус queued"| measRes["Ресурс измерения:<br/>GET /v1/measurements/id"]
+  settle --> measRes
+  cacheResp --> measRes
+  rejected --> measRes

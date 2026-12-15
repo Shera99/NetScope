@@ -1,0 +1,22 @@
+flowchart LR
+  Browser["Браузер<br/>HTTP-кеш, TanStack Query"]
+  Edge["Cloudflare L0<br/>CDN, WAF, rate rules"]
+  Worker["Worker PMTiles<br/>Cache API, только basemap"]
+  Wae["Workers Analytics Engine<br/>счётчики hit, сэмплирование до 1%"]
+  R2["R2<br/>PMTiles по классам, current.json"]
+  Proxy["kamal-proxy<br/>cloudflared"]
+  ApiL1["api: слой кеша L1<br/>in-process LRU 1-60 с<br/>граф AS"]
+  PgL2["PostgreSQL: слой кеша L2<br/>GCRA UNLOGGED<br/>external_response_cache"]
+  RibView["RIB-вид текущей версии<br/>UNLOGGED"]
+
+  Browser -->|"тайлы: версия в имени, immutable"| Edge
+  Browser -->|"current.json: манифест карты"| Edge
+  Browser -->|"публичные GET /v1: CDN-TTL 60-300 с"| Edge
+  Edge -->|"basemap, miss"| Worker
+  Worker -->|"range-запросы"| R2
+  Worker -->|"счётчики hit"| Wae
+  Edge -->|"оверлеи и current.json, miss"| R2
+  Edge -->|"API: miss; карточки B и C всегда"| Proxy
+  Proxy --> ApiL1
+  ApiL1 -->|"miss L1"| PgL2
+  ApiL1 -->|"маршрут: pfx B"| RibView

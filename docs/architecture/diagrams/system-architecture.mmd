@@ -1,0 +1,103 @@
+flowchart LR
+  subgraph Client["Браузер: desktop и mobile"]
+    SPA["SPA: React + MapLibre GL JS<br/>оболочка, поиск, панели, карта,<br/>Web Worker геометрии"]
+  end
+
+  subgraph CF["Cloudflare"]
+    EDGE["DNS + WAF + CDN<br/>единый origin: /v1/*, /auth/*,<br/>/readyz, /health/data; остальное — Pages"]
+    RTR["Worker-маршрутизатор, та же зона:<br/>/v1/*, /auth/*, /readyz, /health/data → Tunnel;<br/>остальное → Pages"]
+    PAGES[("Pages: статика SPA")]
+    WRK["Worker: basemap PMTiles<br/>pmtiles + Cache API"]
+    R2[("R2: PMTiles по лицензионным классам<br/>base, open, open-osm, ixf, pdb, cables;<br/>канонический манифест current.json")]
+    TUN["Tunnel<br/>hostname принимает только запросы<br/>с секретным заголовком Worker"]
+    TS["Turnstile"]
+  end
+
+  subgraph AppVM["Hetzner AX42, app-хост: один образ, runtime-роли"]
+    CFD["cloudflared<br/>исходящее 7844 к Cloudflare"]
+    KP["kamal-proxy"]
+    API["api: один контейнер, uvicorn x N<br/>REST /v1 + SSE,<br/>граф AS в памяти процесса"]
+    ING["worker-ingest<br/>очереди ingest, tiles, compute, default<br/>регистрирует периодику"]
+    MEAS["worker-measure<br/>очередь measure-globalping<br/>ключи провайдеров, ledger, сеть internal"]
+    EGR["egress-proxy: Squid<br/>allowlist доменов на роль,<br/>ACL по сети роли"]
+    ALY1["alloy"]
+  end
+
+  subgraph DataVM["Hetzner AX42, data-хост: тот же парк, vSwitch или WireGuard"]
+    PG[("PostgreSQL 18 + PostGIS<br/>схема на модуль, очереди procrastinate,<br/>RIB-вид UNLOGGED, GCRA UNLOGGED,<br/>ledger, сессии, audit")]
+    BR["pgBackRest<br/>в образе postgres"]
+    ALY2["alloy"]
+  end
+
+  OS1[("Hetzner Object Storage<br/>MRT-кеш до 72 ч, repo1")]
+  OS2[("Второй провайдер<br/>repo2, невосстановимые объекты,<br/>WORM-выгрузка audit")]
+
+  subgraph Ext["Внешние источники данных: license_profile и grants"]
+    BGP["RIS MRT, RouteViews MRT<br/>индекс BGPKIT Broker"]
+    CAT["GeoNames, Natural Earth, DB-IP Lite,<br/>RIR stats, RDAP, iptoasn, IX-F allowlist,<br/>VRP: суточный архив RIPE NCC,<br/>TeleGeography по G0-6,<br/>PeeringDB: только qa_pdb до grant"]
+  end
+
+  GP["Globalping API v1<br/>после письма G0-2"]
+  IDP["IdP: Google (OIDC), GitHub (OAuth 2.0)"]
+
+  subgraph Obs["Наблюдаемость"]
+    GC["Grafana Cloud Free"]
+    SEN["Sentry, Healthchecks"]
+    UP["Внешний uptime-пробник"]
+  end
+
+  subgraph CICD["CI/CD"]
+    GHA["GitHub Actions"]
+    GHCR[("GHCR")]
+  end
+
+  subgraph Later["Phase 2 и по триггерам"]
+    EPH["worker-ingest на отдельном хосте<br/>условие №18, ADR"]
+    VK[("Valkey<br/>по триггерам C-06")]
+    STR["stream: RIS Live"]
+    MTN["martin: динамические тайлы"]
+    ATL["RIPE Atlas"]
+  end
+
+  SPA -->|"HTTPS"| EDGE
+  SPA -.->|"виджет"| TS
+  EDGE -->|"домен приложения"| RTR
+  RTR -->|"статика"| PAGES
+  EDGE -->|"basemap"| WRK
+  WRK --> R2
+  EDGE -->|"оверлеи до 512 МБ, current.json"| R2
+  RTR -->|"/v1/*, /auth/*, /readyz, /health/data<br/>+ секретный заголовок"| TUN
+  TUN --> CFD
+  CFD --> KP
+  KP --> API
+  API -->|"SQL, LISTEN"| PG
+  ING -->|"SQL, COPY, NOTIFY"| PG
+  MEAS -->|"SQL, NOTIFY"| PG
+  PG -->|"задачи procrastinate"| ING
+  PG -->|"задачи procrastinate"| MEAS
+  API -->|"OIDC/OAuth, siteverify, DoH, ошибки"| EGR
+  ING -->|"загрузки, публикация"| EGR
+  MEAS -->|"измерения"| EGR
+  EGR --> BGP
+  EGR --> CAT
+  EGR --> GP
+  EGR --> IDP
+  EGR --> TS
+  EGR -->|"PMTiles, версии манифеста,<br/>current.json, purge URL"| R2
+  EGR -->|"MRT-кеш"| OS1
+  EGR -->|"WORM-выгрузка audit"| OS2
+  EGR -.->|"ошибки, heartbeat"| SEN
+  BR -->|"WAL, бэкапы: исключение 443"| OS1
+  BR -->|"исключение 443"| OS2
+  ALY1 -.-> EGR
+  ALY2 -.->|"по приватной сети"| EGR
+  EGR -.->|"метрики, логи, трейсы"| GC
+  UP -.->|"/readyz, /health/data"| EDGE
+  GHA --> GHCR
+  GHA -.->|"Kamal через Cloudflare Access<br/>service token"| KP
+  ING -.->|"вынос по №18"| EPH
+  EPH -.-> PG
+  API -.-> VK
+  STR -.-> PG
+  MTN -.-> PG
+  EGR -.-> ATL

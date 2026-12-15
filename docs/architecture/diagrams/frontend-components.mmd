@@ -1,0 +1,46 @@
+flowchart LR
+  subgraph Browser["Браузер: SPA React 19 + Vite 8"]
+    Shell["App shell<br/>провайдеры, Lingui"]
+    Url["TanStack Router<br/>URL = источник состояния"]
+    Store["Zustand vanilla<br/>слои, фильтры, маршруты UI, выбор"]
+    Query["TanStack Query<br/>серверное состояние"]
+    Api["API client<br/>OpenAPI types, openapi-fetch"]
+    Search["Search<br/>омнипоиск"]
+    Panels["Panels<br/>Inspector, Layers, Routes"]
+    Compare["Comparison<br/>метрики, diff, общее"]
+    Engine["Route Visualization Engine<br/>нормализация, визуальная грамматика"]
+    Geo["Web Worker geometry<br/>densify, антимеридиан, диски"]
+    Layers["LayerRegistry и LayerAdapter<br/>манифест → слои"]
+    MapCore["map-core<br/>MapLibre GL JS, PickingBus, QualityTier"]
+    Hot["Горячее состояние<br/>hover, курсор, камера"]
+    Attr["AttributionPanel и легенда"]
+  end
+  subgraph Server["Сервер и edge"]
+    BackendApi["Backend API /v1"]
+    EdgeWorker["Cloudflare Worker<br/>basemap PMTiles + Cache API"]
+    R2Cdn["R2 + CDN<br/>PMTiles overlays"]
+  end
+  Deck["deck.gl<br/>Phase 2, ленивый чанк"]
+  Shell --> Url
+  Shell --> Panels
+  Url -- "search params" --> Store
+  Search --> Store
+  Panels --> Store
+  Store -- "спецификации маршрутов" --> Query
+  Query --> Api
+  Api -- "GET и POST /v1" --> BackendApi
+  Query -- "RouteSet, compare" --> Engine
+  Query -- "compare" --> Compare
+  Query -- "манифест current.json" --> Layers
+  Engine -- "узлы и сегменты" --> Geo
+  Geo -- "GeoJSON-фичи" --> Engine
+  Engine -- "updateData, paint, filter" --> MapCore
+  Layers -- "source и layer" --> MapCore
+  Layers -- "атрибуция по видимым слоям" --> Attr
+  MapCore -- "pick и hover" --> Hot
+  Hot --> Panels
+  Hot --> Compare
+  MapCore -- "XYZ-тайлы basemap" --> EdgeWorker
+  MapCore -- "pmtiles Range" --> R2Cdn
+  Layers -.-> Deck
+  Deck -.-> MapCore

@@ -1,0 +1,46 @@
+flowchart LR
+  mvp["MVP 1a и 1b<br/>modular monolith, PG 18 и PostGIS 3.7,<br/>procrastinate, MapLibre, Kamal на 2 × AX42"]
+  t18["№18: p95 api в окно ingest более 1,5×,<br/>RSS app-хоста более 75%, топонабор дольше 2 ч"]
+  t6["№6, G0-10: RIB-вид более 10 ГБ,<br/>сборка дольше 30 мин, p95 БД-части<br/>более 50 мс в окне сборки"]
+  t30["№30: после №18 и ступеней №6 сборка<br/>дольше 30 мин или нужен RIS Live"]
+  t31["№31: p95 от постановки до взятия задачи<br/>более 5 с или более 1 000 задач в минуту"]
+  t32["№32: более 15 пайплайнов с зависимостями<br/>или backfill; процессы более 1 ч с компенсациями"]
+  t16["№16: 2 × AX42 в одном парке не заказать<br/>или нет vSwitch"]
+  t5["№5: p95 лимита более 5 мс, CPU PG более 60%,<br/>пул, origin более 500 RPS, больше 1 app-хоста"]
+  t22["№22: RSS графа × процессы сверх бюджета<br/>или p95 операции более 100 мс"]
+  t12["№12: mobile ниже 40 FPS при 500 линиях,<br/>более 1 500 или 5 000 линий, анимация дуг"]
+  t21["№21: более 10⁹ строк в месяц,<br/>более 300–500 ГБ, p95 аналитики более 2 с"]
+  t13["№13: алерты с задержкой<br/>менее 15 мин"]
+  tgraph["Граф более 10 млн рёбер по многим датам<br/>или не помещается в RAM"]
+  tk8s["≥ 3 из 6 критериев devops §3.3<br/>уточнение Stage 5"]
+  tsvc["Более 8 инженеров или 2 команды,<br/>платный API с изоляцией арендаторов"]
+  ingesthost["worker-ingest на отдельный хост<br/>в той же площадке, ADR"]
+  ladder["40–60 сессий, затем (peer, origin AS),<br/>затем индекс в памяти"]
+  nativeingest["Нативный ingest-сервис<br/>на Rust или Go"]
+  brokeradr["Брокер очередей<br/>через ADR"]
+  orch["Dagster; Temporal<br/>не раньше Phase 3"]
+  alldo["Всё на DigitalOcean<br/>или WireGuard вместо vSwitch"]
+  valkey["Valkey 9.2.x за портами<br/>Cache и RateLimiter"]
+  graphrole["Граф в отдельной роли"]
+  deck["deck.gl 9.4.x<br/>ленивым чанком"]
+  clickhouse["ClickHouse для событий,<br/>PG остаётся источником истины"]
+  stream["Роль stream: RIS Live,<br/>брокер — отдельным ADR"]
+  age["Apache AGE,<br/>затем отдельная графовая БД"]
+  k8s["Managed Kubernetes"]
+  services["Выделение сервисов по BC"]
+  mvp --> t18 --> ingesthost
+  mvp --> t6 --> ladder
+  ingesthost --> t30
+  ladder --> t30
+  t30 --> nativeingest
+  mvp --> t31 --> brokeradr
+  mvp --> t32 --> orch
+  mvp --> t16 --> alldo
+  mvp --> t5 --> valkey
+  mvp --> t22 --> graphrole
+  mvp --> t12 --> deck
+  mvp --> t21 --> clickhouse
+  mvp --> t13 --> stream
+  mvp --> tgraph --> age
+  mvp --> tk8s --> k8s
+  mvp --> tsvc --> services

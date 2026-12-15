@@ -1,0 +1,25 @@
+sequenceDiagram
+    participant I as worker-ingest
+    participant P as PostgreSQL
+    participant A as api (N процессов)
+    participant T as Tiles pipeline, R2
+    participant C as Cloudflare
+    participant U as Клиент
+
+    I->>P: COPY into rib_view_v(N+1)
+    I->>P: indexes, ANALYZE, validation
+    I->>P: switch current_rib_version, write data_release
+    P-->>A: NOTIFY
+    A->>A: reload CSR graph only if graph_version changed
+    Note over A: old release lives at least 10 min
+    I->>T: build changed PMTiles classes
+    T->>T: write manifest/version.json, overwrite current.json
+    U->>C: GET current.json (every 60 s)
+    C->>T: revalidate, If-None-Match
+    T-->>U: 200 new manifest or 304
+    U->>C: GET /v1/routes/old r1-id
+    C->>A: MISS
+    A-->>U: 200 recomputed, new route_id, meta.superseded_route_id
+    U->>C: GET /v1/routes?a=..&b=..
+    C->>A: MISS
+    A-->>U: 200 new route_id, new meta.dataset_version

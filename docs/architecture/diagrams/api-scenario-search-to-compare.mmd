@@ -1,0 +1,45 @@
+sequenceDiagram
+    participant U as Браузер (SPA)
+    participant E as Cloudflare (CDN, WAF)
+    participant A as api (FastAPI)
+    participant P as PostgreSQL
+    participant W as worker-measure
+    participant G as Globalping
+
+    Note over U,A: все вызовы идут через Cloudflare (E) и Tunnel
+    U->>E: GET /v1/search?q=AS64500
+    E->>A: cache MISS
+    A->>P: pg_trgm, LPM
+    A-->>E: 200 results, CDN-TTL 60, ETag
+    E-->>U: 200 results
+    U->>E: GET /v1/asns/64500
+    E-->>U: 200 card, HIT
+    U->>E: GET /v1/endpoints/resolve?q=AS64500&role=a
+    E->>A: MISS
+    A-->>E: 200 resolved
+    E-->>U: 200 resolved
+    U->>E: GET /v1/routes?a=AS64500&b=198.51.100.7&kinds=logical_observed
+    E->>A: MISS
+    A->>P: pin release_id, LPM, rib_view_vN
+    A-->>E: 200 RouteSet, route_id, ETag
+    E-->>U: 200 RouteSet
+    U->>E: POST /v1/measurements, Idempotency-Key, consent
+    E->>A: no cache
+    A->>P: TargetPolicy, reserve MC, measurement, defer in one tx
+    A-->>E: 202 Accepted, Location
+    E-->>U: 202 Accepted
+    U->>E: GET /v1/measurements/id/events
+    E->>A: SSE, no cache
+    W->>G: create MTR via egress-proxy
+    G-->>W: results
+    W->>P: measurement_event, NOTIFY
+    A-->>U: SSE status finished
+    U->>E: GET /v1/measurements/id
+    E->>A: private, no-store
+    A-->>U: 200 measured route, geo_projection
+    U->>E: GET /v1/routes/compare?ids=r1.x,m.msr_y.0
+    E->>A: private, no-store because of m.-id
+    A-->>U: 200 compare, projections, shared, alignment
+    U->>E: POST /v1/snapshots
+    E->>A: no cache
+    A-->>U: 201 snap_id

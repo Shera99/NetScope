@@ -1,0 +1,56 @@
+flowchart TB
+  subgraph clientTier["Браузер: desktop и mobile"]
+    spa["SPA: React 19.3, TypeScript strict, Vite 8.4<br/>TanStack Query и Router, Zustand, Lingui"]
+    mapgl["MapLibre GL JS 6.22<br/>нативные слои, Mercator"]
+    geoworker["Web Worker: densify и разрез по 180°<br/>Turf 7.5.1 модульными пакетами"]
+  end
+  subgraph edgeTier["Cloudflare"]
+    pages["Pages: статика SPA"]
+    cdn["CDN, WAF, Turnstile"]
+    tileworker["Worker: basemap Protomaps<br/>pmtiles и Cache API"]
+    r2store[("R2: PMTiles по лицензионным классам")]
+    tunnel["Tunnel"]
+  end
+  subgraph appVm["app-хост Hetzner AX42, 64 ГБ: Kamal 2.12"]
+    kproxy["kamal-proxy"]
+    apirole["api: FastAPI 0.168 на Python 3.14<br/>uvicorn, N процессов<br/>граф AS: rustworkx или компактный CSR"]
+    ingestrole["worker-ingest: procrastinate 3.12<br/>bgpkit-parser, Tippecanoe"]
+    measurerole["worker-measure: procrastinate<br/>httpx-клиент Globalping"]
+    egressproxy["egress-proxy: Squid<br/>allowlist доменов на роль"]
+    alloyagent["Grafana Alloy"]
+  end
+  subgraph dataVm["data-хост Hetzner AX42, 64 ГБ, тот же парк"]
+    pgdb[("PostgreSQL 18 и PostGIS 3.7<br/>pg_trgm, btree_gist<br/>UNLOGGED: RIB-вид и GCRA")]
+    backup["pgBackRest 2.60"]
+  end
+  subgraph extTier["Внешние сервисы"]
+    bgpsrc["RIS и RouteViews: MRT"]
+    gping["Globalping API v1"]
+    objstore[("Hetzner Object Storage: repo1, MRT-кеш")]
+    repo2[("Второй провайдер: repo2")]
+    dosite["DigitalOcean EU: staging 24/7,<br/>restore-test и DR"]
+    obs["Grafana Cloud Free, Sentry Team,<br/>Healthchecks Business"]
+  end
+  spa --> pages
+  spa -->|"REST /v1, SSE или polling"| cdn
+  geoworker -->|"геометрия маршрутов"| mapgl
+  mapgl -->|"basemap"| tileworker
+  mapgl -->|"оверлеи"| cdn
+  tileworker --> r2store
+  cdn --> r2store
+  cdn --> tunnel
+  tunnel --> kproxy
+  kproxy --> apirole
+  apirole -->|"vSwitch или WireGuard"| pgdb
+  ingestrole --> pgdb
+  measurerole --> pgdb
+  ingestrole --> egressproxy
+  measurerole --> egressproxy
+  egressproxy --> bgpsrc
+  egressproxy --> gping
+  egressproxy -->|"MRT-кеш"| objstore
+  egressproxy -->|"загрузка PMTiles"| r2store
+  backup -->|"repo1"| objstore
+  backup -->|"repo2"| repo2
+  repo2 -->|"restore-test и DR"| dosite
+  alloyagent --> obs

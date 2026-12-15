@@ -1,0 +1,182 @@
+erDiagram
+  org_group |o--o{ autonomous_system : "groups"
+  autonomous_system ||--o{ prefix_origin : "originates"
+  ip_prefix ||--o{ prefix_origin : "announced as"
+  rib_version ||--o{ data_release : "pinned in"
+  autonomous_system ||--o{ as_adjacency : "side a or b"
+  autonomous_system ||--o{ as_rel : "Phase 2"
+  autonomous_system ||--o{ rpki_vrp : "authorized origin"
+  vantage_peer }o--|| autonomous_system : "peer asn"
+  dataset_version ||--o| rib_version : "is a"
+  rib_version ||--o{ rib_view_vN : "contains"
+  vantage_peer ||--o{ rib_view_vN : "observes"
+  as_path_vN ||--o{ rib_view_vN : "path_id"
+  watchlist ||--o{ path_epoch : "tracks, Phase 2"
+  vantage_peer ||--o{ path_epoch : "seen by, Phase 2"
+
+  ixp ||--o{ ixp_lan_prefix : "has"
+  ixp ||--o{ ixp_lan_member : "has"
+  autonomous_system ||--o{ ixp_lan_member : "member asn"
+  ixp }o--o{ facility : "present at"
+  facility }o--|| city : "located in"
+  city }o--|| country : "part of"
+  cable ||--o{ cable_landing : "lands via"
+  landing_point ||--o{ cable_landing : "serves"
+  landing_point }o--|| city : "near"
+
+  app_user ||--o{ consent_record : "gives"
+  app_user ||--o{ measurement : "requests"
+  provider_account ||--o{ measurement : "runs under"
+  measurement ||--o{ measurement_event : "emits"
+  measurement ||--o{ measurement_hop : "contains"
+  measurement_hop ||--o| hop_geo : "geolocated"
+  measurement ||--o{ credit_ledger : "reserve and settle"
+  measurement ||--o{ calibration_pair : "ground truth"
+  route_snapshot }o--o{ measurement : "embeds"
+  cloud_region_metro ||--o{ hop_geo : "anchor region"
+  cloud_region_metro }o--o{ cloud_provider_asn : "provider"
+  geo_method_calibration ||--o{ hop_geo : "calibration_version, Phase 1.5"
+  geo_method_calibration ||--o{ calibration_pair : "checked by, Phase 1.5"
+  geo_reference ||--o{ calibration_pair : "reference, Phase 1.5"
+  ixp ||--o{ ixp_member_locality : "classifies, Phase 1.5"
+
+  autonomous_system {
+    bigint asn PK
+    text as_name "iptoasn"
+    bigint org_group_id FK
+    text registration_cc "reference only"
+    int transit_degree
+    boolean is_stub
+  }
+  ip_prefix {
+    bigint prefix_id PK
+    cidr prefix UK
+  }
+  prefix_origin {
+    bigint prefix_id FK
+    bigint origin_asn FK
+    tstzrange valid "open interval"
+    smallint source_id
+  }
+  as_adjacency {
+    bigint asn_a
+    bigint asn_b
+    daterange valid "EXCLUDE with asn_a, asn_b"
+    int n_peers
+    jsonb position_stats
+  }
+  vantage_peer {
+    smallint peer_id PK
+    text collector
+    bigint peer_asn FK
+    inet peer_ip
+    text feed_set "path or topology"
+  }
+  rib_version {
+    bigint dataset_version_id PK
+    text status
+    int table_suffix
+    bigint row_count
+  }
+  rib_view_vN {
+    smallint peer_id FK
+    cidr prefix
+    int path_id FK
+    timestamptz originated_at
+    smallint flags
+  }
+  as_path_vN {
+    int path_id PK
+    array asns "AS_SEQUENCE with prepending"
+    array as_set "AS_SET members, nullable"
+  }
+  data_release {
+    bigint release_id PK
+    bigint rib_version
+    bigint graph_version
+    jsonb source_versions
+    timestamptz published_at
+  }
+  path_epoch {
+    smallint peer_id FK
+    cidr prefix FK
+    array asns
+    timestamptz first_seen
+    timestamptz last_seen
+  }
+  ixp {
+    bigint ixp_id PK
+    text name
+    geometry geom "multipoint"
+    text geo_precision "metro"
+  }
+  ixp_lan_member {
+    inet address
+    bigint ixp_id FK
+    bigint asn FK
+    boolean is_route_server
+  }
+  measurement {
+    bigint measurement_id PK
+    bytea public_id UK
+    bigint user_id FK "nullable, cleared after 12 months"
+    text provider
+    inet target_ip
+    text status
+    jsonb summary
+  }
+  measurement_hop {
+    bigint measurement_id PK
+    smallint result_index PK
+    smallint hop_idx PK
+    timestamptz created_at PK
+    inet ip
+    bigint asn
+    text ip_asn_source
+    array source_set
+  }
+  hop_geo {
+    bigint measurement_id PK
+    smallint result_index PK
+    smallint hop_idx PK
+    timestamptz created_at PK
+    text position_basis
+    text method "nullable"
+    text hop_class
+    text radius_basis
+    real radius_km
+    array source_set
+  }
+  route_snapshot {
+    bytea snap_id PK
+    bigint release_id
+    bigint author_user_id FK "nullable"
+    jsonb payload
+    array source_set
+    timestamptz hidden_at
+  }
+  geo_method_calibration {
+    int calibration_version PK
+    text method PK
+    text hop_class PK
+    text check_kind PK
+    real k_m
+    text status
+  }
+  calibration_pair {
+    bigint pair_id PK
+    text pair_kind "path or geo"
+    bigint measurement_id FK
+    text check_kind
+  }
+  cloud_region_metro {
+    text provider PK
+    text region_code PK
+    geometry metro_geom
+    real u_anchor_km
+  }
+  cloud_provider_asn {
+    text provider PK
+    bigint asn PK
+    date verified_at
+  }

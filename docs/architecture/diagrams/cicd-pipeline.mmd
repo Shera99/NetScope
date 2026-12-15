@@ -1,0 +1,14 @@
+flowchart LR
+  PR["Pull request"] --> CI["CI: lint, unit, integration,<br/>архитектурные и контрактные тесты,<br/>fitness-функции, gitleaks,<br/>OSV и Trivy, SBOM"]
+  CI --> MRG["merge в main"]
+  MRG --> BLD["Сборка образа linux/amd64,<br/>push в GHCR, пин по digest"]
+  BLD --> STG["Деплой в staging:<br/>migrate expand, Kamal, smoke"]
+  STG --> APR{"Approve:<br/>GitHub Environment production"}
+  APR --> WIN{"Окно ingest<br/>свободно?"}
+  WIN -->|"нет"| WAIT["Ожидание или force<br/>с записью в audit"]
+  WAIT --> WIN
+  WIN -->|"да"| MIG["One-off контейнер:<br/>migrate expand,<br/>lock_timeout, advisory lock"]
+  MIG --> DEP["kamal deploy:<br/>health check, переключение,<br/>дренирование"]
+  DEP --> VER{"Гейт 10 мин:<br/>readyz, ошибки, p95"}
+  VER -->|"сбой"| RBK["kamal rollback:<br/>код назад, схема остаётся"]
+  VER -->|"успех"| DONE["Релиз завершён:<br/>contract в следующем релизе"]

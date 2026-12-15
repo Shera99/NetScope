@@ -1,0 +1,127 @@
+erDiagram
+  license_profile ||--o{ data_source : "governs"
+  license_profile ||--o| license_profile : "supersedes"
+  data_source ||--o{ license_grant : "written grants"
+  data_source ||--o{ dataset_version : "publishes"
+  data_source ||--o{ data_source : "parent of"
+  dataset_version ||--o{ ingest_run : "produced by"
+  dataset_version ||--o{ dataset_version_input : "derived from"
+  artifact ||--o{ artifact_lineage : "built from"
+  dataset_version ||--o{ artifact_lineage : "used in"
+  tile_manifest ||--o{ artifact : "lists pmtiles"
+  route_snapshot ||--|| artifact : "registered as"
+  data_source }o--o{ hop_geo : "source_set"
+  data_source }o--o{ measurement_hop : "source_set"
+  data_source }o--o{ org_group : "source_set"
+  data_source }o--o{ route_snapshot : "source_set"
+  data_source }o--o{ search_entry : "source_set"
+  dataset_version ||--o{ hop_geo : "geo_dataset_version"
+  dataset_version ||--o{ measurement : "normalized with"
+  dataset_version }o--o{ data_release : "source_versions"
+
+  license_profile {
+    int license_profile_id PK
+    text license_code
+    text terms_revision
+    bytea terms_sha256
+    text commercial_use
+    jsonb display_scope_community "set of classes or none or internal"
+    jsonb display_scope_commercial "set of classes or none or internal"
+    text internal_use_community
+    text internal_use_commercial
+    text tile_distribution
+    boolean export_allowed
+    boolean purge_on_termination
+    int retention_max_days
+  }
+  data_source {
+    smallint source_id PK
+    text code UK
+    smallint parent_source_id FK
+    text kind "external or derived"
+    text license_tier "A B C"
+    int license_profile_id FK
+    text status
+  }
+  license_grant {
+    bigint grant_id PK
+    smallint source_id FK
+    text issued_by
+    text doc_ref
+    bytea doc_sha256
+    jsonb scope
+    date valid_until
+    timestamptz revoked_at
+    date review_at
+  }
+  dataset_version {
+    bigint dataset_version_id PK
+    smallint source_id FK
+    text version_label
+    timestamptz data_as_of
+    bytea checksum_sha256
+    jsonb license_regime_at_collection
+    text status
+  }
+  dataset_version_input {
+    bigint dataset_version_id PK
+    bigint input_dataset_version_id PK
+  }
+  ingest_run {
+    bigint run_id PK
+    bigint dataset_version_id FK
+    text status
+    text code_version
+  }
+  artifact {
+    bigint artifact_id PK
+    text artifact_type "pmtiles or mv or snapshot"
+    text output_class "per_object aggregate bulk"
+    timestamptz withdrawn_at
+  }
+  artifact_lineage {
+    bigint artifact_id PK
+    bigint dataset_version_id PK
+  }
+  tile_manifest {
+    int manifest_version PK
+    text status
+    timestamptz keep_until
+  }
+  hop_geo {
+    bigint measurement_id PK
+    smallint result_index PK
+    smallint hop_idx PK
+    timestamptz created_at PK
+    array source_set
+  }
+  measurement_hop {
+    bigint measurement_id PK
+    smallint result_index PK
+    smallint hop_idx PK
+    timestamptz created_at PK
+    text ip_asn_source
+    text dbip_country
+    array source_set
+  }
+  org_group {
+    bigint org_group_id PK
+    array source_set
+  }
+  route_snapshot {
+    bytea snap_id PK
+    array source_set
+  }
+  search_entry {
+    bigint entry_id PK
+    array source_set
+  }
+  measurement {
+    bigint measurement_id PK
+  }
+  data_release {
+    bigint release_id PK
+    bigint rib_version
+    bigint graph_version
+    jsonb source_versions
+  }

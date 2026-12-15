@@ -1,0 +1,83 @@
+flowchart LR
+  subgraph Src["Внешние источники"]
+    RIS["RIS, RouteViews<br/>MRT: bview 8 ч, RIB 2 ч"]
+    CATS["Каталоги: GeoNames, Natural Earth,<br/>DB-IP Lite, RIR stats, RDAP, iptoasn,<br/>VRP: суточный архив RIPE NCC,<br/>IX-F allowlist, TeleGeography по G0-6"]
+    PDBX["PeeringDB<br/>до grant только qa_pdb"]
+    GPX["Globalping API"]
+  end
+
+  subgraph Ingest["Обновление данных: worker-ingest через egress-proxy"]
+    FETCH["1. Загрузка: ingest_run,<br/>advisory lock, checksum"]
+    POL["2. Эффективная политика D-29:<br/>none - стоп, qa_only - только QA-схема"]
+    PARSE["3. bgpkit-parser и санитизация:<br/>AS_SET, prepending, спецASN,<br/>route server IXP из IX-F"]
+    PUB["4. COPY, индексы, ANALYZE, валидация,<br/>смена UNLOGGED-указателя,<br/>выпуск data_release, NOTIFY"]
+    TOPO["5. Топологический набор раз в сутки:<br/>as_adjacency, интервалы истории"]
+    TILES["6. Tippecanoe: PMTiles по классам,<br/>сборщик проверяет политику"]
+  end
+
+  subgraph Store["Хранилища"]
+    MRTC[("MRT-кеш в Object Storage<br/>до 72 ч")]
+    RIB[("RIB-вид rib_view_vN, UNLOGGED<br/>набор путей 60 + 40 сессий")]
+    CATDB[("PostGIS: каталог, prefix_origin,<br/>as_adjacency, rpki_vrp, data_release,<br/>реестр лицензий, lineage")]
+    QA[("qa_caida, qa_pdb<br/>без доступа ролей prod")]
+    R2S[("R2: PMTiles по классам")]
+    MDB[("measurement, measurement_hop,<br/>hop_geo, measurement_event, ledger")]
+  end
+
+  subgraph Serve["Выдача"]
+    APIR["api: /v1/routes, карточки, поиск<br/>выпуск data_release фиксируется на запрос,<br/>граф AS в памяти процесса"]
+    MAN["R2: канонический манифест current.json<br/>max-age 60, SWR 60, stale-if-error 4 ч;<br/>/v1/map/layers в api — та же запись"]
+    CDN["Cloudflare: CDN и Worker<br/>тайлы, current.json, публичные GET,<br/>без s-maxage"]
+  end
+
+  CL["Клиент: SPA"]
+
+  subgraph Meas["Измерение"]
+    INTAKE["api: POST /v1/measurements<br/>TargetPolicy: ворота 0-10, квота, согласие,<br/>одна транзакция: measurement, резерв, defer"]
+    RUN["worker-measure: создание и опрос<br/>цепочка schedule_in, повтор ворот 1-5"]
+    NORM["Нормализация: IP→AS по IX-F, prefix_origin, iptoasn,<br/>hop_geo rtt_bound, source_set"]
+    EVT["measurement_event, NOTIFY,<br/>settle или refund"]
+  end
+
+  subgraph Rev["Отзыв источника"]
+    TRIG["Отзыв или истечение license_grant,<br/>license watch"]
+    LIN["Пересчёт политики, рост policy_epoch,<br/>поиск по artifact_lineage и source_set"]
+    ACT["current.json без файла, purge его URL,<br/>удаление из R2, purge тайлов,<br/>новые ETag, скрытие полей API,<br/>пометка route_snapshot, audit"]
+  end
+
+  RIS --> FETCH
+  CATS --> FETCH
+  PDBX -.->|"при положительном заключении юриста"| QA
+  FETCH --> MRTC
+  FETCH --> POL
+  MRTC --> PARSE
+  POL --> PARSE
+  POL -->|"справочники"| CATDB
+  PARSE --> PUB
+  PUB --> RIB
+  PARSE --> TOPO
+  TOPO --> CATDB
+  CATDB --> TILES
+  TILES --> R2S
+  TILES -->|"новая версия классов"| MAN
+  R2S --> CDN
+  RIB -->|"LPM и пути к pfx B"| APIR
+  CATDB -->|"as_adjacency в граф<br/>при смене graph_version"| APIR
+  PUB -.->|"NOTIFY: новый выпуск"| APIR
+  APIR --> CDN
+  MAN --> CDN
+  CDN --> CL
+  CL -->|"запрос измерения"| INTAKE
+  CATDB -.->|"prefix_origin: цель в RIB"| INTAKE
+  INTAKE -->|"задача в очереди"| RUN
+  RUN -->|"через egress-proxy"| GPX
+  GPX -->|"результаты MTR"| NORM
+  CATDB -->|"prefix_origin выпуска на момент завершения"| NORM
+  NORM --> MDB
+  NORM --> EVT
+  EVT -->|"SSE или polling через api"| CL
+  TRIG --> LIN
+  LIN --> ACT
+  ACT -.-> R2S
+  ACT -.-> MAN
+  ACT -.-> APIR

@@ -1,0 +1,38 @@
+flowchart TD
+  Open["Открытие приложения<br/>или permalink"] --> Has{"В URL или snapshot<br/>есть маршруты?"}
+  Has -- "нет" --> Empty["Пустое состояние:<br/>поиск и примеры пар"]
+  Has -- "да" --> Restore["Восстановление маршрутов<br/>из URL, /m/id или /s/snap_id"]
+  Empty --> Pick["Омнипоиск:<br/>Задать как A и как B"]
+  Pick --> Resolve["GET /v1/endpoints/resolve"]
+  Resolve --> Net{"Нужна сеть?<br/>ENDPOINT_NEEDS_NETWORK_CHOICE"}
+  Net -- "да" --> Choose["Панель выбора сети"]
+  Choose --> Resolve
+  Net -- "нет" --> Fetch["GET /v1/routes<br/>RouteSet"]
+  Restore --> Fetch
+  Fetch --> St{"Статус элемента<br/>RouteSet"}
+  St -- "ready" --> Draw["Рисуем маршрут:<br/>семья, цвет, номер-бейдж"]
+  St -- "pending" --> Wait["Ожидание измерения:<br/>очередь, SSE или polling"]
+  Wait --> Draw
+  St -- "unavailable" --> Reason["Пустое состояние<br/>по reason_code"]
+  Draw --> Ctl["Управление маршрутом:<br/>вкл и выкл, цвет из палитры,<br/>порядок, удаление"]
+  Draw --> More{"Добавить ещё<br/>маршрут?"}
+  More -- "да, слоты есть" --> Pick
+  More -- "лимит 8 desktop или 5 mobile" --> Limit["Подсказка о лимите,<br/>предложение убрать маршрут"]
+  Draw --> Two{"На карте 2 или больше<br/>включённых маршрутов?"}
+  Two -- "да" --> Cmp["GET /v1/routes/compare?ids"]
+  Cmp --> Kinds{"kind маршрутов<br/>разные?"}
+  Kinds -- "да" --> Proj["Сравнение только через projection<br/>на гранулярности AS, пометка lossy"]
+  Kinds -- "нет" --> Warn{"В warnings есть<br/>TIME_WINDOW_MISMATCH?"}
+  Proj --> Warn
+  Warn -- "да" --> Banner["Баннер: маршруты сняты<br/>с разницей больше 6 ч"]
+  Warn -- "нет" --> Tabs["Вкладки сравнения"]
+  Banner --> Tabs
+  Tabs --> Met["Метрики:<br/>таблица маршруты × метрики"]
+  Tabs --> Diff["Различия:<br/>выравнивание AS-цепочек"]
+  Tabs --> Shared["Общее:<br/>общие AS, IXP, города"]
+  Met --> Hover["Наведение на ячейку,<br/>строку или сегмент карты"]
+  Diff --> Hover
+  Shared --> Hover
+  Hover --> Sync["Синхронная подсветка:<br/>карта и таблица"]
+  Tabs --> Share["Поделиться:<br/>POST /v1/snapshots"]
+  Share --> Link["Ссылка /s/snap_id"]

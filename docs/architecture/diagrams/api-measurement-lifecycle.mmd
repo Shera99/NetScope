@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> queued: POST 202
+    queued --> running: provider accepted
+    queued --> expired: TTL 90 s
+    queued --> rejected: recheck at dispatch
+    queued --> failed: provider unavailable
+    running --> partial: part of probes done
+    running --> finished: all probes done
+    running --> failed: provider error
+    partial --> finished: rest done
+    partial --> failed: timeout
+    finished --> [*]
+    failed --> [*]
+    expired --> [*]
+    rejected --> [*]
