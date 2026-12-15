@@ -27,3 +27,5 @@ data/
 # Frontend: зависимости и сборка (зависимости живут в Docker-томе)
 web/node_modules/
 web/dist/
+# Подложка Natural Earth скачивается make web-basemap
+web/public/basemap/

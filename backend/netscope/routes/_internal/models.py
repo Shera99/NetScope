@@ -138,6 +138,8 @@ class RouteResult:
     seconds_db: float = 0.0
     kind: str = "logical_observed"
     as_names: dict[int, str] = field(default_factory=dict)  # имена AS из реестра (iptoasn)
+    # страна регистрации AS (iptoasn): справочно, не место прохождения трафика
+    as_countries: dict[int, str] = field(default_factory=dict)
     release_id: int | None = None  # выпуск данных data_release = meta.dataset_version в API
     dump_times: dict[str, datetime] = field(default_factory=dict)  # время дампа по коллекторам
     destination_origin: int | None = None  # origin AS pfx(B), если он один (без MOAS)

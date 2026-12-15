@@ -54,6 +54,21 @@ class SubstitutionOut(BaseModel):
     )
 
 
+class EndpointPlace(BaseModel):
+    """Место конечной точки по geo-IP: только у точек, заданных IP-адресом (FR-6)."""
+
+    lon: float = Field(description="Долгота.", examples=[6.909])
+    lat: float = Field(description="Широта.", examples=[50.949])
+    city: str | None = Field(description="Город (DB-IP Lite).", examples=["Cologne"])
+    country_code: str | None = Field(description="Страна, ISO 3166-1 alpha-2.", examples=["DE"])
+    geo_source: Literal["dbip_lite"] = Field(
+        description="Источник позиции.", examples=["dbip_lite"]
+    )
+    note: Literal["geo_ip_not_verified"] = Field(
+        description="Подпись «по geo-IP, не проверено».", examples=["geo_ip_not_verified"]
+    )
+
+
 class EndpointOut(BaseModel):
     """Конечная точка: ``{requested, effective, resolution_method, substitution}`` (07 §9.1)."""
 
@@ -64,6 +79,13 @@ class EndpointOut(BaseModel):
     )
     substitution: SubstitutionOut | None = Field(
         description="Подстановка (только у A).", examples=[None]
+    )
+    place: EndpointPlace | None = Field(
+        description=(
+            "Место точки на карте по geo-IP. Есть и тогда, когда путь показан не из A "
+            "(S3, S4): клиент рисует точку A и соединитель к точке наблюдения."
+        ),
+        examples=[None],
     )
 
 
@@ -94,6 +116,10 @@ class PathNode(BaseModel):
     asn: int = Field(description="Номер AS.", examples=[6939])
     name: str | None = Field(
         description="Имя AS (iptoasn).", examples=["HURRICANE - Hurricane Electric LLC"]
+    )
+    registration_cc: str | None = Field(
+        description="Страна регистрации AS (iptoasn): справочно, не место прохождения трафика.",
+        examples=["US"],
     )
     role: Literal["source", "vantage", "transit", "origin"] = Field(
         description="Роль узла: точка A, точка наблюдения (S3/S4), транзит, origin B.",

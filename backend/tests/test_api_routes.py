@@ -71,6 +71,8 @@ def test_route_set_contract(api: TestClient) -> None:
     assert route["kind"] == "logical_observed"
     assert route["final_level"] == route["confidence"]["level"]
     nodes = route["path"]["nodes"]
+    assert all("registration_cc" in n for n in nodes)
+    assert "place" in data["source_endpoint"] and "place" in data["destination_endpoint"]
     assert [(n["asn"], n["role"]) for n in nodes] == [
         (100, "source"),
         (3356, "transit"),

@@ -11,6 +11,13 @@ export default defineConfig({
     proxy: {
       '/v1': { target: apiTarget },
     },
+    // Исходники примонтированы в контейнер с macOS: события файловой системы доходят
+    // ненадёжно, поэтому Vite опрашивает файлы сам.
+    watch: { usePolling: true, interval: 300 },
+  },
+  build: {
+    // Чанк карты — это MapLibre (~300 КБ gzip, 09 §3.4); он грузится отдельно от оболочки.
+    chunkSizeWarningLimit: 1200,
   },
   test: {
     environment: 'jsdom',

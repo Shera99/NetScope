@@ -1,0 +1,62 @@
+/* Токены утверждённого дизайна (09 §7): тёмная тема, монохромный интерфейс. */
+:root {
+  --bg: #04070d;
+  --panel: #0b111c;
+  --raised: #111a28;
+  --hover: #162133;
+  --border: #1c2636;
+  --border-strong: #2a3a50;
+  --text: #e8eef6;
+  --muted: #9aa7b8;
+  --link: #7cc4f2;
+  --warn-bg: #2e2206;
+  --warn-text: #ffd480;
+  --meter-off: #2a3546;
+  --font: 'Inter Variable', Inter, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --brand: 'Space Grotesk', var(--font);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}

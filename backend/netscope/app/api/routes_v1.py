@@ -27,6 +27,7 @@ from netscope.app.api.schemas_routes import (
     ConfidenceOut,
     EffectiveEndpoint,
     EndpointOut,
+    EndpointPlace,
     FlagsOut,
     LogicalObserved,
     PathNode,
@@ -167,13 +168,14 @@ def build_route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[
             reason_code=ReasonCode(result.reason_code) if result.reason_code else None,
             route=None,
         )
+        placed = (src is not None and src.place) or (dst is not None and dst.place)
         return RouteSet(
             source_endpoint=src,
             destination_endpoint=dst,
             dataset_version=result.release_id,
             items=[item],
             n_alt_paths=0,
-        ), set()
+        ), ({SourceId.DBIP_LITE} if placed else set())
 
     if src is None or dst is None or result.confidence is None:
         raise RuntimeError("Готовый маршрут без конечных точек или достоверности")
@@ -292,11 +294,23 @@ def _endpoint_out(endpoint: Endpoint, result: RouteResult, *, is_source: bool) -
             vantage=vantage,
             banner=_BANNER.get(s.level),
         )
+    point = result.source_position if is_source else result.destination_position
+    place = None
+    if point is not None:
+        place = EndpointPlace(
+            lon=point.lon,
+            lat=point.lat,
+            city=point.city,
+            country_code=point.country_code,
+            geo_source="dbip_lite",
+            note="geo_ip_not_verified",
+        )
     return EndpointOut(
         requested=endpoint.requested,
         effective=effective,
         resolution_method=method,
         substitution=substitution,
+        place=place,
     )
 
 
@@ -315,9 +329,9 @@ def _logical(
     sources: set[SourceId] = {get_collector(c).source for c, _ in v.peers}
     element = _element_key(level, v)
     nodes, segments = _path(result, v, level)
-    if any(n.name for n in nodes):
+    if any(n.name or n.registration_cc for n in nodes):
         sources.add(SourceId.IPTOASN)
-    if any(n.pos for n in nodes):
+    if any(n.pos for n in nodes) or src.place or dst.place:
         sources.add(SourceId.DBIP_LITE)
     # У общего хвоста S4 одной точки наблюдения нет: collector и peer_asn — null.
     first = v.peers[0] if v.peers and level is not SubstitutionLevel.S4 else None
@@ -406,7 +420,9 @@ def _path(
             pos = result.source_position if starts_at_a else None
         else:
             role, pos = "transit", None
-        nodes.append(_node(i, asn, role, pos, result.as_names.get(asn)))
+        nodes.append(
+            _node(i, asn, role, pos, result.as_names.get(asn), result.as_countries.get(asn))
+        )
     segments = [
         PathSegment(
             from_=i,
@@ -418,11 +434,14 @@ def _path(
     return nodes, segments
 
 
-def _node(index: int, asn: int, role: str, pos: GeoPoint | None, name: str | None) -> PathNode:
+def _node(
+    index: int, asn: int, role: str, pos: GeoPoint | None, name: str | None, cc: str | None
+) -> PathNode:
     return PathNode(
         index=index,
         asn=asn,
         name=name,
+        registration_cc=cc,
         role=role,
         pos=Position(lon=pos.lon, lat=pos.lat) if pos else None,
         geo_precision="city" if pos else "none",

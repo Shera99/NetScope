@@ -284,6 +284,8 @@ def test_no_country_falls_to_common_tail() -> None:
 
 def test_route_carries_as_names() -> None:
     """Имена AS из реестра приходят вместе с маршрутом."""
-    rib = FakeRib(registry={3356: AsInfo("LEVEL3", "US"), 15169: AsInfo("GOOGLE", "US")})
+    rib = FakeRib(registry={3356: AsInfo("LEVEL3", "US"), 15169: AsInfo("GOOGLE", None)})
     r = _route(rib, "AS3356", "8.8.8.8", NOW)
     assert r.as_names == {3356: "LEVEL3", 15169: "GOOGLE"}
+    # страна регистрации — только где она известна
+    assert r.as_countries == {3356: "US"}

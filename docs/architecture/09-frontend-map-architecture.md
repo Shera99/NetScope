@@ -331,6 +331,8 @@ WebGPU: в MapLibre GL JS его нет (roadmap «Graphics Modernization» бе
 
 ### 5.2. Источники тайлов (D-08)
 
+> **Временно, до конвейера тайлов шага 1 (2026-12-16):** подложка — GeoJSON стран Natural Earth 1:50m (общественное достояние), облегчённый до ~1,7 МБ (`make web-basemap`). Подписей городов нет, по правилу §7. Protomaps подключается вместе с PMTiles.
+
 | Класс | Откуда | Как подключается |
 |---|---|---|
 | `base-*` | Cloudflare Worker (pmtiles + Cache API), отдельный домен тайлов | XYZ-источник `tiles: [".../{z}/{x}/{y}"]`: Worker сам читает PMTiles, клиенту `pmtiles://` не нужен `[V]` (для ZXY-API protocol не нужен: Context7 `/protomaps/pmtiles`) |

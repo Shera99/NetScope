@@ -356,9 +356,12 @@ def _ready(
     asns = {a for v in variants for a in (*v.as_chain, *(v.attachment or ()))}
     if src.asn is not None:
         asns.add(src.asn)
-    names = {a: i.name for a, i in rib.as_registry(asns).items() if i.name}
+    registry = rib.as_registry(asns)
+    names = {a: i.name for a, i in registry.items() if i.name}
+    countries = {a: i.registration_cc for a, i in registry.items() if i.registration_cc}
     return RouteResult(
         as_names=names,
+        as_countries=countries,
         status="ready",
         source=src,
         destination=dst,

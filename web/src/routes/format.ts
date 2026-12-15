@@ -37,3 +37,18 @@ export function problemMessage(problem: Problem): string {
       return problem.title;
   }
 }
+
+/** Город для подписи: без района в скобках («Moscow (Tsentralnyy …)» → «Moscow»), со страной. */
+export function cityLabel(city: string | null | undefined, country: string | null | undefined): string {
+  const name = (city ?? '').replace(/\s*\(.*\)\s*$/, '').trim();
+  return [name, country].filter(Boolean).join(', ') || 'Unknown place';
+}
+
+/** Короткое имя AS: «COGENT-174 - Cogent Communications, LLC» → «Cogent Communications». */
+export function shortAsName(name: string | null | undefined): string {
+  if (!name) return '';
+  const dash = name.indexOf(' - ');
+  let short = dash >= 0 ? name.slice(dash + 3) : name.split(' ').slice(1).join(' ') || name;
+  short = short.replace(/,?\s+(LLC|Inc\.?|Ltd\.?|L\.L\.C\.|PJSC|JSC|S\.p\.A\.|GmbH|B\.V\.)$/i, '').trim();
+  return short.length > 28 ? `${short.slice(0, 27)}…` : short;
+}

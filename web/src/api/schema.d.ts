@@ -206,6 +206,55 @@ export interface components {
              * @example null
              */
             substitution: components["schemas"]["SubstitutionOut"] | null;
+            /**
+             * @description Место точки на карте по geo-IP. Есть и тогда, когда путь показан не из A (S3, S4): клиент рисует точку A и соединитель к точке наблюдения.
+             * @example null
+             */
+            place: components["schemas"]["EndpointPlace"] | null;
+        };
+        /**
+         * EndpointPlace
+         * @description Место конечной точки по geo-IP: только у точек, заданных IP-адресом (FR-6).
+         */
+        EndpointPlace: {
+            /**
+             * Lon
+             * @description Долгота.
+             * @example 6.909
+             */
+            lon: number;
+            /**
+             * Lat
+             * @description Широта.
+             * @example 50.949
+             */
+            lat: number;
+            /**
+             * City
+             * @description Город (DB-IP Lite).
+             * @example Cologne
+             */
+            city: string | null;
+            /**
+             * Country Code
+             * @description Страна, ISO 3166-1 alpha-2.
+             * @example DE
+             */
+            country_code: string | null;
+            /**
+             * Geo Source
+             * @description Источник позиции.
+             * @example dbip_lite
+             * @constant
+             */
+            geo_source: "dbip_lite";
+            /**
+             * Note
+             * @description Подпись «по geo-IP, не проверено».
+             * @example geo_ip_not_verified
+             * @constant
+             */
+            note: "geo_ip_not_verified";
         };
         /** Envelope[RouteSet] */
         Envelope_RouteSet_: {
@@ -419,6 +468,12 @@ export interface components {
              * @example HURRICANE - Hurricane Electric LLC
              */
             name: string | null;
+            /**
+             * Registration Cc
+             * @description Страна регистрации AS (iptoasn): справочно, не место прохождения трафика.
+             * @example US
+             */
+            registration_cc: string | null;
             /**
              * Role
              * @description Роль узла: точка A, точка наблюдения (S3/S4), транзит, origin B.
