@@ -25,6 +25,7 @@ class SourceId(StrEnum):
     RIPE_RIS = "ripe_ris"
     ROUTEVIEWS = "routeviews"
     NETSCOPE_RIB = "netscope_rib"
+    NETSCOPE_TOPOLOGY = "netscope_topology"
     IPTOASN = "iptoasn"
     DBIP_LITE = "dbip_lite"
 
@@ -79,6 +80,15 @@ SOURCES: dict[SourceId, DataSource] = {
         terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
         attribution="Атрибуция предков: RIPE NCC RIS и RouteViews",
         allowed_use="Логические маршруты A→B; в source_set значений — только листовые источники",
+    ),
+    SourceId.NETSCOPE_TOPOLOGY: DataSource(
+        id=SourceId.NETSCOPE_TOPOLOGY,
+        kind="derived",
+        title="NetScope топологический набор: соседство AS по всем сессиям коллекторов",
+        license="Производный набор; условия — как у предков (RIS, RouteViews)",
+        terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
+        attribution="Атрибуция предков: RIPE NCC RIS и RouteViews",
+        allowed_use="Соседство AS, stub и upstream-кандидаты для S2, transit degree (08 §5.5)",
     ),
     SourceId.IPTOASN: DataSource(
         id=SourceId.IPTOASN,

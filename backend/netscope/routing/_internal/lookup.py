@@ -81,6 +81,8 @@ class RibReader:
         self.data_as_of = data_as_of
         self.seconds_db = 0.0
         self._peers = _peers(conn)
+        row = conn.execute("SELECT EXISTS (SELECT 1 FROM routing.as_position)").fetchone()
+        self.has_topology = bool(row and row[0])
 
     def paths_to(self, target: str) -> PathLookup:
         """Пути всех сессий набора путей к IP-адресу или префиксу ``target``.
@@ -117,30 +119,52 @@ class RibReader:
         )
 
     def upstream_candidates(self, asn: int) -> dict[int, int]:
-        """Соседи слева от AS в наблюдаемых путях → число путей с этим ребром.
+        """Соседи слева от AS (ближе к peer'у) → число наблюдений.
 
-        Без типов отношений провайдера от peer'а не отличить, поэтому это
-        «кандидаты» (08 §7.2, S2).
+        Из топологического набора (``as_adjacency``, все сессии, порог видимости), а
+        если он ещё не опубликован — из рёбер набора путей этой версии. Без типов
+        отношений провайдера от peer'а не отличить, поэтому это «кандидаты» (08 §7.2, S2).
         """
-        rows = self._timed(
-            sql.SQL(
-                "SELECT asn_left, n_paths FROM {} WHERE asn_right = %s ORDER BY n_paths DESC"
-            ).format(edge_table(self.table_suffix)),
-            (asn,),
-        )
+        if self.has_topology:
+            rows = self._timed(
+                sql.SQL(
+                    "SELECT asn_a, (position_stats->>'a_left_of_b')::int FROM routing.as_adjacency "
+                    "WHERE upper_inf(valid) AND asn_b = %(a)s "
+                    "AND (position_stats->>'a_left_of_b')::int > 0 "
+                    "UNION ALL "
+                    "SELECT asn_b, (position_stats->>'b_left_of_a')::int FROM routing.as_adjacency "
+                    "WHERE upper_inf(valid) AND asn_a = %(a)s "
+                    "AND (position_stats->>'b_left_of_a')::int > 0 "
+                    "ORDER BY 2 DESC"
+                ),
+                {"a": asn},
+            )
+        else:
+            rows = self._timed(
+                sql.SQL(
+                    "SELECT asn_left, n_paths FROM {} WHERE asn_right = %(a)s ORDER BY n_paths DESC"
+                ).format(edge_table(self.table_suffix)),
+                {"a": asn},
+            )
         return {int(a): int(n) for a, n in rows}
 
     def is_observed_transit(self, asn: int) -> bool:
-        """Стоит ли AS в наблюдаемых путях левее другой AS (то есть транзитом).
+        """Бывает ли AS на транзитной позиции; ``is_observed_stub`` = не транзит (08 §3.5).
 
-        Для AS, не являющейся peer'ом набора путей, это и есть транзитная позиция:
-        ``is_observed_stub`` = не транзит (08 §3.5, ``position_stats``).
+        Из топологического набора (``as_position.n_transit``), а если он ещё не
+        опубликован — по рёбрам набора путей этой версии (AS стоит левее другой AS).
         """
+        if self.has_topology:
+            rows = self._timed(
+                sql.SQL("SELECT n_transit > 0 FROM routing.as_position WHERE asn = %(a)s"),
+                {"a": asn},
+            )
+            return bool(rows and rows[0][0])
         rows = self._timed(
-            sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE asn_left = %s)").format(
+            sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE asn_left = %(a)s)").format(
                 edge_table(self.table_suffix)
             ),
-            (asn,),
+            {"a": asn},
         )
         return bool(rows[0][0])
 
@@ -158,7 +182,9 @@ class RibReader:
         self.seconds_db += time.monotonic() - started
         return {int(a): AsInfo(name=n, registration_cc=cc) for a, n, cc in rows}
 
-    def _timed(self, query: sql.Composed, params: tuple[Any, ...]) -> list[Any]:
+    def _timed(
+        self, query: sql.Composed | sql.SQL, params: tuple[Any, ...] | dict[str, Any]
+    ) -> list[Any]:
         started = time.monotonic()
         rows = self._conn.execute(query, params).fetchall()
         self.seconds_db += time.monotonic() - started

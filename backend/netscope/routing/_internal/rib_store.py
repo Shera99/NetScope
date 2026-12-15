@@ -473,8 +473,15 @@ def _publish(
             "published",
             {"rows": stats.rows, "paths": stats.paths, "prefixes": counts["prefixes"]},
         )
+        # Недостающая компонента выпуска берётся из предыдущего (06 §5.4, п. 1).
+        last = conn.execute(
+            "SELECT graph_version FROM sources.data_release ORDER BY release_id DESC LIMIT 1"
+        ).fetchone()
         release_id = insert_data_release(
-            conn, rib_version=dv_id, graph_version=None, source_versions={"rib_inputs": dump_times}
+            conn,
+            rib_version=dv_id,
+            graph_version=last[0] if last else None,
+            source_versions={"rib_inputs": dump_times},
         )
         conn.execute(sql.SQL("NOTIFY rib_version, {}").format(sql.Literal(str(suffix))))
     return release_id

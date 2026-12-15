@@ -16,9 +16,9 @@ from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
 from netscope.ingest._internal.reference import ReferenceReport, load_reference
-from netscope.ingest._internal.rib_build import build_from_selection
+from netscope.ingest._internal.rib_build import build_from_selection, build_topology_from_cache
 from netscope.ingest._internal.selection import select_path_sessions as _select
-from netscope.routing.public import RibBuildReport, RibValidationError
+from netscope.routing.public import RibBuildReport, RibValidationError, TopologyReport
 from netscope.sources.public import get_collector
 
 __all__ = [
@@ -30,7 +30,9 @@ __all__ = [
     "RibFile",
     "RibValidationError",
     "SessionSelection",
+    "TopologyReport",
     "build_rib",
+    "build_topology",
     "collector_peer_stats",
     "fetch_latest_ribs",
     "latest_ribs",
@@ -82,6 +84,20 @@ def latest_ribs(
             cached = None if refresh else _download.latest_cached_rib(c, cache_dir)
             result.append(cached or _download.fetch_latest_rib(c, cache_dir, client, moment))
         return result
+
+
+def build_topology(
+    conninfo: str,
+    collectors: Sequence[str],
+    cache_dir: Path,
+    refresh: bool = False,
+    now: datetime | None = None,
+) -> TopologyReport:
+    """Собирает и публикует топологический набор по всем сессиям коллекторов (08 §5.5)."""
+    with _client() as client:
+        return build_topology_from_cache(
+            conninfo, collectors, cache_dir, client, now or datetime.now(UTC), refresh
+        )
 
 
 def load_reference_data(

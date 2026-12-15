@@ -21,6 +21,7 @@ from netscope.common.db import DatabaseInfo, create_engine, probe_database, psyc
 from netscope.ingest.public import (
     PeerStats,
     build_rib,
+    build_topology,
     collector_peer_stats,
     fetch_latest_ribs,
     latest_ribs,
@@ -200,6 +201,26 @@ def build_rib_cmd(
         f"  загрузка {report.seconds_load:.0f} с, индексы и ANALYZE {report.seconds_index:.0f} с, "
         f"всего {report.seconds_total:.0f} с\n"
         f"  размер версии {report.bytes_total / 2**30:.2f} ГБ; "
+        f"пик памяти процесса {_peak_rss_mb():.0f} МБ"
+    )
+
+
+@ingest_app.command("build-topology")
+def build_topology_cmd(
+    collector: list[str] = _COLLECTOR_OPTION,
+    refresh: bool = typer.Option(False, help="Скачать свежие дампы вместо последних в кеше."),
+) -> None:
+    """Собирает топологический набор: соседство AS по всем сессиям коллекторов (08 §5.5)."""
+    settings = get_settings()
+    r = build_topology(
+        psycopg_conninfo(settings), collector, settings.mrt_cache_dir, refresh=refresh
+    )
+    typer.echo(
+        f"Топология опубликована (dataset_version {r.dataset_version_id}, release {r.release_id})\n"
+        f"  сессий {r.sessions}, строк {r.rows:,}, уникальных путей {r.paths:,}, "
+        f"отброшено {r.discarded:,}\n"
+        f"  рёбер {r.edges_seen:,}, выше порога видимости {r.edges_kept:,}; AS {r.as_count:,}\n"
+        f"  разбор {r.seconds_parse:.0f} с, публикация {r.seconds_publish:.0f} с; "
         f"пик памяти процесса {_peak_rss_mb():.0f} МБ"
     )
 

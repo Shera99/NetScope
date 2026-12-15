@@ -15,10 +15,14 @@ from netscope.ingest._internal.download import RibFile, fetch_latest_rib, latest
 from netscope.ingest._internal.models import SessionSelection
 from netscope.routing.public import (
     PathSession,
+    RawPeerPath,
     RawRibRow,
     RibBuildReport,
     RibInput,
+    TopologyAccumulator,
+    TopologyReport,
     build_rib_version,
+    publish_topology,
 )
 from netscope.sources.public import get_collector
 
@@ -57,13 +61,7 @@ def build_from_selection(
         for s in selection.sessions
     ]
     collectors = sorted({s.collector for s in sessions})
-
-    def latest(name: str) -> RibFile:
-        collector = get_collector(name)
-        cached = None if refresh else latest_cached_rib(collector, cache_dir)
-        return cached or fetch_latest_rib(collector, cache_dir, client, now)
-
-    ribs = [latest(c) for c in collectors]
+    ribs = [_latest_rib(c, cache_dir, client, now, refresh) for c in collectors]
     files = {r.collector: r.path for r in ribs}
     peer_ips = {c: sorted({s.peer_ip for s in sessions if s.collector == c}) for c in collectors}
     inputs = [
@@ -80,3 +78,48 @@ def build_from_selection(
         return rib_rows(files[inp.collector], peer_ips[inp.collector])
 
     return build_rib_version(conninfo, sessions, inputs, read_rows, now)
+
+
+def build_topology_from_cache(
+    conninfo: str,
+    collectors: Sequence[str],
+    cache_dir: Path,
+    client: httpx.Client,
+    now: datetime,
+    refresh: bool = False,
+) -> TopologyReport:
+    """Топологический набор по всем сессиям последних дампов коллекторов (08 §5.5).
+
+    Дампы — из MRT-кеша (``refresh`` или пустой кеш — из архива). Сутки набора — дата ``now``.
+    """
+    acc = TopologyAccumulator()
+    ribs = [_latest_rib(c, cache_dir, client, now, refresh) for c in collectors]
+    for rib in ribs:
+        acc.add_rows(rib.collector, topology_rows(rib.path))
+    inputs = [
+        RibInput(
+            collector=r.collector,
+            source=get_collector(r.collector).source,
+            file_name=r.path.name,
+            dump_time=r.slot,
+        )
+        for r in ribs
+    ]
+    return publish_topology(conninfo, acc, now.date(), now, inputs)
+
+
+def topology_rows(path: Path) -> Iterable[Sequence[RawPeerPath]]:
+    """Строки всех сессий дампа: (peer_ip, as_path)."""
+    batches: Iterable[Sequence[RawPeerPath]] = Parser(url=str(path)).iter_tuple_batches(
+        ["peer_ip", "as_path"], batch_size=_BATCH
+    )
+    return batches
+
+
+def _latest_rib(
+    name: str, cache_dir: Path, client: httpx.Client, now: datetime, refresh: bool
+) -> RibFile:
+    """Последний дамп коллектора: из кеша, при ``refresh`` или пустом кеше — из архива."""
+    collector = get_collector(name)
+    cached = None if refresh else latest_cached_rib(collector, cache_dir)
+    return cached or fetch_latest_rib(collector, cache_dir, client, now)
