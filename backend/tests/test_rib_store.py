@@ -124,6 +124,25 @@ def test_failed_validation_keeps_current_version(migrated_db: str) -> None:
     assert lookup_paths(migrated_db, "8.8.8.8").table_suffix == good
 
 
+def test_truncated_dump_rejected_but_fewer_sessions_allowed(migrated_db: str) -> None:
+    """Объём сверяется по строкам на сессию в семействе, а не по общему числу строк."""
+    _build(migrated_db)
+    truncated = {"rrc00": [ROWS["rrc00"][0]], "route-views2": []}
+    with pytest.raises(RibValidationError, match="строк на сессию"):
+        build_rib_version(
+            migrated_db,
+            SESSIONS,
+            INPUTS,
+            lambda i: [truncated[i.collector]],
+            T0 + timedelta(minutes=1),
+        )
+    # Намеренно меньше сессий, но полный дамп у оставшейся — версия принимается.
+    report = build_rib_version(
+        migrated_db, SESSIONS[:1], INPUTS[:1], _rows, T0 + timedelta(minutes=2)
+    )
+    assert report.peer_count == 1
+
+
 def test_lookup_without_published_version_is_data_rebuilding(migrated_db: str) -> None:
     """Нет указателя (например, после краха UNLOGGED-таблиц) — DATA_REBUILDING."""
     with pytest.raises(DataRebuildingError):

@@ -42,7 +42,7 @@ lint: ## Линтер и проверка форматирования
 	$(RUN) uv run --frozen ruff format --check .
 
 typecheck: ## mypy --strict
-	$(RUN) uv run --frozen mypy netscope tests
+	$(RUN) uv run --frozen mypy netscope tests tools
 
 imports: ## Границы модулей (import-linter, FF-01)
 	$(RUN) uv run --frozen lint-imports

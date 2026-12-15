@@ -73,6 +73,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert в тестах
+"tools/**" = ["S311"]  # инструменты замеров: random для выборки, не для криптографии
 
 # ---------- Типы ----------
 [tool.mypy]

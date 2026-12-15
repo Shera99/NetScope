@@ -21,7 +21,7 @@
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any
@@ -106,6 +106,15 @@ class _LoadStats:
     discarded: int = 0
     paths: int = 0
     edges: int = 0
+    rows_by_afi: Counter[int] = field(default_factory=Counter)
+    sessions_by_afi: Counter[int] = field(default_factory=Counter)
+
+    def afi_stats(self) -> dict[str, dict[str, int]]:
+        """Строки и сессии по семействам: {"4": {"rows": N, "sessions": M}, ...}."""
+        return {
+            str(afi): {"rows": self.rows_by_afi[afi], "sessions": self.sessions_by_afi[afi]}
+            for afi in sorted(self.sessions_by_afi)
+        }
 
 
 def build_rib_version(
@@ -263,6 +272,7 @@ def _load(
     """Потоковая загрузка строк RIB-вида и путей через COPY."""
     rib_view, as_path, rib_prefix = table_names(suffix)
     stats = _LoadStats()
+    stats.sessions_by_afi.update(afi for (_, _, afi) in peer_ids)
     path_cache: dict[str, Any] = {}  # сырой путь → (path_id, flags) | None (отброшен)
     path_lines: list[str] = []
     edges: Counter[tuple[int, int]] = Counter()
@@ -291,6 +301,7 @@ def _load(
                             stats.discarded += 1
                             continue
                         path_id, flags = hit
+                        stats.rows_by_afi[afi] += 1
                         buf.append(
                             f"{peer_id}\t{prefix}\t{path_id}\t{ts_text(originated)}\t{flags}\n"
                         )
@@ -370,7 +381,11 @@ def _index_and_analyze(conn: Connection[Any], suffix: int) -> None:
 def _validate(
     conn: Connection[Any], suffix: int, stats: _LoadStats, expected_peers: int
 ) -> dict[str, int]:
-    """Проверки перед публикацией; при провале — RibValidationError."""
+    """Проверки перед публикацией; при провале — RibValidationError.
+
+    Объём сравнивается с предыдущей версией по строкам на одну сессию отдельно для
+    каждого семейства: намеренная смена набора путей не считается обрезанным дампом.
+    """
     rib_view, as_path, rib_prefix = table_names(suffix)
     if stats.rows == 0:
         raise RibValidationError("В версии нет ни одной строки")
@@ -387,11 +402,20 @@ def _validate(
     if bad_asn:
         raise RibValidationError(f"Путей с недопустимыми ASN: {bad_asn}")
     previous = conn.execute(
-        "SELECT row_count FROM routing.rib_version WHERE status = 'published' "
+        "SELECT afi_stats FROM routing.rib_version WHERE status = 'published' "
         "ORDER BY table_suffix DESC LIMIT 1"
     ).fetchone()
-    if previous and previous[0] and stats.rows < previous[0] * MIN_ROW_RATIO:
-        raise RibValidationError(f"Строк {stats.rows:,} — меньше 70 % предыдущей версии")
+    for afi, prev in ((previous[0] if previous else None) or {}).items():
+        cur = stats.afi_stats().get(afi)
+        if not cur or not prev.get("sessions") or not cur["sessions"]:
+            continue
+        cur_avg = cur["rows"] / cur["sessions"]
+        prev_avg = prev["rows"] / prev["sessions"]
+        if cur_avg < prev_avg * MIN_ROW_RATIO:
+            raise RibValidationError(
+                f"IPv{afi}: {cur_avg:,.0f} строк на сессию — меньше 70 % предыдущей версии "
+                f"({prev_avg:,.0f}); вероятно, дамп обрезан"
+            )
     prefixes = _count(conn, sql.SQL("SELECT count(*) FROM {}").format(rib_prefix))
     return {"peers": peers, "prefixes": prefixes}
 
@@ -428,7 +452,7 @@ def _publish(
             """
             UPDATE routing.rib_version SET status = 'published', published_at = now(),
               row_count = %s, discarded_rows = %s, path_count = %s, prefix_count = %s,
-              peer_count = %s, collector_dump_times = %s, build_seconds = %s
+              peer_count = %s, collector_dump_times = %s, build_seconds = %s, afi_stats = %s
             WHERE dataset_version_id = %s
             """,
             (
@@ -439,6 +463,7 @@ def _publish(
                 counts["peers"],
                 Jsonb(dump_times),
                 seconds,
+                Jsonb(stats.afi_stats()),
                 dv_id,
             ),
         )

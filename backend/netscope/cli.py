@@ -23,6 +23,7 @@ from netscope.ingest.public import (
     build_rib,
     collector_peer_stats,
     fetch_latest_ribs,
+    latest_ribs,
     prune_mrt_cache,
     select_path_sessions,
 )
@@ -117,26 +118,34 @@ def select_sessions(
     v4: int = typer.Option(20, help="Сколько сессий IPv4 отобрать."),
     v6: int = typer.Option(10, help="Сколько сессий IPv6 отобрать."),
     ratio: float = typer.Option(0.9, help="Порог full-feed: доля от наибольшей таблицы."),
+    refresh: bool = typer.Option(
+        False, help="Скачать свежие дампы и пересчитать статистику вместо кеша."
+    ),
 ) -> None:
-    """Скачивает дампы (если их нет в кеше), считает сессии и отбирает набор путей.
+    """Считает сессии по последним дампам и отбирает набор путей.
 
-    Пишет ``<data>/peer_stats/<коллектор>.<время>.json`` и ``<data>/sessions.json``.
+    Дампы и статистика берутся из кеша (``--refresh`` — заново). Пишет
+    ``<data>/peer_stats/<коллектор>.<время>.json`` и ``<data>/sessions.json``.
     """
     settings = get_settings()
     stats_dir = settings.data_dir / "peer_stats"
     stats_dir.mkdir(parents=True, exist_ok=True)
     all_stats: list[PeerStats] = []
-    for rib in fetch_latest_ribs(collector, settings.mrt_cache_dir):
-        started = time.monotonic()
-        stats = collector_peer_stats(rib)
-        elapsed = time.monotonic() - started
+    for rib in latest_ribs(collector, settings.mrt_cache_dir, refresh=refresh):
         out = stats_dir / f"{rib.collector}.{rib.slot:%Y%m%d.%H%M}.json"
-        out.write_bytes(_PEER_STATS.dump_json(stats, indent=2))
+        started = time.monotonic()
+        if out.exists() and not refresh:
+            stats = _PEER_STATS.validate_json(out.read_bytes())
+            source = "из кеша"
+        else:
+            stats = collector_peer_stats(rib)
+            out.write_bytes(_PEER_STATS.dump_json(stats, indent=2))
+            source = f"разбор {time.monotonic() - started:.0f} с"
         v4_n = sum(1 for s in stats if s.afi == 4)
         rows = sum(s.prefixes for s in stats)
         typer.echo(
-            f"{rib.collector:18} сессий: IPv4 {v4_n}, IPv6 {len(stats) - v4_n}; "
-            f"строк RIB {rows:,}; разбор {elapsed:.0f} с"
+            f"{rib.collector:18} {rib.slot:%Y-%m-%d %H:%M} сессий: IPv4 {v4_n}, "
+            f"IPv6 {len(stats) - v4_n}; строк RIB {rows:,}; {source}"
         )
         all_stats.extend(stats)
 

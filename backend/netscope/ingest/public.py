@@ -31,6 +31,7 @@ __all__ = [
     "build_rib",
     "collector_peer_stats",
     "fetch_latest_ribs",
+    "latest_ribs",
     "prune_mrt_cache",
     "select_path_sessions",
 ]
@@ -59,6 +60,25 @@ def fetch_latest_ribs(
     moment = now or datetime.now(UTC)
     with _client() as client:
         return [_download.fetch_latest_rib(c, cache_dir, client, moment) for c in resolved]
+
+
+def latest_ribs(
+    collectors: Sequence[str], cache_dir: Path, refresh: bool = False, now: datetime | None = None
+) -> list[RibFile]:
+    """Последние RIB-дампы коллекторов: из MRT-кеша, а при ``refresh`` или пустом кеше — из архива.
+
+    Raises:
+        ValueError: неизвестное имя коллектора.
+        DownloadError: дамп не найден или скачан не полностью.
+    """
+    resolved = [get_collector(name) for name in collectors]
+    moment = now or datetime.now(UTC)
+    with _client() as client:
+        result: list[RibFile] = []
+        for c in resolved:
+            cached = None if refresh else _download.latest_cached_rib(c, cache_dir)
+            result.append(cached or _download.fetch_latest_rib(c, cache_dir, client, moment))
+        return result
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

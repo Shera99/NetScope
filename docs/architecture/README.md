@@ -77,6 +77,7 @@
 | [research/stage3/](research/stage3/) | Черновик архитектуры, 11 рецензий, протокол обсуждения. `discussion-log.md` — исторический протокол, не переписывается; итоги C-01…C-10 — в ADF и 14 §4 (S5-46) |
 | [research/stage4/](research/stage4/) | Утверждённая архитектура (ADF), независимые проверки, выжимка |
 | [research/stage5/](research/stage5/) | Замечания авторов документов к решениям |
+| [research/step0-measurements.md](research/step0-measurements.md) | Замеры прототипа (шаг 0.5): размер и сборка RIB-вида, скорость маршрутов, охват S0–S2, рекомендация по серверу |
 | [research/stage6/](research/stage6/) | Финальный аудит: 11 отчётов аудиторов, матрица покрытия ТЗ, триаж, верификация, заключение `final-review.md` |
 
 Конфигурации агентов команды — в [`.claude/agents/`](../../.claude/agents/) (`netscope-*.md`).
