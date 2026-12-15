@@ -5,11 +5,12 @@
 """
 
 import base64
+import binascii
 import json
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 
 from netscope.app.api.caching import apply_public_get, is_not_modified, strong_etag
 from netscope.app.api.envelope import AttributionRef, Envelope, Links, Meta, SourceRef
@@ -127,18 +128,7 @@ def get_route_set(
     элемент ``unavailable`` при статусе ``200``. Фаза 1a.
     """
     _validate_params(kinds, at, vantage)
-    try:
-        result = find_logical_route(psycopg_conninfo(request.app.state.settings), a, b)
-    except DataRebuildingError as exc:
-        raise ApiError(
-            503,
-            ReasonCode.DATA_REBUILDING,
-            "Routing data is being rebuilt",
-            "No published RIB view version; retry shortly.",
-            retry_after=DATA_REBUILDING_RETRY_S,
-        ) from exc
-    if result.status == "unavailable" and result.reason_code in _ENDPOINT_ERRORS:
-        raise _endpoint_error(result)
+    result = _compute(request, a, b)
 
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
     if is_not_modified(request, etag):
@@ -153,6 +143,119 @@ def get_route_set(
         meta=_meta(request, result, used),
         links=Links(self_=f"{request.url.path}?{request.url.query}"),
     )
+
+
+@router.get(
+    "/routes/{route_id}",
+    operation_id="routes_get_route",
+    summary="Один маршрут по route_id",
+    response_model=Envelope[LogicalObserved],
+    response_description="Маршрут logical_observed; при смене выпуска — пересчитанный.",
+    responses={
+        304: {"description": "Не изменилось (If-None-Match совпал с ETag)."},
+        **problem_examples(
+            (404, TransportCode.NOT_FOUND, "Route not found"),
+            (422, ReasonCode.ENDPOINT_AMBIGUOUS, "Endpoint is ambiguous"),
+            (503, ReasonCode.DATA_REBUILDING, "Routing data is being rebuilt"),
+        ),
+    },
+    openapi_extra={
+        "x-netscope-phase": "1a",
+        "x-netscope-cost": 5,
+        "x-netscope-cache": "public-get",
+    },
+)
+def get_route(
+    request: Request,
+    response: Response,
+    route_id: Annotated[
+        str,
+        Path(
+            description="Идентификатор из RouteSet: r1.<base64url(запрос и элемент)>.<release_id>.",
+            examples=["r1.eyJhIjoiQVMxNzExNyJ9.13"],
+        ),
+    ],
+) -> Any:
+    """Один маршрут по ``route_id`` (07 §11.8).
+
+    Идентификатор обратим: из него восстанавливаются A, B и ключ элемента, маршрут
+    пересчитывается. Если выпуск данных из идентификатора уже заменён, расчёт идёт на
+    текущем выпуске: ответ ``200`` с новым ``route_id`` и ``meta.superseded_route_id``.
+    Неизвестный или испорченный идентификатор и маршрут, которого больше нет в данных, —
+    ``404 NOT_FOUND``. Фаза 1a.
+    """
+    spec, release = parse_route_id(route_id)
+    a, b = spec["a"], spec["b"]
+    result = _compute(request, a, b)
+    if result.status == "unavailable" or result.source is None or result.destination is None:
+        raise _route_not_found()
+
+    etag = strong_etag(result.release_id, POLICY_EPOCH, request)
+    if is_not_modified(request, etag):
+        not_modified = Response(status_code=304)
+        apply_public_get(not_modified, etag, ROUTES_CDN_MAX_AGE)
+        return not_modified
+
+    src = _endpoint_out(result.source, result, is_source=True)
+    dst = _endpoint_out(result.destination, result, is_source=False)
+    expected = make_route_id(a, b, spec["e"], result.release_id)
+    for variant in result.variants:
+        route, sources = _logical(result, variant, a, b, src, dst)
+        if route.route_id == expected:
+            break
+    else:
+        raise _route_not_found()
+    apply_public_get(response, etag, ROUTES_CDN_MAX_AGE)
+    meta = _meta(request, result, sources)
+    if release != result.release_id:
+        meta = meta.model_copy(update={"superseded_route_id": route_id})
+    return Envelope[LogicalObserved](data=route, meta=meta, links=Links(self_=request.url.path))
+
+
+def parse_route_id(raw: str) -> tuple[dict[str, str], int | None]:
+    """Spec и выпуск из ``r1.<base64url(spec)>.<release_id>``; ошибка формата — 404 (07 §3.2)."""
+    parts = raw.split(".")
+    if len(parts) != 3 or parts[0] != "r1":
+        raise _route_not_found()
+    try:
+        token = parts[1] + "=" * (-len(parts[1]) % 4)
+        spec = json.loads(base64.urlsafe_b64decode(token))
+        release = None if parts[2] == "None" else int(parts[2])
+    except (ValueError, binascii.Error) as exc:
+        raise _route_not_found() from exc
+    if (
+        not isinstance(spec, dict)
+        or spec.get("k") != "lo"
+        or not all(isinstance(spec.get(key), str) and spec.get(key) for key in ("a", "b", "e"))
+    ):
+        raise _route_not_found()
+    return {key: str(spec[key]) for key in ("a", "b", "e")}, release
+
+
+def _route_not_found() -> ApiError:
+    return ApiError(
+        404,
+        TransportCode.NOT_FOUND,
+        "Route not found",
+        "Unknown route id, or the route is no longer observed in the current data.",
+    )
+
+
+def _compute(request: Request, a: str, b: str) -> RouteResult:
+    """Расчёт A→B: 503 при пересборке данных, 422 при неразрешимой точке."""
+    try:
+        result = find_logical_route(psycopg_conninfo(request.app.state.settings), a, b)
+    except DataRebuildingError as exc:
+        raise ApiError(
+            503,
+            ReasonCode.DATA_REBUILDING,
+            "Routing data is being rebuilt",
+            "No published RIB view version; retry shortly.",
+            retry_after=DATA_REBUILDING_RETRY_S,
+        ) from exc
+    if result.status == "unavailable" and result.reason_code in _ENDPOINT_ERRORS:
+        raise _endpoint_error(result)
+    return result
 
 
 def build_route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[SourceId]]:
@@ -203,7 +306,7 @@ def build_route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[
     ), used
 
 
-def route_id(a: str, b: str, element: str, release_id: int | None) -> str:
+def make_route_id(a: str, b: str, element: str, release_id: int | None) -> str:
     """``r1.<base64url(канонический spec + ключ элемента)>.<release_id>`` (07 §3.2, S5-47)."""
     spec = {
         "a": _canonical(a),
@@ -339,7 +442,7 @@ def _logical(
     method = result.substitution.method if result.substitution else "BGP_SELF"
     route = LogicalObserved(
         kind="logical_observed",
-        route_id=route_id(a, b, element, result.release_id),
+        route_id=make_route_id(a, b, element, result.release_id),
         granularity="as",
         source_endpoint=src,
         destination_endpoint=dst,

@@ -72,6 +72,14 @@ class Meta(BaseModel):
             ]
         ],
     )
+    superseded_route_id: str | None = Field(
+        default=None,
+        description=(
+            "Только у GET /v1/routes/{route_id}: прежний идентификатор, если его выпуск данных "
+            "уже заменён и маршрут пересчитан на текущем (правило superseded, 07 §11.8)."
+        ),
+        examples=[None],
+    )
     attribution: list[AttributionRef] = Field(
         description="Обязательная атрибуция для показа.",
         examples=[

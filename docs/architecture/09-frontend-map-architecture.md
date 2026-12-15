@@ -124,7 +124,7 @@ ISP, PoP, наземное волокно и BGP peering как слои на к
 | Combobox | `react-aria-components` 1.23.0 `[V]` npm | качество a11y; если вклад в критический JS не укладывается в 180 КБ gz (size-limit; 180 КБ входят в бюджет до первого кадра, S5-67), замена на хуки `@react-aria/combobox` или собственный APG-combobox `[E]` |
 | Bottom sheet (mobile) | Собственный `BottomSheet`: pointer events + CSS scroll-snap, три точки (peek, half, full) | `vaul` 1.1.2 — последний релиз 12.2024 `[V]` npm: риск заброшенности для базового компонента mobile `[E]` |
 | Стили | CSS Modules + CSS-переменные (токены); без runtime CSS-in-JS | вес бандла, INP `[E]` |
-| Lingui на Vite 8 | сборка макросов Lingui на Vite 8 не проверялась | `[U]`, проверяется в SP-04 первой задачей скелета |
+| Lingui на Vite 8 | макросы компилирует `@lingui/vite-plugin` 6.13 со встроенным преобразованием (`lingui({ macroTransform: true })`, без Babel и SWC); каталоги `.po` — на лету | `[V]` проверено 2026-12-16: dev, Vitest и production-сборка на Vite 8.4.4 |
 
 ### 3.2. Модули и правила зависимостей
 

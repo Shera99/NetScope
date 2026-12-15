@@ -871,6 +871,8 @@ GCRA считает не запросы, а единицы стоимости. �
 
 Hostname в поиске **не резолвится** (DNS только в `resolve`).
 
+> **Реализовано 2026-12-16:** типы `asn` (номер — точное совпадение; имя — `ILIKE` и `similarity`, индекс `pg_trgm` по `routing.autonomous_system.as_name`), `ip` и `prefix` (покрывающий префикс RIB-вида и его origin). `city`, `country`, `ixp`, `org`, `facility`, `cable` принимаются, но результатов не дают, пока нет каталога (BC2). `links` пусты до карточек §11.3–11.4. Запрос короче 3 символов ищет только по началу имени и слова (trigram-индекс работает с 3 символов).
+
 Тип `country`: результат `{type: "country", id: "DE", label, links: {}}`; выбор приближает карту к границе страны (`catalog.country.geom_display`). Как A или B страна даёт `ENDPOINT_NEEDS_NETWORK_CHOICE`, как и город.
 
 ```json

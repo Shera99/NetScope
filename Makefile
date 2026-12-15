@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web web-install web-basemap web-types web-check
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web web-install web-basemap web-types web-i18n web-check
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ web-basemap: ## Подложка карты: границы стран Natural E
 
 web-types: ## Типы API для frontend из /v1/openapi.json (нужен запущенный API)
 	$(COMPOSE) run --rm web pnpm gen:api
+
+web-i18n: ## Обновить каталоги строк интерфейса (Lingui extract: en, ru)
+	$(WEB) pnpm i18n:extract
 
 web-check: ## Проверки frontend: ESLint, tsc --noEmit, Vitest
 	$(WEB) pnpm lint

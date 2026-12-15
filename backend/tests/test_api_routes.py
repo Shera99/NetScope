@@ -207,3 +207,34 @@ def test_openapi_fields_have_descriptions_and_examples() -> None:
             if not nested and "examples" not in prop and "additionalProperties" not in prop:
                 missing.append(f"{name}.{field}: examples")
     assert missing == []
+
+
+@pytest.mark.integration
+def test_route_by_id_roundtrip(api: TestClient) -> None:
+    """route_id из RouteSet открывает тот же маршрут (07 §11.8)."""
+    item = api.get("/v1/routes", params={"a": "AS100", "b": "8.8.8.8"}).json()["data"]["items"][0]
+    r = api.get(f"/v1/routes/{item['route_id']}")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["data"]["route_id"] == item["route_id"]
+    assert body["data"]["kind"] == "logical_observed"
+    assert body["meta"]["superseded_route_id"] is None
+    assert r.headers["Cache-Control"] == "public, max-age=0"
+
+
+@pytest.mark.integration
+def test_route_by_id_superseded(api: TestClient) -> None:
+    """Выпуск из идентификатора заменён — пересчёт на текущем выпуске (правило superseded)."""
+    item = api.get("/v1/routes", params={"a": "AS100", "b": "8.8.8.8"}).json()["data"]["items"][0]
+    prefix, token, release = item["route_id"].split(".")
+    old = f"{prefix}.{token}.{int(release) - 1}"
+    body = api.get(f"/v1/routes/{old}").json()
+    assert body["data"]["route_id"] == item["route_id"]
+    assert body["meta"]["superseded_route_id"] == old
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("bad", ["r1.garbage.1", "x1.e30.1", "r1.e30.1"])
+def test_route_by_id_not_found(api: TestClient, bad: str) -> None:
+    """Испорченный или неизвестный идентификатор — 404 NOT_FOUND."""
+    _problem(api.get(f"/v1/routes/{bad}"), 404, "NOT_FOUND")

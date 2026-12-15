@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Омнипоиск: AS, IP, префикс
+         * @description Ищет AS по номеру и имени (реестр iptoasn), IP-адрес и префикс — с покрывающим
+         *     префиксом RIB-вида и его origin. Hostname не резолвится. Фаза 1a.
+         */
+        get: operations["search_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes": {
         parameters: {
             query?: never;
@@ -21,6 +42,32 @@ export interface paths {
          *     элемент ``unavailable`` при статусе ``200``. Фаза 1a.
          */
         get: operations["routes_get_route_set"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{route_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Один маршрут по route_id
+         * @description Один маршрут по ``route_id`` (07 §11.8).
+         *
+         *     Идентификатор обратим: из него восстанавливаются A, B и ключ элемента, маршрут
+         *     пересчитывается. Если выпуск данных из идентификатора уже заменён, расчёт идёт на
+         *     текущем выпуске: ответ ``200`` с новым ``route_id`` и ``meta.superseded_route_id``.
+         *     Неизвестный или испорченный идентификатор и маршрут, которого больше нет в данных, —
+         *     ``404 NOT_FOUND``. Фаза 1a.
+         */
+        get: operations["routes_get_route"];
         put?: never;
         post?: never;
         delete?: never;
@@ -256,10 +303,28 @@ export interface components {
              */
             note: "geo_ip_not_verified";
         };
+        /** Envelope[LogicalObserved] */
+        Envelope_LogicalObserved_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["LogicalObserved"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
         /** Envelope[RouteSet] */
         Envelope_RouteSet_: {
             /** @description Полезная нагрузка. */
             data: components["schemas"]["RouteSet"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[SearchResults] */
+        Envelope_SearchResults_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["SearchResults"];
             /** @description Метаданные ответа. */
             meta: components["schemas"]["Meta"];
             /** @description Ссылки. */
@@ -432,6 +497,12 @@ export interface components {
              *     ]
              */
             sources: components["schemas"]["SourceRef"][];
+            /**
+             * Superseded Route Id
+             * @description Только у GET /v1/routes/{route_id}: прежний идентификатор, если его выпуск данных уже заменён и маршрут пересчитан на текущем (правило superseded, 07 §11.8).
+             * @example null
+             */
+            superseded_route_id?: string | null;
             /**
              * Attribution
              * @description Обязательная атрибуция для показа.
@@ -804,6 +875,62 @@ export interface components {
             route: components["schemas"]["LogicalObserved"] | null;
         };
         /**
+         * SearchResultOut
+         * @description Найденный объект.
+         */
+        SearchResultOut: {
+            /**
+             * Type
+             * @description Тип объекта.
+             * @example asn
+             * @enum {string}
+             */
+            type: "asn" | "ip" | "prefix" | "city" | "country" | "ixp" | "org" | "facility" | "cable";
+            /**
+             * Id
+             * @description Идентификатор объекта своего типа.
+             * @example 6939
+             */
+            id: string;
+            /**
+             * Label
+             * @description Основная подпись.
+             * @example AS6939
+             */
+            label: string;
+            /**
+             * Sublabel
+             * @description Уточнение: имя AS и страна регистрации, origin префикса.
+             * @example HURRICANE - Hurricane Electric LLC · US
+             */
+            sublabel: string | null;
+            /**
+             * Score
+             * @description Близость к запросу, 0–1.
+             * @example 0.98
+             */
+            score: number;
+            /**
+             * Links
+             * @description Ссылки на карточку объекта — появятся вместе с карточками (07 §11.3–11.4).
+             * @example {}
+             */
+            links: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * SearchResults
+         * @description Результаты поиска по типам, в порядке близости.
+         */
+        SearchResults: {
+            /**
+             * Results
+             * @description Найденные объекты.
+             */
+            results: components["schemas"]["SearchResultOut"][];
+        };
+        /**
          * SourceRef
          * @description Источник, вошедший в значения ответа.
          */
@@ -946,6 +1073,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    search_search: {
+        parameters: {
+            query: {
+                /** @description Запрос: номер AS (AS6939, 6939), IP, префикс или часть имени AS. */
+                q: string;
+                /** @description Типы через запятую: asn, ip, prefix, city, country, ixp, org, facility, cable. По умолчанию — все; данные сейчас есть для asn, ip и prefix. */
+                types?: string | null;
+                /** @description Не больше результатов на тип. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Объекты по запросу, не больше limit на тип. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SearchResults_"];
+                };
+            };
+            /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     routes_get_route_set: {
         parameters: {
             query: {
@@ -983,6 +1154,66 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Routing data is being rebuilt */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    routes_get_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор из RouteSet: r1.<base64url(запрос и элемент)>.<release_id>. */
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Маршрут logical_observed; при смене выпуска — пересчитанный. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_LogicalObserved_"];
+                };
+            };
+            /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Route not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Endpoint is ambiguous */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -1,6 +1,8 @@
-// Строка поиска маршрута: точки A и B, обмен местами, «Show route».
+// Строка поиска маршрута: точки A и B с подсказками, обмен местами, «Show route».
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useState, type SubmitEvent } from 'react';
 
+import { EndpointField } from './EndpointField';
 import styles from './SearchBar.module.css';
 
 interface Props {
@@ -13,10 +15,11 @@ interface Props {
 }
 
 export function SearchBar({ a, b, hintA, hintB, onSubmit }: Props) {
+  const { t } = useLingui();
   const [valueA, setValueA] = useState(a);
   const [valueB, setValueB] = useState(b);
 
-  // Поля следуют за URL (назад/вперёд, выбор примера): подстройка во время рендера.
+  // Поля следуют за URL (назад/вперёд, выбор примера, ссылка на маршрут): подстройка во время рендера.
   const [synced, setSynced] = useState(`${a}|${b}`);
   if (synced !== `${a}|${b}`) {
     setSynced(`${a}|${b}`);
@@ -35,41 +38,29 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit }: Props) {
 
   return (
     <form className={styles.form} onSubmit={submit} role="search">
-      <label className={styles.field}>
-        <span className={styles.tag}>A</span>
-        <input
-          className={styles.input}
-          value={valueA}
-          onChange={(e) => {
-            setValueA(e.target.value);
-          }}
-          placeholder="IP, prefix or AS"
-          aria-label="Source endpoint A"
-          spellCheck={false}
-        />
-        {hintA && valueA === a && <span className={styles.hint}>{hintA}</span>}
-      </label>
-      <button type="button" className={styles.swap} onClick={swap} aria-label="Swap A and B">
+      <EndpointField
+        tag="A"
+        value={valueA}
+        onChange={setValueA}
+        placeholder={t`IP, prefix or AS`}
+        label={t`Source endpoint A`}
+        hint={valueA === a ? hintA : null}
+      />
+      <button type="button" className={styles.swap} onClick={swap} aria-label={t`Swap A and B`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M7 7h12l-3-3M17 17H5l3 3" />
         </svg>
       </button>
-      <label className={styles.field}>
-        <span className={styles.tag}>B</span>
-        <input
-          className={styles.input}
-          value={valueB}
-          onChange={(e) => {
-            setValueB(e.target.value);
-          }}
-          placeholder="IP or prefix"
-          aria-label="Destination endpoint B"
-          spellCheck={false}
-        />
-        {hintB && valueB === b && <span className={styles.hint}>{hintB}</span>}
-      </label>
+      <EndpointField
+        tag="B"
+        value={valueB}
+        onChange={setValueB}
+        placeholder={t`IP or prefix`}
+        label={t`Destination endpoint B`}
+        hint={valueB === b ? hintB : null}
+      />
       <button type="submit" className={styles.submit} disabled={!valueA.trim() || !valueB.trim()}>
-        Show route
+        <Trans>Show route</Trans>
       </button>
     </form>
   );

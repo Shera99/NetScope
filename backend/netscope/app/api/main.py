@@ -24,6 +24,7 @@ from netscope import __version__
 from netscope.app.api.envelope import new_request_id
 from netscope.app.api.problems import install_problem_handlers
 from netscope.app.api.routes_v1 import router as routes_router
+from netscope.app.api.search_v1 import router as search_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import create_engine, probe_database
 
@@ -60,6 +61,14 @@ API NetScope показывает, как трафик идёт из A в B, п�
 """
 
 OPENAPI_TAGS: list[dict[str, Any]] = [
+    {
+        "name": "search",
+        "description": "Омнипоиск: AS по номеру и имени, IP и префикс с origin",
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.1",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
     {
         "name": "routes",
         "description": "Маршруты A→B (`RouteSet`), `route_id`, сравнение",
@@ -152,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = request.state.request_id
         return response
 
+    app.include_router(search_router)
     app.include_router(routes_router)
 
     @app.get("/healthz", include_in_schema=False)

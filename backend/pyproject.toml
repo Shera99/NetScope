@@ -133,6 +133,19 @@ source_modules = ["netscope.geo"]
 forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.app", "netscope.cli"]
 
 [[tool.importlinter.contracts]]
+name = "search зависит только от sources, routing и ниже (05 §4.3)"
+type = "forbidden"
+source_modules = ["netscope.search"]
+forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.geo", "netscope.app", "netscope.cli"]
+
+[[tool.importlinter.contracts]]
+name = "search видит routing и sources только через public"
+type = "forbidden"
+source_modules = ["netscope.search"]
+forbidden_modules = ["netscope.routing._internal", "netscope.sources._internal"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "HTTP-клиенты только в ingest (FF-02)"
 type = "forbidden"
 source_modules = [
@@ -141,6 +154,7 @@ source_modules = [
     "netscope.routing",
     "netscope.routes",
     "netscope.geo",
+    "netscope.search",
     "netscope.app",
 ]
 forbidden_modules = ["httpx"]
@@ -155,6 +169,7 @@ forbidden_modules = [
     "netscope.routing._internal",
     "netscope.routes._internal",
     "netscope.geo._internal",
+    "netscope.search._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true

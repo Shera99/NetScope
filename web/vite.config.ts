@@ -1,12 +1,14 @@
 // Сборка и dev-сервер frontend NetScope. Запросы /v1 проксируются на backend,
 // поэтому SPA и API живут на одном origin — как в проде (07 §13.1).
+import { lingui } from '@lingui/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000';
 
 export default defineConfig({
-  plugins: [react()],
+  // Макросы Lingui (<Trans>, t``) и каталоги .po компилирует плагин lingui() — без Babel.
+  plugins: [react(), lingui({ macroTransform: true })],
   server: {
     proxy: {
       '/v1': { target: apiTarget },
@@ -21,5 +23,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: ['src/i18n/test-setup.ts'],
   },
 });

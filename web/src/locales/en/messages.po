@@ -1,0 +1,371 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-15 22:35+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#. placeholder {0}: place(route.source_endpoint.place)
+#. placeholder {1}: place(route.destination_endpoint.place)
+#: src/panels/RouteCard.tsx:208
+msgid "{0} → {1}, DB-IP geo-IP, not verified"
+msgstr "{0} → {1}, DB-IP geo-IP, not verified"
+
+#: src/app/App.tsx:124
+msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
+msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
+
+#: src/panels/RouteCard.tsx:14
+msgid "A and B are in the same network: there is no path between networks."
+msgstr "A and B are in the same network: there is no path between networks."
+
+#: src/panels/RouteCard.tsx:205
+msgid "A and B places"
+msgstr "A and B places"
+
+#: src/app/App.tsx:167
+msgid "A and B, placed by IP geolocation (not verified)"
+msgstr "A and B, placed by IP geolocation (not verified)"
+
+#: src/routes/format.ts:43
+msgid "A place is not a network. Enter an AS number, an IP address or a prefix."
+msgstr "A place is not a network. Enter an AS number, an IP address or a prefix."
+
+#: src/panels/RouteCard.tsx:102
+msgid "A speculative hypothesis is hidden"
+msgstr "A speculative hypothesis is hidden"
+
+#. placeholder {0}: String(ready.length)
+#: src/app/App.tsx:123
+msgid "All {0} routes shown"
+msgstr "All {0} routes shown"
+
+#: src/panels/RouteCard.tsx:67
+#: src/routes/format.ts:33
+msgid "another network"
+msgstr "another network"
+
+#: src/panels/RoutePanel.tsx:28
+msgid "B is in the routing table, but no session gave a path we could show. Try another destination."
+msgstr "B is in the routing table, but no session gave a path we could show. Try another destination."
+
+#: src/panels/RouteCard.tsx:15
+msgid "B's prefix is announced by several networks (MOAS)."
+msgstr "B's prefix is announced by several networks (MOAS)."
+
+#: src/app/App.tsx:179
+msgid "Borders: Natural Earth"
+msgstr "Borders: Natural Earth"
+
+#: src/panels/RoutePanel.tsx:84
+msgid "Building the route…"
+msgstr "Building the route…"
+
+#: src/routes/format.ts:50
+msgid "Check the input: {fields}"
+msgstr "Check the input: {fields}"
+
+#: src/panels/RoutePanel.tsx:98
+msgid "Choose a network"
+msgstr "Choose a network"
+
+#: src/panels/RoutePanel.tsx:154
+msgid "common tail"
+msgstr "common tail"
+
+#. placeholder {0}: String(vp.observed_by)
+#: src/panels/RouteCard.tsx:62
+msgid "Common tail of paths to B, seen by {0} sessions"
+msgstr "Common tail of paths to B, seen by {0} sessions"
+
+#: src/panels/RouteCard.tsx:116
+msgid "Confidence"
+msgstr "Confidence"
+
+#: src/panels/RouteCard.tsx:216
+msgid "Copy link"
+msgstr "Copy link"
+
+#: src/panels/RouteCard.tsx:219
+msgid "Copy route ID"
+msgstr "Copy route ID"
+
+#: src/panels/RouteCard.tsx:154
+msgid "Country: where the network is registered, not where traffic went."
+msgstr "Country: where the network is registered, not where traffic went."
+
+#: src/panels/RouteCard.tsx:191
+msgid "Data as of"
+msgstr "Data as of"
+
+#: src/panels/RouteCard.tsx:199
+msgid "Dataset"
+msgstr "Dataset"
+
+#: src/search/SearchBar.tsx:59
+msgid "Destination endpoint B"
+msgstr "Destination endpoint B"
+
+#: src/panels/RoutePanel.tsx:61
+msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
+msgstr "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
+
+#: src/app/App.tsx:144
+msgid "Fit route"
+msgstr "Fit route"
+
+#: src/app/App.tsx:127
+msgid "Focus"
+msgstr "Focus"
+
+#: src/app/App.tsx:135
+msgid "Globe"
+msgstr "Globe"
+
+#: src/panels/RoutePanel.tsx:171
+msgid "Hidden"
+msgstr "Hidden"
+
+#: src/routes/format.ts:16
+msgid "High"
+msgstr "High"
+
+#: src/panels/RouteCard.tsx:13
+msgid "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
+msgstr "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
+
+#: src/search/SearchBar.tsx:58
+msgid "IP or prefix"
+msgstr "IP or prefix"
+
+#: src/search/SearchBar.tsx:45
+msgid "IP, prefix or AS"
+msgstr "IP, prefix or AS"
+
+#: src/app/App.tsx:153
+msgid "Legend"
+msgstr "Legend"
+
+#: src/app/App.tsx:115
+msgid "Loading map…"
+msgstr "Loading map…"
+
+#: src/panels/RouteCard.tsx:86
+msgid "Logical path · AS level"
+msgstr "Logical path · AS level"
+
+#: src/app/App.tsx:156
+msgid "Logical path (AS path) — schematic, not geography"
+msgstr "Logical path (AS path) — schematic, not geography"
+
+#: src/routes/format.ts:20
+msgid "Low"
+msgstr "Low"
+
+#: src/app/App.tsx:133
+msgid "Map projection"
+msgstr "Map projection"
+
+#: src/routes/format.ts:18
+msgid "Medium"
+msgstr "Medium"
+
+#: src/app/App.tsx:163
+msgid "Networks on the path, in order; their place on the line is schematic"
+msgstr "Networks on the path, in order; their place on the line is schematic"
+
+#: src/panels/RouteCard.tsx:26
+msgid "No — only the common tail of paths to B (S4)"
+msgstr "No — only the common tail of paths to B (S4)"
+
+#: src/panels/RouteCard.tsx:25
+msgid "No — substituted by a session in the same country (S3)"
+msgstr "No — substituted by a session in the same country (S3)"
+
+#: src/panels/RoutePanel.tsx:128
+msgid "No route"
+msgstr "No route"
+
+#: src/panels/RouteCard.tsx:105
+msgid "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
+msgstr "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
+
+#: src/panels/RoutePanel.tsx:27
+msgid "No source gave a path"
+msgstr "No source gave a path"
+
+#: src/panels/RoutePanel.tsx:24
+msgid "None of the BGP sessions in this dataset sees a prefix for this address. Try another address in the same network."
+msgstr "None of the BGP sessions in this dataset sees a prefix for this address. Try another address in the same network."
+
+#: src/panels/RoutePanel.tsx:23
+msgid "Not covered by our routing table"
+msgstr "Not covered by our routing table"
+
+#: src/panels/RouteCard.tsx:122
+msgid "Observation"
+msgstr "Observation"
+
+#. placeholder {0}: String(vp.peer_asn ?? '?')
+#. placeholder {1}: vp.collector ?? '—'
+#: src/panels/RouteCard.tsx:63
+msgid "Observed at peer AS{0} on {1}"
+msgstr "Observed at peer AS{0} on {1}"
+
+#: src/panels/RouteCard.tsx:71
+#: src/routes/format.ts:31
+msgid "Only the common tail of paths to B is shown; the path from A is not claimed."
+msgstr "Only the common tail of paths to B is shown; the path from A is not claimed."
+
+#: src/panels/RouteCard.tsx:24
+msgid "Partly — via A's neighbour; A's choice not seen (S2)"
+msgstr "Partly — via A's neighbour; A's choice not seen (S2)"
+
+#: src/panels/RouteCard.tsx:128
+msgid "Path from A?"
+msgstr "Path from A?"
+
+#. placeholder {0}: String(aAsn)
+#: src/panels/RouteCard.tsx:73
+msgid "Path shown from {vantage}, not from A (AS{0})."
+msgstr "Path shown from {vantage}, not from A (AS{0})."
+
+#: src/panels/RouteCard.tsx:74
+#: src/routes/format.ts:34
+msgid "Path shown from {vantage}, not from A."
+msgstr "Path shown from {vantage}, not from A."
+
+#. placeholder {0}: nodes.length
+#: src/panels/RouteCard.tsx:136
+msgid "Path: {0} networks"
+msgstr "Path: {0} networks"
+
+#. placeholder {0}: meta.dataset_version ?? '—'
+#: src/panels/RouteCard.tsx:202
+msgid "release {0}"
+msgstr "release {0}"
+
+#: src/panels/RoutePanel.tsx:115
+msgid "Retry now"
+msgstr "Retry now"
+
+#. placeholder {0}: String(selected + 1)
+#: src/app/App.tsx:124
+msgid "Route {0} in focus"
+msgstr "Route {0} in focus"
+
+#: src/app/App.tsx:185
+msgid "Routes"
+msgstr "Routes"
+
+#. placeholder {0}: ready.length
+#: src/panels/RoutePanel.tsx:149
+msgid "Routes ({0})"
+msgstr "Routes ({0})"
+
+#: src/routes/format.ts:45
+msgid "Routing data is being rebuilt. Try again in a few seconds."
+msgstr "Routing data is being rebuilt. Try again in a few seconds."
+
+#: src/app/App.tsx:127
+msgid "Show all"
+msgstr "Show all"
+
+#: src/panels/RoutePanel.tsx:58
+msgid "Show how traffic gets from A to B"
+msgstr "Show how traffic gets from A to B"
+
+#: src/panels/RouteCard.tsx:108
+msgid "Show on map"
+msgstr "Show on map"
+
+#: src/search/SearchBar.tsx:63
+msgid "Show route"
+msgstr "Show route"
+
+#: src/panels/RouteCard.tsx:182
+msgid "Source"
+msgstr "Source"
+
+#: src/search/SearchBar.tsx:46
+msgid "Source endpoint A"
+msgstr "Source endpoint A"
+
+#: src/app/App.tsx:172
+msgid "Sources and attribution"
+msgstr "Sources and attribution"
+
+#: src/routes/format.ts:22
+msgid "Speculative"
+msgstr "Speculative"
+
+#: src/search/EndpointField.tsx:88
+msgid "Suggestions"
+msgstr "Suggestions"
+
+#: src/search/SearchBar.tsx:49
+msgid "Swap A and B"
+msgstr "Swap A and B"
+
+#: src/panels/RouteCard.tsx:18
+msgid "The data is older than 10 hours."
+msgstr "The data is older than 10 hours."
+
+#: src/panels/RoutePanel.tsx:142
+msgid "The link pointed to older data; the route was recalculated on the current dataset."
+msgstr "The link pointed to older data; the route was recalculated on the current dataset."
+
+#: src/panels/RouteCard.tsx:16
+msgid "The path contains an AS_SET: the order inside it is unknown."
+msgstr "The path contains an AS_SET: the order inside it is unknown."
+
+#: src/panels/RouteCard.tsx:158
+msgid "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
+msgstr "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
+
+#: src/panels/RouteCard.tsx:17
+msgid "The path looks like it may contain AS path poisoning."
+msgstr "The path looks like it may contain AS path poisoning."
+
+#: src/routes/format.ts:41
+msgid "This prefix is announced by several networks. Choose one:"
+msgstr "This prefix is announced by several networks. Choose one:"
+
+#: src/routes/format.ts:47
+msgid "This route is no longer observed in the current data."
+msgstr "This route is no longer observed in the current data."
+
+#: src/routes/format.ts:60
+msgid "Unknown place"
+msgstr "Unknown place"
+
+#: src/panels/RouteCard.tsx:58
+msgid "vantage"
+msgstr "vantage"
+
+#: src/panels/RoutePanel.tsx:167
+msgid "via AS{peer} · {collector}"
+msgstr "via AS{peer} · {collector}"
+
+#. placeholder {0}: route.confidence.basis.length
+#: src/panels/RouteCard.tsx:169
+msgid "Why this level ({0})"
+msgstr "Why this level ({0})"
+
+#: src/panels/RouteCard.tsx:22
+msgid "Yes — A's own BGP session (S0)"
+msgstr "Yes — A's own BGP session (S0)"
+
+#: src/panels/RouteCard.tsx:23
+msgid "Yes — observed from A's network (S1)"
+msgstr "Yes — observed from A's network (S1)"
+
+#: src/app/App.tsx:142
+msgid "Zoom in"
+msgstr "Zoom in"
+
+#: src/app/App.tsx:143
+msgid "Zoom out"
+msgstr "Zoom out"
