@@ -4,7 +4,7 @@ RUN := $(COMPOSE) run --rm --no-deps backend
 RUN_DB := $(COMPOSE) run --rm backend
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync fmt lint typecheck imports test test-unit check db-check psql diagrams
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -29,6 +29,9 @@ lock: ## Обновить uv.lock по pyproject.toml
 
 sync: ## Установить зависимости в том /opt/venv
 	$(RUN) uv sync --frozen
+
+migrate: ## Применить миграции схемы БД (alembic upgrade head)
+	$(RUN_DB) uv run --frozen netscope migrate
 
 fmt: ## Отформатировать код (ruff format + исправимые замечания)
 	$(RUN) uv run --frozen ruff format .

@@ -7,11 +7,13 @@ from pathlib import Path
 import httpx
 import pytest
 
+from netscope.ingest._internal import download as download_mod
 from netscope.ingest._internal.download import (
     DownloadError,
     download,
     fetch_latest_rib,
     find_latest_rib,
+    latest_cached_rib,
     prune_cache,
 )
 from netscope.sources.public import get_collector
@@ -106,6 +108,53 @@ def test_fetch_latest_rib_layout(tmp_path: Path) -> None:
     rib = fetch_latest_rib(collector, tmp_path, client, datetime(2026, 12, 15, 15, 0, tzinfo=UTC))
     assert rib.path == tmp_path / "routeviews" / "route-views2" / "rib.20261215.1400.bz2"
     assert rib.path.read_bytes() == b"x"
+
+
+def test_transient_disconnect_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Обрыв соединения архивом повторяется (замечено на RouteViews 2026-12-15)."""
+    monkeypatch.setattr(download_mod, "_SLEEP", lambda _: None)
+    calls = {"n": 0}
+    published = get_collector("rrc00").rib_url(datetime(2026, 12, 15, 8, 0, tzinfo=UTC))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.RemoteProtocolError("Server disconnected", request=request)
+        return httpx.Response(200 if str(request.url) == published else 404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    url, _ = find_latest_rib(
+        get_collector("rrc00"), client, datetime(2026, 12, 15, 9, 0, tzinfo=UTC)
+    )
+    assert url == published
+    assert calls["n"] == 2
+
+
+def test_persistent_network_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Сбой, повторившийся во всех попытках, — понятная DownloadError."""
+    monkeypatch.setattr(download_mod, "_SLEEP", lambda _: None)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("unreachable", request=request)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(DownloadError, match="сбой сети после 3 попыток"):
+        find_latest_rib(get_collector("rrc00"), client, datetime.now(UTC))
+
+
+def test_latest_cached_rib_picks_newest_complete_file(tmp_path: Path) -> None:
+    """Из кеша берётся самый свежий целый дамп; недокачанный .part игнорируется."""
+    collector = get_collector("route-views2")
+    folder = tmp_path / "routeviews" / "route-views2"
+    folder.mkdir(parents=True)
+    (folder / "rib.20261215.1000.bz2").write_bytes(b"old")
+    (folder / "rib.20261215.1200.bz2").write_bytes(b"new")
+    (folder / "rib.20261215.1400.bz2.part").write_bytes(b"partial")
+    rib = latest_cached_rib(collector, tmp_path)
+    assert rib is not None
+    assert rib.path.name == "rib.20261215.1200.bz2"
+    assert rib.slot == datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+    assert latest_cached_rib(get_collector("rrc00"), tmp_path) is None
 
 
 def test_prune_cache_removes_only_old_files(tmp_path: Path) -> None:

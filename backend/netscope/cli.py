@@ -7,21 +7,29 @@
 import asyncio
 import resource
 import time
+from pathlib import Path
 
 import typer
 import uvicorn
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
 from pydantic import TypeAdapter
 
 from netscope import __version__
 from netscope.common.config import get_settings
-from netscope.common.db import DatabaseInfo, create_engine, probe_database
+from netscope.common.db import DatabaseInfo, create_engine, probe_database, psycopg_conninfo
 from netscope.ingest.public import (
     PeerStats,
+    build_rib,
     collector_peer_stats,
     fetch_latest_ribs,
     prune_mrt_cache,
     select_path_sessions,
 )
+from netscope.routing.public import PathFlag, lookup_paths
+
+# backend/alembic.ini — рядом с пакетом netscope.
+_ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 app = typer.Typer(
     help="NetScope — Interactive Internet Infrastructure & Network Route Analysis Platform.",
@@ -59,6 +67,13 @@ def db_check() -> None:
     typer.echo(f"PostgreSQL {info.server_version}; PostGIS {postgis}")
 
 
+@app.command()
+def migrate() -> None:
+    """Применяет миграции схемы БД (``alembic upgrade head``)."""
+    alembic_command.upgrade(AlembicConfig(str(_ALEMBIC_INI)), "head")
+    typer.echo("Миграции применены")
+
+
 async def _probe() -> DatabaseInfo:
     """Открывает движок, проверяет БД и закрывает соединения."""
     engine = create_engine(get_settings())
@@ -76,8 +91,8 @@ ingest_app = typer.Typer(
 )
 app.add_typer(ingest_app, name="ingest")
 
-# Прототип шага 0: один коллектор RIS (multihop) и один RouteViews — оба источника.
-DEFAULT_COLLECTORS = ["rrc00", "route-views2"]
+# Прототип шага 0: коллектор RIS (multihop) и RouteViews для IPv4 и IPv6 — оба источника.
+DEFAULT_COLLECTORS = ["rrc00", "route-views2", "route-views6"]
 _COLLECTOR_OPTION = typer.Option(
     DEFAULT_COLLECTORS, "--collector", "-c", help="Коллектор: rrcNN (RIS) или route-views* ."
 )
@@ -148,6 +163,62 @@ def prune_cache(
     removed = prune_mrt_cache(get_settings().mrt_cache_dir, max_age_hours)
     freed = sum(size for _, size in removed)
     typer.echo(f"Удалено файлов: {len(removed)} ({freed / 1e6:.1f} МБ)")
+
+
+@ingest_app.command("build-rib")
+def build_rib_cmd(
+    sessions: Path | None = typer.Option(
+        None, help="Файл набора путей (по умолчанию <data>/sessions.json)."
+    ),
+    refresh: bool = typer.Option(
+        False, help="Скачать свежие дампы из архивов вместо последних в кеше."
+    ),
+) -> None:
+    """Собирает и публикует версию RIB-вида по набору путей (шаг 0.3)."""
+    settings = get_settings()
+    sessions_file = sessions or settings.data_dir / "sessions.json"
+    report = build_rib(
+        psycopg_conninfo(settings), sessions_file, settings.mrt_cache_dir, refresh=refresh
+    )
+    typer.echo(
+        f"Версия v{report.table_suffix} опубликована (dataset_version {report.dataset_version_id}, "
+        f"release {report.release_id})\n"
+        f"  строк {report.row_count:,}, отброшено {report.discarded_rows:,}, "
+        f"путей {report.path_count:,}, префиксов {report.prefix_count:,}, "
+        f"сессий {report.peer_count}\n"
+        f"  загрузка {report.seconds_load:.0f} с, индексы и ANALYZE {report.seconds_index:.0f} с, "
+        f"всего {report.seconds_total:.0f} с\n"
+        f"  размер версии {report.bytes_total / 2**30:.2f} ГБ; "
+        f"пик памяти процесса {_peak_rss_mb():.0f} МБ"
+    )
+
+
+# ---------- netscope routing: запросы к RIB-виду (BC3) ----------
+
+routing_app = typer.Typer(
+    help="Запросы к RIB-виду: наблюдаемые пути к адресу.", no_args_is_help=True
+)
+app.add_typer(routing_app, name="routing")
+
+
+@routing_app.command("lookup")
+def lookup(target: str = typer.Argument(..., help="IP-адрес или префикс B.")) -> None:
+    """Показывает наблюдаемые пути всех сессий набора путей к адресу B (08 §5.4)."""
+    result = lookup_paths(psycopg_conninfo(get_settings()), target)
+    typer.echo(
+        f"B = {result.target}; версия v{result.table_suffix}; "
+        f"покрывающие префиксы: {', '.join(result.covering_prefixes) or 'нет'}; "
+        f"путей {len(result.paths)}; БД {result.seconds_db * 1000:.1f} мс"
+    )
+    for p in sorted(result.paths, key=lambda x: (x.afi, x.collector, x.peer_asn)):
+        marks = ",".join(f.name.lower() for f in PathFlag if f in p.flags and f.name)
+        path = " ".join(map(str, p.asns)) + (
+            f" {{{','.join(map(str, p.as_set))}}}" if p.as_set else ""
+        )
+        typer.echo(
+            f"  {p.collector:13} AS{p.peer_asn:<8} {p.prefix:20} {path}"
+            + (f"  [{marks}]" if marks else "")
+        )
 
 
 def _peak_rss_mb() -> float:

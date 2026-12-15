@@ -1,8 +1,8 @@
 """Публичный интерфейс ``netscope.ingest``.
 
-Шаг 0.2 плана: RIB-дампы RIS и RouteViews скачиваются в MRT-кеш, по ним
-считается статистика сессий и отбирается набор путей. Запись в PostgreSQL —
-шаг 0.3.
+RIB-дампы RIS и RouteViews скачиваются в MRT-кеш, по ним считается статистика
+сессий и отбирается набор путей (шаг 0.2); по набору путей собирается версия
+RIB-вида — её таблицами владеет ``netscope.routing`` (шаг 0.3).
 """
 
 from collections.abc import Sequence
@@ -15,15 +15,20 @@ from netscope.ingest._internal import download as _download
 from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
+from netscope.ingest._internal.rib_build import build_from_selection
 from netscope.ingest._internal.selection import select_path_sessions as _select
+from netscope.routing.public import RibBuildReport, RibValidationError
 from netscope.sources.public import get_collector
 
 __all__ = [
     "AfiSelection",
     "DownloadError",
     "PeerStats",
+    "RibBuildReport",
     "RibFile",
+    "RibValidationError",
     "SessionSelection",
+    "build_rib",
     "collector_peer_stats",
     "fetch_latest_ribs",
     "prune_mrt_cache",
@@ -71,6 +76,28 @@ def select_path_sessions(
 ) -> SessionSelection:
     """Отбирает набор путей — full-feed сессии IPv4 и IPv6 (08 §5.2)."""
     return _select(stats, n_v4, n_v6, now or datetime.now(UTC), full_feed_ratio)
+
+
+def build_rib(
+    conninfo: str,
+    sessions_file: Path,
+    cache_dir: Path,
+    now: datetime | None = None,
+    refresh: bool = False,
+) -> RibBuildReport:
+    """Собирает и публикует версию RIB-вида по набору путей из ``sessions_file``.
+
+    Дампы берутся из MRT-кеша; с ``refresh`` (или если дампа в кеше нет) скачивается
+    последний опубликованный дамп коллектора.
+
+    Raises:
+        RibValidationError: версия не прошла валидацию (указатель остался прежним).
+    """
+    selection = SessionSelection.model_validate_json(sessions_file.read_text(encoding="utf-8"))
+    with _client() as client:
+        return build_from_selection(
+            conninfo, selection, cache_dir, client, now or datetime.now(UTC), refresh
+        )
 
 
 def prune_mrt_cache(cache_dir: Path, max_age_hours: float = 72.0) -> list[tuple[Path, int]]:

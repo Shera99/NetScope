@@ -67,6 +67,10 @@ select = [
 # RUF001–RUF003: кириллица в строках и комментариях — норма проекта (комментарии на русском).
 ignore = ["RUF001", "RUF002", "RUF003"]
 
+[tool.ruff.lint.flake8-bugbear]
+# Typer задаёт параметры CLI вызовом в значении по умолчанию — это его штатный API.
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]  # assert в тестах
 
@@ -79,7 +83,7 @@ warn_unreachable = true
 
 [[tool.mypy.overrides]]
 # У этих пакетов нет аннотаций типов.
-module = ["pytricia", "pybgpkit_parser"]
+module = ["pytricia", "pybgpkit_parser", "alembic", "alembic.*"]
 ignore_missing_imports = true
 
 # ---------- Тесты ----------
@@ -110,15 +114,39 @@ source_modules = ["netscope.sources"]
 forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
 
 [[tool.importlinter.contracts]]
+name = "routing не зависит от ingest и слоя приложения (05 §4.3)"
+type = "forbidden"
+source_modules = ["netscope.routing"]
+forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+
+[[tool.importlinter.contracts]]
 name = "HTTP-клиенты только в ingest (FF-02)"
 type = "forbidden"
-source_modules = ["netscope.common", "netscope.sources", "netscope.app"]
+source_modules = ["netscope.common", "netscope.sources", "netscope.routing", "netscope.app"]
 forbidden_modules = ["httpx"]
 
 [[tool.importlinter.contracts]]
-name = "Внутренности ingest не импортируются извне (05 §4.2)"
+name = "Внутренности модулей не импортируются извне (05 §4.2)"
 type = "forbidden"
-source_modules = ["netscope.common", "netscope.sources", "netscope.app", "netscope.cli"]
-forbidden_modules = ["netscope.ingest._internal"]
-# Запрещён прямой импорт; через netscope.ingest.public — так и задумано.
+source_modules = ["netscope.app", "netscope.cli"]
+forbidden_modules = [
+    "netscope.sources._internal",
+    "netscope.ingest._internal",
+    "netscope.routing._internal",
+]
+# Запрещён прямой импорт; через <модуль>.public — так и задумано.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "ingest видит routing и sources только через public"
+type = "forbidden"
+source_modules = ["netscope.ingest"]
+forbidden_modules = ["netscope.routing._internal", "netscope.sources._internal"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "routing видит sources только через public"
+type = "forbidden"
+source_modules = ["netscope.routing"]
+forbidden_modules = ["netscope.sources._internal"]
 allow_indirect_imports = true

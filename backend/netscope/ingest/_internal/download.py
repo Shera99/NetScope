@@ -4,9 +4,12 @@
 только после проверки размера, поэтому готовый файл в кеше всегда целый.
 """
 
+import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -14,6 +17,11 @@ import httpx
 from netscope.sources.public import BgpCollector
 
 _CHUNK = 1 << 20
+_ATTEMPTS = 3
+_BACKOFF_S = 2.0
+# Пауза между повторами; тесты подменяют её, чтобы не ждать.
+_SLEEP: Callable[[float], None] = time.sleep
+_DUMP_TIME = re.compile(r"\.(\d{8})\.(\d{4})\.")
 
 
 class DownloadError(RuntimeError):
@@ -39,18 +47,43 @@ def find_latest_rib(
     """Ищет последний опубликованный RIB-дамп: идёт назад по плановым моментам.
 
     Свежий дамп появляется в архиве с задержкой, поэтому текущий слот может
-    ещё отсутствовать.
+    ещё отсутствовать. Сетевые сбои повторяются (``_with_retries``).
 
     Raises:
-        DownloadError: за ``max_back`` интервалов дамп не найден.
+        DownloadError: за ``max_back`` интервалов дамп не найден или сеть недоступна.
     """
     slot = collector.rib_slot(now)
     for _ in range(max_back):
         url = collector.rib_url(slot)
-        if client.head(url).status_code == httpx.codes.OK:
+        status = _with_retries(partial(_head_status, client, url), url)
+        if status == httpx.codes.OK:
             return url, slot
         slot = collector.previous_slot(slot)
     raise DownloadError(f"{collector.name}: RIB-дамп не найден за {max_back} интервалов")
+
+
+def _head_status(client: httpx.Client, url: str) -> int:
+    """HTTP-статус ответа на HEAD."""
+    return client.head(url).status_code
+
+
+def _with_retries[T](action: Callable[[], T], what: str) -> T:
+    """Выполняет сетевое действие с повторами при сбоях транспорта.
+
+    Архивы RIS и RouteViews иногда обрывают соединение (``RemoteProtocolError``,
+    замечено 2026-12-15). Скачивание после повтора продолжается с места обрыва.
+
+    Raises:
+        DownloadError: сбой повторился ``_ATTEMPTS`` раз.
+    """
+    for attempt in range(1, _ATTEMPTS + 1):
+        try:
+            return action()
+        except httpx.TransportError as exc:
+            if attempt == _ATTEMPTS:
+                raise DownloadError(f"{what}: сбой сети после {_ATTEMPTS} попыток: {exc}") from exc
+            _SLEEP(_BACKOFF_S * attempt)
+    raise DownloadError(what)  # недостижимо: цикл либо вернул значение, либо бросил ошибку
 
 
 def cache_path(cache_dir: Path, collector: BgpCollector, url: str) -> Path:
@@ -107,7 +140,7 @@ def fetch_latest_rib(
     started = time.monotonic()
     url, slot = find_latest_rib(collector, client, now)
     dest = cache_path(cache_dir, collector, url)
-    size, reused = download(url, dest, client)
+    size, reused = _with_retries(lambda: download(url, dest, client), url)
     return RibFile(
         collector=collector.name,
         slot=slot,
@@ -116,6 +149,37 @@ def fetch_latest_rib(
         size_bytes=size,
         reused=reused,
         seconds=time.monotonic() - started,
+    )
+
+
+def latest_cached_rib(collector: BgpCollector, cache_dir: Path) -> RibFile | None:
+    """Последний полностью скачанный RIB-дамп коллектора в кеше или ``None``.
+
+    Сборка по кешу не зависит от сети и воспроизводима: тот же набор файлов —
+    та же версия. Время дампа берётся из имени файла (``bview|rib.YYYYMMDD.HHMM.*``).
+    """
+    folder = cache_dir / collector.source.value / collector.name
+    if not folder.is_dir():
+        return None
+    candidates: list[tuple[datetime, Path]] = []
+    for path in folder.iterdir():
+        match = _DUMP_TIME.search(path.name)
+        if path.is_file() and not path.name.endswith(".part") and match:
+            slot = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M").replace(
+                tzinfo=UTC
+            )
+            candidates.append((slot, path))
+    if not candidates:
+        return None
+    slot, path = max(candidates)
+    return RibFile(
+        collector=collector.name,
+        slot=slot,
+        url=collector.rib_url(slot),
+        path=path,
+        size_bytes=path.stat().st_size,
+        reused=True,
+        seconds=0.0,
     )
 
 

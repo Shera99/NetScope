@@ -105,6 +105,16 @@ docker compose run --rm backend uv run --frozen netscope ingest select-sessions 
 
 `select-sessions` считает, сколько префиксов видит каждая сессия коллектора, и отбирает full-feed сессии для BGP-таблицы. Результат — `data/sessions.json`.
 
+Сборка BGP-таблицы (RIB-вида) и запрос наблюдаемых путей к адресу:
+
+```bash
+make migrate
+docker compose run --rm backend uv run --frozen netscope ingest build-rib
+docker compose run --rm backend uv run --frozen netscope routing lookup 8.8.8.8
+```
+
+`build-rib` загружает строки отобранных сессий в новую версию таблицы, строит индексы, проверяет её и только потом переключает на неё указатель; предыдущая версия остаётся. По умолчанию сборка идёт по дампам из кеша, `--refresh` скачивает свежие.
+
 ## Тесты и проверки
 
 ```bash

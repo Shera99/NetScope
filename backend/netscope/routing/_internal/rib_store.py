@@ -1,0 +1,451 @@
+"""Сборка и публикация версии RIB-вида (D-26; 08 §5.4; 06 §8.3–8.4).
+
+Порядок:
+
+1. реестр источников и сессии набора путей → ``vantage_peer``; запись ``rib_version``
+   со статусом ``building``; UNLOGGED-таблицы версии N;
+2. строки MRT потоком через ``COPY``: санитизация (08 §5.3) кешируется по сырой
+   строке пути — у одного peer'а один путь повторяется на многих префиксах;
+   маршруты по умолчанию (``0.0.0.0/0``, ``::/0``) отбрасываются;
+3. индексы после ``COPY``, ``ANALYZE`` (шаг публикации D-26);
+4. валидация: строки есть, peer'ы на месте, объём не провалился относительно
+   предыдущей версии, ASN положительны (защита ``int[]``, S5-08);
+5. в одной транзакции: указатель ``current_rib_version``, статус ``published``,
+   выпуск ``data_release``, ``NOTIFY rib_version``;
+6. версии старше предыдущей удаляются (статус ``dropped``).
+
+Упрощения шага 0: строки ``COPY`` не сортируются по (prefix, peer_id); checksum
+версии не считается; процедура сверки ``lost``/``dropped`` (06 §8.3) — позже.
+"""
+
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+import psycopg
+from psycopg import Connection, sql
+from psycopg.types.json import Jsonb
+
+from netscope.common.db import required_row
+from netscope.routing._internal.sanitize import sanitize_path
+from netscope.sources.public import (
+    SourceId,
+    insert_data_release,
+    link_inputs,
+    set_dataset_status,
+    sync_registry,
+    upsert_dataset_version,
+)
+
+# (peer_ip, prefix, as_path, originated_at в секундах UNIX) — проекция строки MRT.
+RawRibRow = tuple[str, str, str | None, float]
+
+# Версия меньше этой доли предыдущей отклоняется: вероятно, дамп обрезан [E]; пороги — SP-03.
+MIN_ROW_RATIO = 0.7
+# Версия, в которой осталось меньше этой доли сессий набора путей, отклоняется [E].
+MIN_PEER_RATIO = 0.5
+
+_MISSING = object()
+
+# Маршрут по умолчанию — не путь к B: иначе сессия без префикса B «нашла» бы путь
+# через default. На rrc00 и route-views6 2026-12-15 default анонсировали 7 сессий.
+_DEFAULT_ROUTES = frozenset({"0.0.0.0/0", "::/0"})
+
+
+class RibValidationError(RuntimeError):
+    """Версия RIB-вида не прошла валидацию и не опубликована."""
+
+
+@dataclass(frozen=True, slots=True)
+class PathSession:
+    """Сессия набора путей: peer коллектора в разрезе семейства адресов."""
+
+    collector: str
+    source: SourceId
+    peer_ip: str
+    peer_asn: int
+    afi: int
+
+
+@dataclass(frozen=True, slots=True)
+class RibInput:
+    """Входной MRT-дамп сборки."""
+
+    collector: str
+    source: SourceId
+    file_name: str
+    dump_time: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RibBuildReport:
+    """Итог сборки версии RIB-вида."""
+
+    dataset_version_id: int
+    table_suffix: int
+    release_id: int
+    row_count: int
+    discarded_rows: int
+    path_count: int
+    prefix_count: int
+    peer_count: int
+    seconds_load: float
+    seconds_index: float
+    seconds_total: float
+    bytes_total: int
+
+
+@dataclass(slots=True)
+class _LoadStats:
+    rows: int = 0
+    discarded: int = 0
+    paths: int = 0
+
+
+def build_rib_version(
+    conninfo: str,
+    sessions: Sequence[PathSession],
+    inputs: Sequence[RibInput],
+    read_rows: Callable[[RibInput], Iterable[Sequence[RawRibRow]]],
+    now: datetime,
+) -> RibBuildReport:
+    """Собирает, проверяет и публикует новую версию RIB-вида.
+
+    Raises:
+        RibValidationError: версия не прошла валидацию (таблицы удалены, указатель прежний).
+    """
+    started = time.monotonic()
+    # autocommit: каждый явный блок conn.transaction() — настоящая транзакция, а не
+    # точка сохранения внутри неявной; ANALYZE и служебные запросы идут вне транзакций.
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        with conn.transaction():
+            sync_registry(conn)
+            peer_ids = _upsert_sessions(conn, sessions, now)
+            dv_id = upsert_dataset_version(
+                conn, SourceId.NETSCOPE_RIB.value, f"{now:%Y%m%dT%H%M%SZ}", now, "building"
+            )
+            input_ids = [
+                upsert_dataset_version(
+                    conn, i.source.value, f"{i.collector}/{i.file_name}", i.dump_time, "published"
+                )
+                for i in inputs
+            ]
+            link_inputs(conn, dv_id, input_ids)
+            suffix = _scalar(conn, "SELECT nextval('routing.rib_table_suffix_seq')")
+            conn.execute(
+                "INSERT INTO routing.rib_version (dataset_version_id, table_suffix, status) "
+                "VALUES (%s, %s, 'building')",
+                (dv_id, suffix),
+            )
+            _create_tables(conn, suffix)
+        try:
+            t_load = time.monotonic()
+            stats = _load(conn, suffix, peer_ids, inputs, read_rows)
+            seconds_load = time.monotonic() - t_load
+            t_index = time.monotonic()
+            _index_and_analyze(conn, suffix)
+            seconds_index = time.monotonic() - t_index
+            counts = _validate(conn, suffix, stats, expected_peers=len(peer_ids))
+            release_id = _publish(
+                conn, dv_id, suffix, stats, counts, inputs, time.monotonic() - started
+            )
+        except BaseException:
+            _abandon(conn, dv_id, suffix)
+            raise
+        _drop_old_versions(conn, current_suffix=suffix)
+        bytes_total = _version_bytes(conn, suffix)
+    return RibBuildReport(
+        dataset_version_id=dv_id,
+        table_suffix=suffix,
+        release_id=release_id,
+        row_count=stats.rows,
+        discarded_rows=stats.discarded,
+        path_count=stats.paths,
+        prefix_count=counts["prefixes"],
+        peer_count=counts["peers"],
+        seconds_load=seconds_load,
+        seconds_index=seconds_index,
+        seconds_total=time.monotonic() - started,
+        bytes_total=bytes_total,
+    )
+
+
+def table_names(suffix: int) -> tuple[sql.Identifier, sql.Identifier, sql.Identifier]:
+    """Имена таблиц версии N: rib_view, as_path, rib_prefix (схема routing)."""
+    return (
+        sql.Identifier("routing", f"rib_view_v{suffix}"),
+        sql.Identifier("routing", f"as_path_v{suffix}"),
+        sql.Identifier("routing", f"rib_prefix_v{suffix}"),
+    )
+
+
+def _scalar(conn: Connection[Any], query: str) -> int:
+    row = conn.execute(query).fetchone()
+    return int(required_row(row, query)[0])
+
+
+def _upsert_sessions(
+    conn: Connection[Any], sessions: Sequence[PathSession], now: datetime
+) -> dict[tuple[str, str, int], int]:
+    """Пишет сессии набора путей в ``vantage_peer``; остальные сессии набора — неактивны."""
+    conn.execute("UPDATE routing.vantage_peer SET active = false WHERE feed_set = 'path'")
+    ids: dict[tuple[str, str, int], int] = {}
+    for s in sessions:
+        row = conn.execute(
+            """
+            INSERT INTO routing.vantage_peer (collector, peer_asn, peer_ip, afi,
+              full_feed, feed_set, active, first_seen, last_seen)
+            VALUES (%s, %s, %s, %s, true, 'path', true, %s, %s)
+            ON CONFLICT (collector, peer_ip, afi) DO UPDATE SET
+              peer_asn = EXCLUDED.peer_asn, full_feed = true, feed_set = 'path',
+              active = true, last_seen = EXCLUDED.last_seen
+            RETURNING peer_id
+            """,
+            (s.collector, s.peer_asn, s.peer_ip, s.afi, now, now),
+        ).fetchone()
+        ids[(s.collector, s.peer_ip, s.afi)] = int(required_row(row, "vantage_peer RETURNING")[0])
+    return ids
+
+
+def _create_tables(conn: Connection[Any], suffix: int) -> None:
+    """UNLOGGED-таблицы версии N без индексов (индексы — после COPY)."""
+    rib_view, as_path, rib_prefix = table_names(suffix)
+    conn.execute(
+        sql.SQL(
+            "CREATE UNLOGGED TABLE {} (path_id int PRIMARY KEY, asns int[] NOT NULL, as_set int[])"
+        ).format(as_path)
+    )
+    conn.execute(
+        sql.SQL(
+            "CREATE UNLOGGED TABLE {} (peer_id smallint NOT NULL, prefix cidr NOT NULL, "
+            "path_id int NOT NULL, originated_at timestamptz, flags smallint NOT NULL DEFAULT 0)"
+        ).format(rib_view)
+    )
+    conn.execute(sql.SQL("CREATE UNLOGGED TABLE {} (prefix cidr NOT NULL)").format(rib_prefix))
+
+
+def _load(
+    conn: Connection[Any],
+    suffix: int,
+    peer_ids: dict[tuple[str, str, int], int],
+    inputs: Sequence[RibInput],
+    read_rows: Callable[[RibInput], Iterable[Sequence[RawRibRow]]],
+) -> _LoadStats:
+    """Потоковая загрузка строк RIB-вида и путей через COPY."""
+    rib_view, as_path, rib_prefix = table_names(suffix)
+    stats = _LoadStats()
+    path_cache: dict[str, Any] = {}  # сырой путь → (path_id, flags) | None (отброшен)
+    path_lines: list[str] = []
+    ts_text = _TimestampText()
+    copy_rib = sql.SQL(
+        "COPY {} (peer_id, prefix, path_id, originated_at, flags) FROM STDIN"
+    ).format(rib_view)
+    with conn.transaction():
+        with conn.cursor().copy(copy_rib) as copy:
+            for inp in inputs:
+                for batch in read_rows(inp):
+                    buf: list[str] = []
+                    for peer_ip, prefix, raw_path, originated in batch:
+                        afi = 6 if ":" in prefix else 4
+                        peer_id = peer_ids.get((inp.collector, peer_ip, afi))
+                        if peer_id is None:  # сессия не входит в набор путей этого семейства
+                            continue
+                        if prefix in _DEFAULT_ROUTES:
+                            stats.discarded += 1
+                            continue
+                        hit = path_cache.get(raw_path, _MISSING) if raw_path else None
+                        if hit is _MISSING:
+                            hit = _intern(raw_path or "", path_lines)
+                            path_cache[raw_path or ""] = hit
+                        if hit is None:
+                            stats.discarded += 1
+                            continue
+                        path_id, flags = hit
+                        buf.append(
+                            f"{peer_id}\t{prefix}\t{path_id}\t{ts_text(originated)}\t{flags}\n"
+                        )
+                    stats.rows += len(buf)
+                    copy.write("".join(buf))
+        stats.paths = len(path_lines)
+        path_cache.clear()
+        with conn.cursor().copy(sql.SQL("COPY {} FROM STDIN").format(as_path)) as copy:
+            for start in range(0, len(path_lines), 100_000):
+                copy.write("".join(path_lines[start : start + 100_000]))
+        path_lines.clear()
+        conn.execute(
+            sql.SQL("INSERT INTO {} SELECT DISTINCT prefix FROM {}").format(rib_prefix, rib_view)
+        )
+    return stats
+
+
+def _intern(raw_path: str, path_lines: list[str]) -> tuple[int, int] | None:
+    """Санитизирует новый сырой путь и добавляет его в as_path; None — путь отброшен."""
+    sp = sanitize_path(raw_path)
+    if sp is None:
+        return None
+    path_id = len(path_lines)
+    asns = "{" + ",".join(map(str, sp.asns)) + "}"
+    as_set = "{" + ",".join(map(str, sp.as_set)) + "}" if sp.as_set else "\\N"
+    path_lines.append(f"{path_id}\t{asns}\t{as_set}\n")
+    return path_id, int(sp.flags)
+
+
+class _TimestampText:
+    """Форматирует время UNIX в текст timestamptz для COPY, с кешем повторов."""
+
+    _LIMIT = 2_000_000
+
+    def __init__(self) -> None:
+        self._cache: dict[int, str] = {}
+
+    def __call__(self, ts: float) -> str:
+        key = int(ts)
+        if key <= 0:
+            return "\\N"
+        text = self._cache.get(key)
+        if text is None:
+            if len(self._cache) >= self._LIMIT:
+                self._cache.clear()
+            text = datetime.fromtimestamp(key, UTC).strftime("%Y-%m-%d %H:%M:%S+00")
+            self._cache[key] = text
+        return text
+
+
+def _index_and_analyze(conn: Connection[Any], suffix: int) -> None:
+    """Индексы версии и ANALYZE (06 §8.4)."""
+    rib_view, as_path, rib_prefix = table_names(suffix)
+    with conn.transaction():
+        conn.execute(sql.SQL("CREATE INDEX ON {} (prefix, peer_id)").format(rib_view))
+        conn.execute(sql.SQL("CREATE INDEX ON {} USING gist (prefix inet_ops)").format(rib_prefix))
+    for table in (rib_view, as_path, rib_prefix):
+        conn.execute(sql.SQL("ANALYZE {}").format(table))
+
+
+def _validate(
+    conn: Connection[Any], suffix: int, stats: _LoadStats, expected_peers: int
+) -> dict[str, int]:
+    """Проверки перед публикацией; при провале — RibValidationError."""
+    rib_view, as_path, rib_prefix = table_names(suffix)
+    if stats.rows == 0:
+        raise RibValidationError("В версии нет ни одной строки")
+    peers = _count(conn, sql.SQL("SELECT count(DISTINCT peer_id) FROM {}").format(rib_view))
+    if peers < expected_peers * MIN_PEER_RATIO:
+        raise RibValidationError(f"Сессий с данными {peers} из {expected_peers}")
+    bad_asn = _count(
+        conn,
+        sql.SQL(
+            "SELECT count(*) FROM {} p WHERE EXISTS ("
+            "SELECT 1 FROM unnest(p.asns || coalesce(p.as_set, '{{}}'::int[])) a WHERE a <= 0)"
+        ).format(as_path),
+    )
+    if bad_asn:
+        raise RibValidationError(f"Путей с недопустимыми ASN: {bad_asn}")
+    previous = conn.execute(
+        "SELECT row_count FROM routing.rib_version WHERE status = 'published' "
+        "ORDER BY table_suffix DESC LIMIT 1"
+    ).fetchone()
+    if previous and previous[0] and stats.rows < previous[0] * MIN_ROW_RATIO:
+        raise RibValidationError(f"Строк {stats.rows:,} — меньше 70 % предыдущей версии")
+    prefixes = _count(conn, sql.SQL("SELECT count(*) FROM {}").format(rib_prefix))
+    return {"peers": peers, "prefixes": prefixes}
+
+
+def _count(conn: Connection[Any], query: sql.Composed) -> int:
+    row = conn.execute(query).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _publish(
+    conn: Connection[Any],
+    dv_id: int,
+    suffix: int,
+    stats: _LoadStats,
+    counts: dict[str, int],
+    inputs: Sequence[RibInput],
+    seconds: float,
+) -> int:
+    """Переключает указатель и создаёт выпуск данных в одной транзакции (06 §5.4, §8.4)."""
+    dump_times = {i.collector: i.dump_time.isoformat() for i in inputs}
+    with conn.transaction():
+        conn.execute(
+            """
+            INSERT INTO routing.current_rib_version
+              (singleton, dataset_version_id, table_suffix, switched_at)
+            VALUES (true, %s, %s, now())
+            ON CONFLICT (singleton) DO UPDATE SET
+              dataset_version_id = EXCLUDED.dataset_version_id,
+              table_suffix = EXCLUDED.table_suffix, switched_at = EXCLUDED.switched_at
+            """,
+            (dv_id, suffix),
+        )
+        conn.execute(
+            """
+            UPDATE routing.rib_version SET status = 'published', published_at = now(),
+              row_count = %s, discarded_rows = %s, path_count = %s, prefix_count = %s,
+              peer_count = %s, collector_dump_times = %s, build_seconds = %s
+            WHERE dataset_version_id = %s
+            """,
+            (
+                stats.rows,
+                stats.discarded,
+                stats.paths,
+                counts["prefixes"],
+                counts["peers"],
+                Jsonb(dump_times),
+                seconds,
+                dv_id,
+            ),
+        )
+        set_dataset_status(
+            conn,
+            [dv_id],
+            "published",
+            {"rows": stats.rows, "paths": stats.paths, "prefixes": counts["prefixes"]},
+        )
+        release_id = insert_data_release(
+            conn, rib_version=dv_id, graph_version=None, source_versions={"rib_inputs": dump_times}
+        )
+        conn.execute(sql.SQL("NOTIFY rib_version, {}").format(sql.Literal(str(suffix))))
+    return release_id
+
+
+def _abandon(conn: Connection[Any], dv_id: int, suffix: int) -> None:
+    """Неудачная сборка: таблицы удаляются, версия — dropped, набор — failed."""
+    if conn.closed:
+        return
+    with conn.transaction():
+        for table in table_names(suffix):
+            conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
+        conn.execute(
+            "UPDATE routing.rib_version SET status = 'dropped' WHERE dataset_version_id = %s",
+            (dv_id,),
+        )
+        set_dataset_status(conn, [dv_id], "failed")
+
+
+def _drop_old_versions(conn: Connection[Any], current_suffix: int) -> None:
+    """Удаляет таблицы версий старше предыдущей опубликованной (текущая и N-1 остаются)."""
+    with conn.transaction():
+        rows = conn.execute(
+            "SELECT dataset_version_id, table_suffix FROM routing.rib_version "
+            "WHERE status = 'published' AND table_suffix < %s ORDER BY table_suffix DESC",
+            (current_suffix,),
+        ).fetchall()
+        for dv_id, suffix in rows[1:]:  # rows[0] — предыдущая версия, её оставляем
+            for table in table_names(suffix):
+                conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
+            conn.execute(
+                "UPDATE routing.rib_version SET status = 'dropped' WHERE dataset_version_id = %s",
+                (dv_id,),
+            )
+
+
+def _version_bytes(conn: Connection[Any], suffix: int) -> int:
+    """Полный размер таблиц версии с индексами, байты."""
+    total = 0
+    for name in (f"rib_view_v{suffix}", f"as_path_v{suffix}", f"rib_prefix_v{suffix}"):
+        query = sql.SQL("SELECT pg_total_relation_size({})").format(sql.Literal(f"routing.{name}"))
+        total += _count(conn, query)
+    return total

@@ -27,6 +27,25 @@ def create_engine(settings: Settings) -> AsyncEngine:
     )
 
 
+def psycopg_conninfo(settings: Settings) -> str:
+    """DSN для прямого подключения psycopg 3 (без префикса драйвера SQLAlchemy).
+
+    Нужен там, где SQLAlchemy мешает: массовая загрузка через ``COPY``.
+    """
+    return str(settings.database_url).replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def required_row[T](row: T | None, what: str) -> T:
+    """Возвращает строку результата или бросает ``RuntimeError``, если её нет.
+
+    Для запросов, которые обязаны вернуть строку (``INSERT … RETURNING``, ``nextval``):
+    в отличие от ``assert``, проверка не отключается флагом ``-O``.
+    """
+    if row is None:
+        raise RuntimeError(f"Запрос не вернул строку: {what}")
+    return row
+
+
 @dataclass(frozen=True, slots=True)
 class DatabaseInfo:
     """Версии сервера БД и PostGIS — для диагностики окружения."""
