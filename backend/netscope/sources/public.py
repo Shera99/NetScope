@@ -1,0 +1,106 @@
+"""Публичный интерфейс реестра источников (BC1).
+
+Таблица лицензий в упрощённом виде плана вдвоём (17 §4, D-29): у каждого набора —
+лицензия, условия, атрибуция и разрешённое использование. Набор данных
+используется только при наличии строки в этой таблице.
+
+Коллекторы BGP — архивы MRT RIPE RIS и RouteViews. Расположение RIB-дампов
+проверено на архивах 2026-12-15:
+
+- RIS: ``https://data.ris.ripe.net/<rrcNN>/<YYYY.MM>/bview.<YYYYMMDD>.<HHMM>.gz``, раз в 8 ч;
+- RouteViews: ``https://archive.routeviews.org[/<коллектор>]/bgpdata/<YYYY.MM>/RIBS/
+  rib.<YYYYMMDD>.<HHMM>.bz2``, раз в 2 ч; у ``route-views2`` префикса коллектора в пути нет.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+
+
+class SourceId(StrEnum):
+    """Идентификатор набора данных."""
+
+    RIPE_RIS = "ripe_ris"
+    ROUTEVIEWS = "routeviews"
+
+
+@dataclass(frozen=True, slots=True)
+class DataSource:
+    """Набор данных и условия его использования."""
+
+    id: SourceId
+    title: str
+    license: str
+    terms_url: str
+    attribution: str
+    allowed_use: str
+
+
+SOURCES: dict[SourceId, DataSource] = {
+    SourceId.RIPE_RIS: DataSource(
+        id=SourceId.RIPE_RIS,
+        title="RIPE NCC Routing Information Service (RIS), MRT",
+        license="RIPE NCC Terms of Service + условия RIS; разрешение отзывное",
+        terms_url=(
+            "https://www.ripe.net/analyse/internet-measurements/"
+            "routing-information-service-ris/commercial-use"
+        ),
+        attribution="Логотип RIPE NCC, ссылка на https://www.ripe.net/ris и текст условий RIS",
+        allowed_use="Набор путей и топология; сырые MRT хранятся не дольше 72 ч (03, 08 §5.1)",
+    ),
+    SourceId.ROUTEVIEWS: DataSource(
+        id=SourceId.ROUTEVIEWS,
+        title="University of Oregon RouteViews, MRT",
+        license="CC BY 4.0 + условия атрибуции RouteViews; разрешение отзывное",
+        terms_url="https://www.routeviews.org/routeviews/index.php/licenses/",
+        attribution=(
+            "«This product utilizes data provided by RouteViews», ссылка на "
+            "www.routeviews.org, «Use of this data is subject to the CC BY 4.0 license»"
+        ),
+        allowed_use="Набор путей и топология; второй независимый источник (08 §5.1)",
+    ),
+}
+
+_RIS_NAME = re.compile(r"^rrc\d{2}$")
+_ROUTEVIEWS_NAME = re.compile(r"^route-views[a-z0-9.\-]*$")
+
+
+@dataclass(frozen=True, slots=True)
+class BgpCollector:
+    """Коллектор BGP и расположение его RIB-дампов в архиве."""
+
+    name: str
+    source: SourceId
+    rib_interval_hours: int
+
+    def rib_slot(self, at: datetime) -> datetime:
+        """Последний плановый момент RIB-дампа не позже ``at`` (UTC, кратно интервалу)."""
+        at = at.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
+        return at - timedelta(hours=at.hour % self.rib_interval_hours)
+
+    def previous_slot(self, slot: datetime) -> datetime:
+        """Предыдущий плановый момент RIB-дампа."""
+        return slot - timedelta(hours=self.rib_interval_hours)
+
+    def rib_url(self, slot: datetime) -> str:
+        """URL RIB-дампа на момент ``slot``."""
+        if self.source is SourceId.RIPE_RIS:
+            return f"https://data.ris.ripe.net/{self.name}/{slot:%Y.%m}/bview.{slot:%Y%m%d.%H%M}.gz"
+        base = "https://archive.routeviews.org"
+        if self.name != "route-views2":
+            base = f"{base}/{self.name}"
+        return f"{base}/bgpdata/{slot:%Y.%m}/RIBS/rib.{slot:%Y%m%d.%H%M}.bz2"
+
+
+def get_collector(name: str) -> BgpCollector:
+    """Возвращает коллектор по имени: ``rrcNN`` — RIS, ``route-views*`` — RouteViews.
+
+    Raises:
+        ValueError: имя не похоже ни на коллектор RIS, ни на коллектор RouteViews.
+    """
+    if _RIS_NAME.fullmatch(name):
+        return BgpCollector(name=name, source=SourceId.RIPE_RIS, rib_interval_hours=8)
+    if _ROUTEVIEWS_NAME.fullmatch(name):
+        return BgpCollector(name=name, source=SourceId.ROUTEVIEWS, rib_interval_hours=2)
+    raise ValueError(f"Неизвестный коллектор BGP: {name!r} (ожидается rrcNN или route-views*)")

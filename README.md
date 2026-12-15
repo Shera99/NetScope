@@ -73,6 +73,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DATABASE_URL` | backend | задаётся в `compose.yaml` | DSN PostgreSQL, драйвер psycopg 3 (`postgresql+psycopg://…`), обязательна |
 | `NETSCOPE_ENV` | backend | `dev` | Окружение: `dev`, `test`, `prod` |
 | `NETSCOPE_DB_CONNECT_TIMEOUT_S` | backend | `3` | Таймаут соединения с БД, секунды |
+| `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
 | `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
 | `API_PORT` | compose | `8000` | Порт API на localhost |
@@ -92,6 +93,17 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 - Публичные эндпоинты `/v1` — с шага 1. Контракт описан в [07-api-design.md](docs/architecture/07-api-design.md):
   - в каждом ответе с маршрутом — `kind`, `provenance`, `confidence`, `representativeness`, `dataset_version`;
   - ошибки — RFC 9457 (`application/problem+json`) с `reason_code`.
+
+## Загрузка данных
+
+BGP-данные — RIB-дампы RIPE RIS и RouteViews. Они скачиваются в `data/mrt/` (папка не коммитится; сырые дампы хранятся не дольше 72 ч):
+
+```bash
+docker compose run --rm backend uv run --frozen netscope ingest fetch-rib -c rrc00 -c route-views2
+docker compose run --rm backend uv run --frozen netscope ingest select-sessions --v4 20 --v6 10
+```
+
+`select-sessions` считает, сколько префиксов видит каждая сессия коллектора, и отбирает full-feed сессии для BGP-таблицы. Результат — `data/sessions.json`.
 
 ## Тесты и проверки
 

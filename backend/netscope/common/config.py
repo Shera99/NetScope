@@ -5,6 +5,7 @@
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, PostgresDsn
@@ -32,6 +33,18 @@ class Settings(BaseSettings):
         le=60,
         description="Таймаут установления соединения с БД, секунды.",
     )
+    data_dir: Path = Field(
+        default=Path("data"),
+        description=(
+            "Каталог данных: MRT-кеш (mrt/), статистика сессий, набор путей. "
+            "В Docker Compose — /app/data (папка data/ репозитория, не коммитится)."
+        ),
+    )
+
+    @property
+    def mrt_cache_dir(self) -> Path:
+        """Каталог MRT-кеша (сырые дампы хранятся не дольше 72 ч)."""
+        return self.data_dir / "mrt"
 
 
 @lru_cache

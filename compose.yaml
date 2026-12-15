@@ -30,8 +30,10 @@ services:
     environment:
       NETSCOPE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-netscope}:${POSTGRES_PASSWORD:-netscope}@db:5432/${POSTGRES_DB:-netscope}
       NETSCOPE_ENV: dev
+      NETSCOPE_DATA_DIR: /app/data
     volumes:
       - ./backend:/app/backend
+      - ./data:/app/data
       - venv:/opt/venv
       - uv-cache:/root/.cache/uv
     depends_on:

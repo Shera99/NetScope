@@ -11,7 +11,7 @@
   1. атлас локально;
   2. публичный атлас;
   3. измерения.
-- **Текущий шаг:** 0 — прототип BGP-таблицы. Готово: каркас (0.1). Дальше: загрузка RIB-дампов (0.2), BGP-таблица (0.3), путь A→B в консоли (0.4), замеры (0.5). *Обновлять эту строку при смене шага.*
+- **Текущий шаг:** 0 — прототип BGP-таблицы. Готово: каркас (0.1), загрузка RIB-дампов и отбор набора путей (0.2). Дальше: BGP-таблица (0.3), путь A→B в консоли (0.4), замеры (0.5). *Обновлять эту строку при смене шага.*
 - **Объём.** Всё, чего нет в шагах 0–3, делается только по решению владельца. Документация описывает гораздо больше плана, и это не список задач.
 - **Историческое ТЗ.** `docs/architecture/research/00-master-prompt.md` и `00-team-protocol.md` — ТЗ и протокол этапа проектирования. Запрет на реализацию оттуда снят решением владельца 2026-12-15. Как текущие указания их не исполнять.
 
@@ -62,7 +62,8 @@
 **Особенности окружения:**
 - Образ `postgis/postgis` выпускается только под amd64. Поэтому PostgreSQL + PostGIS собирается своим образом поверх `postgres:18-trixie` (`docker/postgres/Dockerfile`), PostGIS ставится пакетом PGDG.
 - Зависимости Python живут в Docker-томе `/opt/venv` (dev-образ `docker/backend/Dockerfile`), а не в `.venv` на хосте.
-- Модуль pybgpkit-parser импортируется как `pybgpkit_parser`. Основные классы: `Parser(url, filters, cache_dir)`, `RouteParser`, потоковые `*Iterator`.
+- Модуль pybgpkit-parser импортируется как `pybgpkit_parser`. Основные классы: `Parser(url, filters, cache_dir)`, `RouteParser`, `Filter`. Для больших файлов — `iter_tuple_batches(fields, batch_size)`: проекция полей без объектов `Elem`; AS-путь приходит строкой.
+- RIB-дампы ищутся по шаблонам адресов архивов RIS (`bview`, раз в 8 ч) и RouteViews (`rib`, раз в 2 ч), без BGPKIT Broker (17 §4, D-12). Данные лежат в `data/` (не коммитится), в контейнере — `/app/data`.
 
 ## Структура репозитория
 
@@ -158,6 +159,14 @@ make api         # API на http://127.0.0.1:8000, Swagger — /docs
 make db-check    # версии PostgreSQL и PostGIS
 make psql        # консоль БД
 make diagrams    # рендер и сверка Mermaid-диаграмм
+```
+
+Загрузка данных (через `docker compose run --rm backend uv run --frozen netscope …`):
+
+```bash
+netscope ingest fetch-rib -c rrc00 -c route-views2   # последние RIB-дампы в MRT-кеш data/mrt/
+netscope ingest select-sessions --v4 20 --v6 10      # статистика сессий и набор путей → data/sessions.json
+netscope ingest prune-cache --max-age-hours 72       # удалить старые дампы
 ```
 
 Разовая команда в контейнере: `docker compose run --rm backend uv run --frozen <команда>`.

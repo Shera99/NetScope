@@ -21,6 +21,8 @@ dependencies = [
     "pybgpkit-parser>=0.6",
     "pytricia>=1.0",
     "rustworkx>=0.15",
+    # HTTP-клиент: только в ingest и integrations (FF-02)
+    "httpx>=0.27",
     # CLI
     "typer>=0.12",
 ]
@@ -34,7 +36,6 @@ dev = [
     "mypy>=1.13",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
-    "httpx>=0.27",
     "import-linter>=2.1",
 ]
 
@@ -94,9 +95,30 @@ markers = [
 # Контракты добавляются вместе с модулями. Сейчас: общее ядро не знает о слое приложения.
 [tool.importlinter]
 root_package = "netscope"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "common не зависит от слоя приложения и CLI"
+name = "common не зависит от модулей, слоя приложения и CLI"
 type = "forbidden"
 source_modules = ["netscope.common"]
-forbidden_modules = ["netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.sources", "netscope.ingest", "netscope.app", "netscope.cli"]
+
+[[tool.importlinter.contracts]]
+name = "sources зависит только от common (05 §4.3)"
+type = "forbidden"
+source_modules = ["netscope.sources"]
+forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+
+[[tool.importlinter.contracts]]
+name = "HTTP-клиенты только в ingest (FF-02)"
+type = "forbidden"
+source_modules = ["netscope.common", "netscope.sources", "netscope.app"]
+forbidden_modules = ["httpx"]
+
+[[tool.importlinter.contracts]]
+name = "Внутренности ingest не импортируются извне (05 §4.2)"
+type = "forbidden"
+source_modules = ["netscope.common", "netscope.sources", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest._internal"]
+# Запрещён прямой импорт; через netscope.ingest.public — так и задумано.
+allow_indirect_imports = true
