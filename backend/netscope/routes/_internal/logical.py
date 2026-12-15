@@ -10,15 +10,22 @@
 
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime
 from typing import Protocol
 
 from netscope.routes._internal.confidence import representativeness, route_confidence
-from netscope.routes._internal.endpoints import EndpointError, resolve_destination, resolve_source
+from netscope.routes._internal.endpoints import (
+    EndpointError,
+    classify,
+    resolve_destination,
+    resolve_source,
+)
 from netscope.routes._internal.models import (
     METHOD,
     BasisItem,
     Endpoint,
+    GeoPoint,
     PathVariant,
     RouteResult,
     Substitution,
@@ -38,7 +45,9 @@ class RibView(Protocol):
     """Закреплённая версия RIB-вида (``netscope.routing.public.RibReader``)."""
 
     dataset_version_id: int
+    release_id: int | None
     data_as_of: datetime | None
+    dump_times: dict[str, datetime]
     seconds_db: float
 
     def paths_to(self, target: str) -> PathLookup: ...
@@ -55,16 +64,52 @@ class GeoView(Protocol):
 
     def countries(self, ips: Iterable[str]) -> dict[str, str | None]: ...
 
+    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None: ...
+
 
 def logical_route(
     rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
 ) -> RouteResult:
-    """Строит логический путь A→B по закреплённой версии RIB-вида (``logical_route``, 08 §7.2)."""
+    """Логический путь A→B (08 §7.2) с данными для API: выпуск, origin B, позиции концов.
+
+    Позиция конечной точки — только для IP: город DB-IP Lite, «по geo-IP, не проверено»
+    (S5-66); у ASN и префикса позиции нет (FR-6; префикс одного города — позже).
+    """
+    result = _logical_route(rib, geo, source, destination, now)
+    origins = {v.as_chain[-1] for v in result.variants}
+    moas = result.confidence is not None and any(
+        b.code == "DST_PREFIX_MOAS" for b in result.confidence.basis
+    )
+    return replace(
+        result,
+        release_id=rib.release_id,
+        dump_times=dict(rib.dump_times),
+        destination_origin=next(iter(origins)) if len(origins) == 1 and not moas else None,
+        source_position=_position(geo, result.source),
+        destination_position=_position(geo, result.destination),
+    )
+
+
+def _position(geo: GeoView, endpoint: Endpoint | None) -> GeoPoint | None:
+    """Позиция конечной точки, заданной IP-адресом (город DB-IP Lite)."""
+    if endpoint is None or classify(endpoint.requested).kind != "ip":
+        return None
+    found = geo.locate(classify(endpoint.requested).value)
+    if found is None:
+        return None
+    lat, lon, city, country = found
+    return GeoPoint(lat=lat, lon=lon, city=city, country_code=country)
+
+
+def _logical_route(
+    rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
+) -> RouteResult:
+    """Лестница подстановки S0–S4 по закреплённой версии RIB-вида (``logical_route``, 08 §7.2)."""
     try:
         dst = resolve_destination(destination)
         src = resolve_source(rib, source)
     except EndpointError as exc:
-        return _unavailable(rib, None, None, exc.code, str(exc))
+        return replace(_unavailable(rib, None, None, exc.code, str(exc)), candidates=exc.candidates)
     if src.asn is None:  # resolve_source всегда даёт AS; проверка — для типов
         return _unavailable(rib, src, None, "VALIDATION_ERROR", "Точка A не разрешена в AS")
 
@@ -184,7 +229,15 @@ def logical_route(
 
     tail, support = common_tail([_dedup(p.asns) for p in rows], COMMON_TAIL_THETA)
     if tail:
-        variant = PathVariant(as_chain=tail, prefix=pfx_b, support=support, vantages=())
+        # Происхождение хвоста — сессии, чей путь к B на нём заканчивается.
+        peers = tuple(
+            sorted(
+                {(p.collector, p.peer_asn) for p in rows if _dedup(p.asns)[-len(tail) :] == tail}
+            )
+        )
+        variant = PathVariant(
+            as_chain=tail, prefix=pfx_b, support=support, vantages=(), peers=peers
+        )
         banner = "Показан только общий хвост путей к B; путь из A не утверждается"
         return _ready(
             rib,
@@ -271,6 +324,8 @@ def _variants(
             attachment=attachment,
             as_set_present=any(p.as_set for p in paths),
             poisoning_suspect=any(p.flags & PathFlag.POISONING_SUSPECT for p in paths),
+            prepending_removed=any(p.flags & PathFlag.PREPENDING_REMOVED for p in paths),
+            peers=tuple(sorted({(p.collector, p.peer_asn) for p in paths})),
         )
         for chain, paths in groups.items()
     ]

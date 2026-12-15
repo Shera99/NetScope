@@ -24,6 +24,7 @@ from psycopg import Connection, sql
 
 from netscope.routing._internal.rib_store import edge_table, table_names
 from netscope.routing._internal.sanitize import PathFlag
+from netscope.sources.public import latest_release
 
 
 class DataRebuildingError(RuntimeError):
@@ -74,9 +75,13 @@ class RibReader:
         dataset_version_id: int,
         table_suffix: int,
         data_as_of: datetime | None,
+        release_id: int | None = None,
+        dump_times: dict[str, datetime] | None = None,
     ) -> None:
         self._conn = conn
+        self.dump_times = dump_times or {}
         self.dataset_version_id = dataset_version_id
+        self.release_id = release_id
         self.table_suffix = table_suffix
         self.data_as_of = data_as_of
         self.seconds_db = 0.0
@@ -217,9 +222,12 @@ def pin_rib(conn: Connection[Any]) -> RibReader:
     ).fetchone()
     if pointer is None:
         raise DataRebuildingError("Опубликованной версии RIB-вида нет")
-    dump_times = pointer[2] or {}
-    data_as_of = min((datetime.fromisoformat(t) for t in dump_times.values()), default=None)
-    return RibReader(conn, int(pointer[0]), int(pointer[1]), data_as_of)
+    dump_times = {c: datetime.fromisoformat(t) for c, t in (pointer[2] or {}).items()}
+    data_as_of = min(dump_times.values(), default=None)
+    dv_id = int(pointer[0])
+    return RibReader(
+        conn, dv_id, int(pointer[1]), data_as_of, latest_release(conn, dv_id), dump_times
+    )
 
 
 def lookup_paths(conninfo: str, target: str) -> PathLookup:

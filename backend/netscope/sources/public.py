@@ -20,6 +20,7 @@ from netscope.sources._internal.registry import (
 )
 from netscope.sources._internal.store import (
     insert_data_release,
+    latest_release,
     link_inputs,
     set_dataset_status,
     sync_registry,
@@ -35,6 +36,7 @@ __all__ = [
     "SourceKind",
     "get_collector",
     "insert_data_release",
+    "latest_release",
     "link_inputs",
     "set_dataset_status",
     "sync_registry",

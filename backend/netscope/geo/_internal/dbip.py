@@ -97,6 +97,17 @@ class GeoReader:
                 self._cache[ip] = found.get(ip)
         return {raw: self._cache[norm] for raw, norm in wanted.items()}
 
+    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
+        """Город и координаты IP по DB-IP Lite: (lat, lon, город, страна) или None."""
+        row = self._conn.execute(
+            "SELECT lat, lon, city, country_code FROM geo.ip_geo_dbip "
+            "WHERE ip_range @> %s::inet AND lat IS NOT NULL LIMIT 1",
+            (_norm(ip),),
+        ).fetchone()
+        if row is None:
+            return None
+        return float(row[0]), float(row[1]), row[2], (str(row[3]) if row[3] else None)
+
 
 def _norm(ip: str) -> str:
     """Канонический вид адреса (без маски, сжатый IPv6): ключ кеша и сопоставления."""

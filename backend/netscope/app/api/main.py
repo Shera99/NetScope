@@ -1,48 +1,97 @@
-"""Фабрика FastAPI-приложения NetScope: метаданные OpenAPI и служебные эндпоинты.
+"""Фабрика FastAPI-приложения NetScope: метаданные OpenAPI, ошибки, служебные пути, роутеры.
 
-Служебные пути по 07-api-design.md:
+Схема и интерактивная документация публикуются под ``/v1`` (единый origin, 07 §13.1):
+``/v1/openapi.json``, ``/v1/docs``, ``/v1/redoc``.
+
+Служебные пути (07 §11.16) — вне публичной схемы:
 
 - ``GET /healthz`` — liveness процесса, без зависимостей; наружу не маршрутизируется;
 - ``GET /readyz`` — готовность: доступна ли БД (RIB-вид не проверяется).
-
-Оба пути не входят в публичную схему OpenAPI (``include_in_schema=False``) и
-отдают минимальный JSON без внутренних деталей.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from netscope import __version__
+from netscope.app.api.envelope import new_request_id
+from netscope.app.api.problems import install_problem_handlers
+from netscope.app.api.routes_v1 import router as routes_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import create_engine, probe_database
 
 API_DESCRIPTION = """
-**NetScope** показывает, как трафик идёт из A в B, почему именно так и насколько
-этому можно доверять.
+API NetScope показывает, как трафик идёт из A в B, почему именно так и насколько этому
+можно доверять.
 
-### Принципы ответа
-- Три типа маршрута никогда не смешиваются: `logical_observed` (наблюдаемый BGP-путь),
-  `measured` (traceroute), `physical_inferred` (в MVP нет).
-- Каждый ответ с маршрутом содержит `kind`, `provenance`, `confidence`,
-  `representativeness` и `dataset_version`.
+**Три типа маршрута не смешиваются:** `logical_observed` (наблюдаемый BGP-путь),
+`measured` (traceroute, фаза 1b), `physical_inferred` (резерв). Каждый маршрут несёт
+`kind`, `provenance`, `confidence`, `representativeness` и `dataset_version`.
+
+### Конверт ответа
+Успешный ответ — `{data, meta, links}`. В `meta`:
+- `request_id` (дублируется в заголовке `X-Request-ID`);
+- `dataset_version` — выпуск данных, сравнивается только на равенство;
+- `policy_epoch`, `data_as_of` по источникам;
+- `sources[]` и `attribution[]` — только источники значений этого ответа;
+  атрибуцию клиент обязан показать.
 
 ### Ошибки
-Ошибки отдаются в формате **RFC 9457** (`application/problem+json`) с машинным
-полем `reason_code` из каталога `07-api-design.md`.
+Ошибки — **RFC 9457**, `application/problem+json`: `type`, `title`, `status`, `detail`,
+`instance` и расширения `code`, `request_id`, `retry_after`, `errors[]`, `candidates[]`.
+`code` — из объединения доменного каталога `ReasonCode` (22 кода) и транспортных
+кодов `TransportCode`. Ошибки не кешируются (`Cache-Control: no-store`).
 
-### Статус
-Каркас шага 0: публичные эндпоинты `/v1` появятся на шаге 1.
+### Авторизация
+В фазе 1a все эндпоинты доступны анонимно. С фазы 1b — серверная сессия
+(`cookieAuth`, вход через Google OIDC или GitHub OAuth 2.0) и CSRF-токен на
+небезопасных методах. Ключи API (`bearerAuth`) — фаза 3; схемы описаны заранее.
+
+### Кеширование
+Публичные GET: CDN-срок — только в `Cloudflare-CDN-Cache-Control`, браузеру —
+`Cache-Control: public, max-age=0` и сильный `ETag` (`If-None-Match` → `304`).
 """
 
-# Группы эндпоинтов появляются вместе с роутерами /v1 (шаг 1).
-OPENAPI_TAGS: list[dict[str, str]] = []
+OPENAPI_TAGS: list[dict[str, Any]] = [
+    {
+        "name": "routes",
+        "description": "Маршруты A→B (`RouteSet`), `route_id`, сравнение",
+        "externalDocs": {
+            "description": "Контракт API, разделы 9 и 11.7",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+]
+
+# Схемы безопасности (07 §13.5): описаны заранее, в фазе 1a не используются.
+SECURITY_SCHEMES: dict[str, Any] = {
+    "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-ns_session",
+        "description": "Серверная сессия (вход через Google OIDC или GitHub OAuth 2.0), фаза 1b. "
+        "Для POST с сессией нужны X-CSRF-Token и Origin.",
+    },
+    "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "API key",
+        "description": "Ключ API (фаза 3). В MVP не выдаётся; схема описана заранее.",
+    },
+    "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Токен из GET /v1/me; только для запросов с сессионной cookie (фаза 1b).",
+    },
+}
 
 
 class ServiceStatus(BaseModel):
@@ -67,8 +116,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     Args:
         settings: настройки процесса; по умолчанию читаются из окружения.
-
-    Движок БД создаётся при старте (lifespan) и закрывается при остановке.
     """
     cfg = settings or get_settings()
 
@@ -82,13 +129,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="NetScope API",
-        summary="Interactive Internet Infrastructure & Network Route Analysis Platform",
+        summary="Наблюдаемые пути, измерения и сравнение маршрутов между сетями",
         description=API_DESCRIPTION,
         version=__version__,
         openapi_tags=OPENAPI_TAGS,
         contact={"name": "NetScope", "url": "https://github.com/Shera99/NetScope"},
+        openapi_url="/v1/openapi.json",
+        docs_url="/v1/docs",
+        redoc_url="/v1/redoc",
         lifespan=lifespan,
     )
+    app.state.settings = cfg
+    install_problem_handlers(app)
+
+    @app.middleware("http")
+    async def request_id(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Идентификатор запроса: в ``request.state`` и в заголовке ``X-Request-ID``."""
+        request.state.request_id = new_request_id()
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    app.include_router(routes_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> ServiceStatus:
@@ -107,4 +171,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return ServiceStatus(status="ok")
 
+    def custom_openapi() -> dict[str, Any]:
+        """Схема с компонентами безопасности (07 §13.5); публичные операции — security: []."""
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = get_openapi(
+            title=app.title,
+            version=app.version,
+            summary=app.summary,
+            description=app.description,
+            routes=app.routes,
+            tags=app.openapi_tags,
+            contact=app.contact,
+        )
+        schema.setdefault("components", {})["securitySchemes"] = SECURITY_SCHEMES
+        schema["security"] = []
+        app.openapi_schema = schema
+        return schema
+
+    app.openapi = custom_openapi  # type: ignore[method-assign]
     return app

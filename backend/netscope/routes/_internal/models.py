@@ -46,6 +46,16 @@ Effect = Literal["info", "cap", "step_down", "element_low", "exclude_from_alignm
 
 
 @dataclass(frozen=True, slots=True)
+class GeoPoint:
+    """Позиция конечной точки по geo-IP (DB-IP Lite, город): «по geo-IP, не проверено»."""
+
+    lat: float
+    lon: float
+    city: str | None
+    country_code: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class Endpoint:
     """Конечная точка: ``requested`` как есть, во что разрешена и как (08 §6.1)."""
 
@@ -106,6 +116,8 @@ class PathVariant:
     attachment: tuple[int, int] | None = None  # S2: сегмент A→U — присоединение, не наблюдение
     as_set_present: bool = False
     poisoning_suspect: bool = False
+    prepending_removed: bool = False
+    peers: tuple[tuple[str, int], ...] = ()  # (коллектор, ASN сессии), видевшие этот путь
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,3 +138,9 @@ class RouteResult:
     seconds_db: float = 0.0
     kind: str = "logical_observed"
     as_names: dict[int, str] = field(default_factory=dict)  # имена AS из реестра (iptoasn)
+    release_id: int | None = None  # выпуск данных data_release = meta.dataset_version в API
+    dump_times: dict[str, datetime] = field(default_factory=dict)  # время дампа по коллекторам
+    destination_origin: int | None = None  # origin AS pfx(B), если он один (без MOAS)
+    candidates: tuple[int, ...] = ()  # варианты AS при ENDPOINT_AMBIGUOUS
+    source_position: GeoPoint | None = None  # позиция точки A по DB-IP (только для IP)
+    destination_position: GeoPoint | None = None  # позиция точки B по DB-IP (только для IP)

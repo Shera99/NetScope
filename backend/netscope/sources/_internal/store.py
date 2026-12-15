@@ -116,3 +116,12 @@ def insert_data_release(
         (rib_version, graph_version, Jsonb(dict(source_versions))),
     ).fetchone()
     return int(required_row(row, "data_release RETURNING")[0])
+
+
+def latest_release(conn: Connection[Any], rib_version: int) -> int | None:
+    """Последний выпуск данных с этим RIB-видом — ``meta.dataset_version`` в API (06 §5.4)."""
+    row = conn.execute(
+        "SELECT max(release_id) FROM sources.data_release WHERE rib_version = %s",
+        (rib_version,),
+    ).fetchone()
+    return int(row[0]) if row and row[0] is not None else None

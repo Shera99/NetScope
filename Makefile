@@ -21,7 +21,7 @@ down: ## Остановить окружение (данные БД сохран
 logs: ## Логи окружения
 	$(COMPOSE) logs -f
 
-api: ## Запустить API на http://127.0.0.1:8000 (Swagger — /docs)
+api: ## Запустить API на http://127.0.0.1:8000 (Swagger — /v1/docs)
 	$(COMPOSE) up backend
 
 lock: ## Обновить uv.lock по pyproject.toml

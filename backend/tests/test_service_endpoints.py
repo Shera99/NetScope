@@ -33,7 +33,7 @@ def test_readyz_503_when_database_unreachable() -> None:
 def test_service_paths_not_in_public_schema() -> None:
     """``/healthz`` и ``/readyz`` не публикуются в OpenAPI (07-api-design.md)."""
     with TestClient(create_app(UNREACHABLE_DB)) as client:
-        paths = client.get("/openapi.json").json()["paths"]
+        paths = client.get("/v1/openapi.json").json()["paths"]
     assert "/healthz" not in paths
     assert "/readyz" not in paths
 

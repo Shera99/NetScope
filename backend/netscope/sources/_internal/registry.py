@@ -45,11 +45,17 @@ class DataSource:
     terms_url: str
     attribution: str
     allowed_use: str
+    license_code: str = "UNSPECIFIED"  # машинный код лицензии в API (provenance, meta.sources)
+    home_url: str = ""  # ссылка атрибуции
+    attribution_text: str = ""  # короткая атрибуция на английском (локализует клиент, 07 §3.1)
 
 
 SOURCES: dict[SourceId, DataSource] = {
     SourceId.RIPE_RIS: DataSource(
         id=SourceId.RIPE_RIS,
+        license_code="RIPE-NCC-TOS",
+        home_url="https://www.ripe.net/ris",
+        attribution_text="Data: RIPE NCC RIS",
         kind="external",
         title="RIPE NCC Routing Information Service (RIS), MRT",
         license="RIPE NCC Terms of Service + условия RIS; разрешение отзывное",
@@ -62,6 +68,9 @@ SOURCES: dict[SourceId, DataSource] = {
     ),
     SourceId.ROUTEVIEWS: DataSource(
         id=SourceId.ROUTEVIEWS,
+        license_code="CC-BY-4.0",
+        home_url="https://www.routeviews.org/",
+        attribution_text="This product utilizes data provided by RouteViews",
         kind="external",
         title="University of Oregon RouteViews, MRT",
         license="CC BY 4.0 + условия атрибуции RouteViews; разрешение отзывное",
@@ -74,6 +83,9 @@ SOURCES: dict[SourceId, DataSource] = {
     ),
     SourceId.NETSCOPE_RIB: DataSource(
         id=SourceId.NETSCOPE_RIB,
+        license_code="DERIVED",
+        home_url="https://github.com/Shera99/NetScope",
+        attribution_text="NetScope RIB view (derived from RIS and RouteViews)",
         kind="derived",
         title="NetScope RIB-вид: набор путей из MRT RIS и RouteViews",
         license="Производный набор; условия — как у предков (RIS, RouteViews)",
@@ -83,6 +95,9 @@ SOURCES: dict[SourceId, DataSource] = {
     ),
     SourceId.NETSCOPE_TOPOLOGY: DataSource(
         id=SourceId.NETSCOPE_TOPOLOGY,
+        license_code="DERIVED",
+        home_url="https://github.com/Shera99/NetScope",
+        attribution_text="NetScope topology (derived from RIS and RouteViews)",
         kind="derived",
         title="NetScope топологический набор: соседство AS по всем сессиям коллекторов",
         license="Производный набор; условия — как у предков (RIS, RouteViews)",
@@ -92,6 +107,9 @@ SOURCES: dict[SourceId, DataSource] = {
     ),
     SourceId.IPTOASN: DataSource(
         id=SourceId.IPTOASN,
+        license_code="PDDL-1.0",
+        home_url="https://iptoasn.com/",
+        attribution_text="AS names: iptoasn.com",
         kind="external",
         title="iptoasn.com: IP-диапазоны → ASN, страна, описание AS",
         license="PDDL 1.0 (public domain)",
@@ -103,6 +121,9 @@ SOURCES: dict[SourceId, DataSource] = {
     ),
     SourceId.DBIP_LITE: DataSource(
         id=SourceId.DBIP_LITE,
+        license_code="CC-BY-4.0",
+        home_url="https://db-ip.com",
+        attribution_text="IP geolocation: DB-IP",
         kind="external",
         title="DB-IP IP to City Lite",
         license="CC BY 4.0",

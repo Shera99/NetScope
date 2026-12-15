@@ -1,0 +1,262 @@
+"""Ошибки API по RFC 9457 (``application/problem+json``) — 07 §4.
+
+Два словаря кодов (07 §4.2): доменный ``ReasonCode`` (22 кода, нормативно 07 §4.3) и
+транспортный ``TransportCode`` (07 §4.4). ``Problem.code`` — значение из их
+объединения. Все ошибки, включая валидацию FastAPI, отдаются в этом формате;
+сырой ``detail: [...]`` FastAPI наружу не уходит.
+"""
+
+import logging
+from enum import StrEnum
+from typing import Any, Literal
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
+
+# Базовый URI типов ошибок; домен — после выбора оператора и домена (07 §4.1, `[U]`).
+PROBLEM_TYPE_BASE = "https://netscope.example/problems/"
+
+
+class ReasonCode(StrEnum):
+    """Доменный каталог ``reason_code`` (07 §4.3): и в ошибках, и в элементах ``unavailable``."""
+
+    TARGET_NOT_IN_RIB = "TARGET_NOT_IN_RIB"
+    NO_PROBE_WITHIN_LEVEL = "NO_PROBE_WITHIN_LEVEL"
+    LEVEL_REQUIRES_EXPLICIT_CHOICE = "LEVEL_REQUIRES_EXPLICIT_CHOICE"
+    QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
+    PROVIDER_BUDGET_EXHAUSTED = "PROVIDER_BUDGET_EXHAUSTED"
+    POLICY_DENIED = "POLICY_DENIED"
+    TARGET_OPTED_OUT = "TARGET_OPTED_OUT"
+    SOURCE_NOT_DISPLAYABLE = "SOURCE_NOT_DISPLAYABLE"
+    KIND_NOT_APPLICABLE = "KIND_NOT_APPLICABLE"
+    ENDPOINT_AMBIGUOUS = "ENDPOINT_AMBIGUOUS"
+    ENDPOINT_NEEDS_NETWORK_CHOICE = "ENDPOINT_NEEDS_NETWORK_CHOICE"
+    GEO_RADIUS_TOO_LARGE = "GEO_RADIUS_TOO_LARGE"
+    TIME_WINDOW_MISMATCH = "TIME_WINDOW_MISMATCH"
+    PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
+    DATA_REBUILDING = "DATA_REBUILDING"
+    GEO_PROBE_POSITION_UNVERIFIED = "GEO_PROBE_POSITION_UNVERIFIED"
+    GEO_METHOD_NOT_VALIDATED = "GEO_METHOD_NOT_VALIDATED"
+    ENDPOINT_NOT_POSITIONED = "ENDPOINT_NOT_POSITIONED"
+    NO_VANTAGE_FOR_SUBSTITUTION = "NO_VANTAGE_FOR_SUBSTITUTION"
+    MEASUREMENT_NOT_REQUESTED = "MEASUREMENT_NOT_REQUESTED"
+    ENDPOINT_UNRESOLVABLE = "ENDPOINT_UNRESOLVABLE"
+    TARGET_RATE_LIMITED = "TARGET_RATE_LIMITED"
+
+
+class TransportCode(StrEnum):
+    """Транспортные коды протокольного уровня (07 §4.4); в полях ``reason_code`` не встречаются."""
+
+    BAD_REQUEST = "BAD_REQUEST"
+    IDEMPOTENCY_KEY_REQUIRED = "IDEMPOTENCY_KEY_REQUIRED"
+    AUTH_REQUIRED = "AUTH_REQUIRED"
+    FORBIDDEN = "FORBIDDEN"
+    REAUTH_REQUIRED = "REAUTH_REQUIRED"
+    CSRF_FAILED = "CSRF_FAILED"
+    TURNSTILE_FAILED = "TURNSTILE_FAILED"
+    NOT_FOUND = "NOT_FOUND"
+    IDEMPOTENCY_IN_PROGRESS = "IDEMPOTENCY_IN_PROGRESS"
+    STATE_CONFLICT = "STATE_CONFLICT"
+    ROUTE_VERSION_RETIRED = "ROUTE_VERSION_RETIRED"
+    CURSOR_EXPIRED = "CURSOR_EXPIRED"
+    PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
+    URI_TOO_LONG = "URI_TOO_LONG"
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED"
+    RATE_LIMITED = "RATE_LIMITED"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+    SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    SERVICE_READ_ONLY = "SERVICE_READ_ONLY"
+
+
+class ProblemError(BaseModel):
+    """Ошибка валидации одного параметра или поля."""
+
+    pointer: str = Field(
+        description="Имя query-параметра или JSON Pointer поля тела.", examples=["at"]
+    )
+    message: str = Field(
+        description="Что не так (английский).", examples=["Only 'latest' is supported"]
+    )
+    code: str = Field(description="Машинный код проверки.", examples=["value_error"])
+
+
+class Candidate(BaseModel):
+    """Вариант разрешения неоднозначной конечной точки."""
+
+    type: Literal["asn"] = Field(description="Тип кандидата.", examples=["asn"])
+    asn: int = Field(description="ASN кандидата.", examples=[13238])
+
+
+class Problem(BaseModel):
+    """Ошибка по RFC 9457 с расширениями NetScope (07 §4.1)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "type": f"{PROBLEM_TYPE_BASE}data-rebuilding",
+                    "title": "Routing data is being rebuilt",
+                    "status": 503,
+                    "detail": "No published RIB view version; retry shortly.",
+                    "instance": "/v1/routes",
+                    "code": "DATA_REBUILDING",
+                    "request_id": "req_01JF3Q8Z7M2K9T4VXW6N5B0C1D",
+                    "retry_after": 30,
+                }
+            ]
+        }
+    )
+
+    type: str = Field(
+        description="URI типа ошибки: базовый адрес + code в kebab-case.",
+        examples=[f"{PROBLEM_TYPE_BASE}validation-error"],
+    )
+    title: str = Field(
+        description="Краткое описание (английский, стабильный).", examples=["Invalid request"]
+    )
+    status: int = Field(description="HTTP-статус.", examples=[422])
+    detail: str | None = Field(
+        default=None,
+        description="Подробности (английский).",
+        examples=["Parameter 'b' is required"],
+    )
+    instance: str | None = Field(default=None, description="Путь запроса.", examples=["/v1/routes"])
+    code: ReasonCode | TransportCode = Field(
+        description="Код из объединения ReasonCode (07 §4.3) и TransportCode (07 §4.4).",
+        examples=["VALIDATION_ERROR"],
+    )
+    request_id: str = Field(
+        description="Идентификатор запроса, дублирует заголовок X-Request-ID.",
+        examples=["req_01JF3Q8Z7M2K9T4VXW6N5B0C1D"],
+    )
+    retry_after: int | None = Field(
+        default=None,
+        description="Через сколько секунд повторить (дублирует Retry-After).",
+        examples=[30],
+    )
+    errors: list[ProblemError] | None = Field(
+        default=None, description="Ошибки валидации по параметрам.", examples=[None]
+    )
+    candidates: list[Candidate] | None = Field(
+        default=None,
+        description="Варианты для ENDPOINT_AMBIGUOUS и ENDPOINT_NEEDS_NETWORK_CHOICE.",
+        examples=[[{"type": "asn", "asn": 13238}, {"type": "asn", "asn": 208398}]],
+    )
+
+
+class ApiError(Exception):
+    """Ошибка, которую обработчик превращает в Problem."""
+
+    def __init__(
+        self,
+        status: int,
+        code: ReasonCode | TransportCode,
+        title: str,
+        detail: str | None = None,
+        *,
+        retry_after: int | None = None,
+        errors: list[ProblemError] | None = None,
+        candidates: list[Candidate] | None = None,
+    ) -> None:
+        super().__init__(detail or title)
+        self.status = status
+        self.code = code
+        self.title = title
+        self.detail = detail
+        self.retry_after = retry_after
+        self.errors = errors
+        self.candidates = candidates
+
+
+def problem_response(request: Request, err: ApiError) -> JSONResponse:
+    """Тело Problem, ``no-store`` и ``Retry-After`` (07 §4.1, §6.1: ошибки не кешируются)."""
+    request_id = str(getattr(request.state, "request_id", ""))
+    body = Problem(
+        type=PROBLEM_TYPE_BASE + err.code.value.lower().replace("_", "-"),
+        title=err.title,
+        status=err.status,
+        detail=err.detail,
+        instance=request.url.path,
+        code=err.code,
+        request_id=request_id,
+        retry_after=err.retry_after,
+        errors=err.errors,
+        candidates=err.candidates,
+    )
+    headers = {"Cache-Control": "no-store", "X-Request-ID": request_id}
+    if err.retry_after is not None:
+        headers["Retry-After"] = str(err.retry_after)
+    return JSONResponse(
+        body.model_dump(mode="json", exclude_none=True),
+        status_code=err.status,
+        media_type="application/problem+json",
+        headers=headers,
+    )
+
+
+def install_problem_handlers(app: FastAPI) -> None:
+    """Регистрирует обработчики: ApiError, валидация FastAPI, HTTP-исключения, прочие ошибки."""
+
+    @app.exception_handler(ApiError)
+    async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return problem_response(request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        errors = [
+            ProblemError(
+                pointer=".".join(
+                    str(p) for p in e.get("loc", ()) if p not in ("query", "path", "body")
+                ),
+                message=str(e.get("msg", "")),
+                code=str(e.get("type", "invalid")),
+            )
+            for e in exc.errors()
+        ]
+        err = ApiError(422, TransportCode.VALIDATION_ERROR, "Invalid request", errors=errors)
+        return problem_response(request, err)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        code = TransportCode.NOT_FOUND if exc.status_code == 404 else TransportCode.BAD_REQUEST
+        return problem_response(request, ApiError(exc.status_code, code, str(exc.detail)))
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Необработанная ошибка: %s", request.url.path)
+        err = ApiError(500, TransportCode.INTERNAL_ERROR, "Internal server error")
+        return problem_response(request, err)
+
+
+def problem_examples(
+    *items: tuple[int, ReasonCode | TransportCode, str],
+) -> dict[int | str, dict[str, Any]]:
+    """Блок ``responses`` для OpenAPI: модель Problem и пример на каждый код (07 §13.3, п. 4)."""
+    by_status: dict[int, dict[str, Any]] = {}
+    for status, code, title in items:
+        entry = by_status.setdefault(
+            status,
+            {
+                "model": Problem,
+                "description": title,
+                "content": {"application/problem+json": {"examples": {}}},
+            },
+        )
+        entry["content"]["application/problem+json"]["examples"][code.value] = {
+            "summary": title,
+            "value": {
+                "type": PROBLEM_TYPE_BASE + code.value.lower().replace("_", "-"),
+                "title": title,
+                "status": status,
+                "code": code.value,
+                "request_id": "req_01JF3Q8Z7M2K9T4VXW6N5B0C1D",
+                "instance": "/v1/routes",
+            },
+        }
+    return {status: entry for status, entry in by_status.items()}

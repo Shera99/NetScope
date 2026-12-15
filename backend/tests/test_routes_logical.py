@@ -48,7 +48,9 @@ class FakeRib:
     """Подменная закреплённая версия RIB-вида."""
 
     dataset_version_id = 1
+    release_id: int | None = 7
     seconds_db = 0.0
+    dump_times: dict[str, datetime] = {}  # noqa: RUF012 — подменный класс
 
     def __init__(
         self,
@@ -87,6 +89,9 @@ class FakeGeo:
 
     def countries(self, ips: Iterable[str]) -> dict[str, str | None]:
         return {ip: self._countries.get(ip) for ip in ips}
+
+    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
+        return (52.37, 4.9, "Amsterdam", "NL") if ip in self._countries else None
 
 
 def _route(
@@ -139,6 +144,8 @@ def test_transit_as_without_paths_falls_to_common_tail() -> None:
     assert r.substitution is not None and r.substitution.level is SubstitutionLevel.S4
     assert [(v.as_chain, v.support) for v in r.variants] == [((3356, 15169), 2)]
     assert r.confidence is not None and r.confidence.level is Level.SPECULATIVE
+    # Происхождение хвоста — сессии, чьи пути к B на нём заканчиваются.
+    assert len(r.variants[0].peers) == 2
 
 
 def test_same_as_endpoints() -> None:

@@ -4,7 +4,7 @@
 
 NetScope — веб-сервис для desktop и mobile. Он показывает на карте, как трафик идёт из точки A в точку B, почему именно так и насколько этому можно доверять. Наблюдаемые BGP-пути, измерения traceroute и инфраструктура интернета (IXP, ЦОД, страны и города) собраны на одной карте. У каждого маршрута указано, откуда взяты данные и насколько он достоверен.
 
-> **Статус:** идёт шаг 0 плана — прототип BGP-таблицы. Готов каркас backend: FastAPI, PostgreSQL 18 + PostGIS, CLI, проверки. Публичных эндпоинтов пока нет.
+> **Статус:** идёт шаг 1 плана — атлас локально. Шаг 0 (прототип BGP-таблицы) завершён. Готовы данные (RIB-вид по 60 сессиям 11 коллекторов, топология AS, справочники iptoasn и DB-IP Lite) и первый публичный эндпоинт `GET /v1/routes`. Фронтенда пока нет.
 
 ## Возможности (план)
 
@@ -82,17 +82,65 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 
 ## API
 
-- Swagger UI — http://127.0.0.1:8000/docs, ReDoc — `/redoc`, схема — `/openapi.json` (OpenAPI 3.1).
-- Служебные эндпоинты (не входят в публичную схему):
+- Swagger UI — http://127.0.0.1:8000/v1/docs, ReDoc — `/v1/redoc`, схема — `/v1/openapi.json` (OpenAPI 3.1). Контракт — [07-api-design.md](docs/architecture/07-api-design.md).
+- Запуск: `make api` (контейнер `backend`, порт 8000). Нужна опубликованная версия RIB-вида (`netscope ingest build-rib`), иначе `/v1/routes` отвечает `503 DATA_REBUILDING`.
 
-| Метод и путь | Назначение | Ответ |
+### Эндпоинты
+
+| Метод и путь | Назначение | Фаза |
 |---|---|---|
-| `GET /healthz` | Процесс жив; зависимости не проверяются | `200 {"status": "ok"}` |
-| `GET /readyz` | Готовность: доступна ли БД | `200 {"status": "ok"}` или `503 {"status": "unavailable"}` |
+| `GET /v1/routes?a=…&b=…` | Логический путь A→B (`RouteSet`): подстановка S0–S4, достоверность, происхождение | 1a |
+| `GET /healthz` | Процесс жив; зависимости не проверяются. Вне публичной схемы | — |
+| `GET /readyz` | Готовность: доступна ли БД (`200` или `503`). Вне публичной схемы | — |
 
-- Публичные эндпоинты `/v1` — с шага 1. Контракт описан в [07-api-design.md](docs/architecture/07-api-design.md):
-  - в каждом ответе с маршрутом — `kind`, `provenance`, `confidence`, `representativeness`, `dataset_version`;
-  - ошибки — RFC 9457 (`application/problem+json`) с `reason_code`.
+Параметры `GET /v1/routes`:
+
+| Параметр | Значение |
+|---|---|
+| `a` | Точка A: IP, префикс или ASN (`AS17117`) |
+| `b` | Точка B: IP или префикс (ASN и hostname — позже) |
+| `kinds` | Только `logical_observed` (traceroute — шаг 3) |
+| `at` | Только `latest` |
+| `vantage` | Только `auto` — лестница S0–S4 |
+
+Пример:
+
+```bash
+curl -s 'http://127.0.0.1:8000/v1/routes?a=AS17117&b=8.8.8.8'
+```
+
+### Формат ответа
+
+Успешный ответ — конверт `{data, meta, links}`:
+
+- `data` — `RouteSet`: точки A и B, `dataset_version`, `items[]`. Элемент — `{route_id, kind, status, rank, reason_code, route}`. Цель вне RIB и отсутствие пути — элемент `status: "unavailable"` с `reason_code` при статусе `200`.
+- `route` — путь `logical_observed`:
+  - `path.nodes[]` и `path.segments[]` — сегменты схематичные, позиция есть только у концов, заданных IP (по DB-IP, «не проверено»);
+  - `vantage_point`, `provenance[]`, `confidence` (уровень по таблице правил, клиент его не пересчитывает);
+  - `representativeness` (уровень S0–S4 и потолок);
+  - `route_id` — `r1.<base64url(запрос)>.<release_id>`.
+- `meta` — `request_id` (и заголовок `X-Request-ID`), `dataset_version`, `policy_epoch`, `data_as_of` по источникам, `sources[]` и `attribution[]`. Атрибуцию нужно показывать рядом с данными.
+
+Ошибки — RFC 9457, `application/problem+json`:
+
+```json
+{"type": "https://netscope.example/problems/endpoint-ambiguous", "title": "Endpoint is ambiguous",
+ "status": 422, "code": "ENDPOINT_AMBIGUOUS", "request_id": "req_…",
+ "candidates": [{"type": "asn", "asn": 13238}, {"type": "asn", "asn": 208398}]}
+```
+
+| Код | Статус | Когда |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Неверный параметр; `errors[]` указывает, какой |
+| `ENDPOINT_AMBIGUOUS` | 422 | У префикса точки A несколько origin AS; `candidates[]` |
+| `ENDPOINT_NEEDS_NETWORK_CHOICE` | 422 | Вместо сети указано место |
+| `DATA_REBUILDING` | 503 | Нет опубликованной версии RIB-вида; `Retry-After: 30` |
+
+Кеширование:
+
+- `Cache-Control: public, max-age=0` и сильный `ETag`; `If-None-Match` → `304`;
+- срок для CDN — в `Cloudflare-CDN-Cache-Control: max-age=60, stale-while-revalidate=60, stale-if-error=14400`;
+- ошибки не кешируются (`no-store`).
 
 ## Загрузка данных
 
@@ -135,7 +183,8 @@ make help        # все команды
 ## Структура репозитория
 
 ```text
-backend/             Python-пакет netscope: common, app/api, CLI; тесты; pyproject.toml и uv.lock
+backend/             Python-пакет netscope: common, sources, ingest, routing, routes, geo, app/api, CLI;
+                     миграции Alembic, тесты, tools (замеры); pyproject.toml и uv.lock
 docker/              Dockerfile dev-образа backend и образа PostgreSQL 18 + PostGIS
 compose.yaml         dev-окружение
 Makefile             команды разработки
