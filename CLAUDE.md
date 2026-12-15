@@ -1,0 +1,185 @@
+# NetScope — правила проекта для Claude Code
+
+**NetScope — Interactive Internet Infrastructure & Network Route Analysis Platform.** Веб-сервис показывает на карте, как трафик идёт из A в B (BGP-путь, traceroute, инфраструктура), почему именно так и насколько этому можно доверять.
+
+Проект делают двое: **владелец** и **Claude**. Проект некоммерческий, пока владелец не решит иначе. Этот файл подгружается в каждую сессию и в каждого агента: общие правила здесь, а в определениях агентов — только специфика роли.
+
+## Статус и план
+
+- **Действующий план:** [docs/architecture/17-solo-plan.md](docs/architecture/17-solo-plan.md) (ADF, ревизия 5). Шаги:
+  0. прототип BGP-таблицы;
+  1. атлас локально;
+  2. публичный атлас;
+  3. измерения.
+- **Текущий шаг:** 0 — прототип BGP-таблицы, ещё не начат. *Обновлять эту строку при смене шага.*
+- **Объём.** Всё, чего нет в шагах 0–3, делается только по решению владельца. Документация описывает гораздо больше плана, и это не список задач.
+- **Историческое ТЗ.** `docs/architecture/research/00-master-prompt.md` и `00-team-protocol.md` — ТЗ и протокол этапа проектирования. Запрет на реализацию оттуда снят решением владельца 2026-12-15. Как текущие указания их не исполнять.
+
+## Источники истины (по убыванию приоритета)
+
+1. **[17-solo-plan.md](docs/architecture/17-solo-plan.md)** — объём, порядок, сроки, бюджет, инфраструктура, упрощения решений.
+2. **ADF** — [research/stage4/architecture-decisions-final.md](docs/architecture/research/stage4/architecture-decisions-final.md): устройство компонентов, решения D-01…D-31, реестры 10.12–10.16, разделы «Ревизия 1–5». Документ большой, поэтому место ищется по заголовку.
+3. **Профильные документы:**
+   - [05](docs/architecture/05-system-architecture.md) — модули и структура;
+   - [06](docs/architecture/06-database-design.md) — схема БД;
+   - [07](docs/architecture/07-api-design.md) — API;
+   - [08](docs/architecture/08-network-routing-engine.md) — маршруты;
+   - [09](docs/architecture/09-frontend-map-architecture.md) — frontend;
+   - [16](docs/architecture/16-performance-and-capacity.md) — бюджеты;
+   - [03](docs/architecture/03-data-sources.md) — источники и лицензии;
+   - [11](docs/architecture/11-security.md) — безопасность.
+
+**Отступать от решения молча нельзя.** Если код требует отступить от решения: остановиться, предложить владельцу варианты с рекомендацией. После согласия обновить ADF или 17 (и 14, если меняется ADR) в том же изменении, что и код.
+
+## Неизменные принципы продукта
+
+- **Три типа маршрута не смешиваются:** `logical_observed`, `measured`, `physical_inferred`. `physical_inferred` не реализуется.
+- **В каждом ответе с маршрутом есть** `kind`, `provenance`, `confidence`, `representativeness`, `dataset_version`. В одном наборе нет смешанного `kind`. Проверяется контрактным тестом (FF-04).
+- **Подстановка S0–S4 всегда подписана.** Confidence считает только API по таблице правил (D-21); клиент его не пересчитывает.
+- **Только наборы данных из таблицы лицензий** (17 §4, D-29 упрощённо). У каждого набора есть атрибуция; при отсутствии права значение не отдаётся (fail-closed по набору).
+- **Платформа не шлёт пакеты к целям и не делает своих DNS-запросов для PTR.** Измерения идут только через провайдера (Globalping) после TargetPolicy (шаг 3).
+
+## Стек
+
+Версии — из ADF §1. При создании каркаса проверяются по первоисточнику и пинятся в lockfile.
+
+| Слой | Технологии |
+|---|---|
+| Backend | Python 3.14 (запасной — 3.13, если pytricia или pybgpkit-parser не соберутся), FastAPI, Pydantic v2, uvicorn |
+| БД и доступ | PostgreSQL 18 + PostGIS 3.7, `pg_trgm`; SQLAlchemy 2.x async + psycopg 3 — единственный драйвер; Alembic |
+| Задачи | procrastinate на PostgreSQL. Задача ставится в той же транзакции, что и запись (D-04) |
+| Домен | bgpkit-parser (MRT), rustworkx (граф AS), pytricia (LPM в батчах), GiST `inet_ops` в PG |
+| Frontend | React 19, TypeScript strict, Vite, TanStack Query и Router, Zustand, Lingui, MapLibre GL JS (нативные слои, Mercator), `@turf/*` в Web Worker |
+| Карта и тайлы | Tippecanoe → PMTiles (файл на лицензионный класс), базовая карта Protomaps |
+| Инфраструктура | Docker Compose (dev и prod), Cloudflare (CDN, Tunnel, R2), один сервер Hetzner (шаг 2) |
+
+**Инструменты разработки** (фиксируются в каркасе шага 0):
+- backend: `uv`, `ruff` (линтер и форматтер), `mypy --strict`, `pytest` + `pytest-asyncio`, `import-linter`;
+- frontend: `pnpm`, ESLint, `tsc --noEmit`, Vitest, Playwright.
+
+**Всё запускается в Docker.** На Mac владельца инструменты не устанавливаются, хост не засоряется.
+
+## Структура репозитория
+
+Эскиз — [05 §4.5](docs/architecture/05-system-architecture.md). Модули создаются по мере надобности шага, а не все сразу.
+
+```text
+backend/
+  netscope/
+    common/                 # общее ядро: конфигурация, логирование, фабрика сессий БД, идентификаторы, время
+    sources/ ingest/        # BC1: реестр источников и оркестрация загрузок
+    catalog/                # BC2: справочник объектов (страны, города, IXP, ЦОД)
+    routing/                # BC3: RIB-вид, prefix→origin, смежность AS, граф AS
+    routes/                 # BC6: конечные точки, S0–S4, RouteSet, confidence, compare
+    search/ tiles/ geo/     # BC9, BC8, BC5
+    edge/                   # BC11: rate limiting, кеш, идемпотентность
+    measurements/ integrations/ identity/   # BC4, BC10 — шаг 3
+      <модуль>/public.py    # публичный интерфейс и DTO модуля
+      <модуль>/_internal/   # домен, репозитории, адаптеры — импорт извне запрещён
+    app/
+      api/                  # роутеры FastAPI, OpenAPI-метаданные, SSE
+      worker/               # точки входа воркеров, регистрация задач
+  migrations/               # Alembic, expand/contract
+  tests/
+web/                        # SPA
+docs/architecture/          # документация, диаграммы
+scripts/                    # вспомогательные скрипты
+```
+
+**Точки входа одного образа:** `netscope api`, `netscope worker --role ingest`, `netscope worker --role measure` (шаг 3), `netscope migrate`. Каждая загрузка доступна и как CLI-команда.
+
+## Правила модулей (05 §4.2–4.3, проверяются import-linter — FF-01)
+
+- **Схема и данные.** Модуль владеет своей схемой PostgreSQL, писать в неё может только он. Чужие данные читаются через `<модуль>.public` или опубликованный VIEW. Импорт `_internal` чужого модуля запрещён.
+- **HTTP.** Модули не знают об HTTP: роутеры и точки входа воркеров живут в `app/`. Наружу ходят только `ingest` и `integrations` (FF-02).
+- **Зависимости.** Без циклов, только по таблице 05 §4.3:
+  - `common` — ни от чего;
+  - `edge` → `common`;
+  - `sources` → `common`, `edge`;
+  - `catalog` → `sources`;
+  - `routing` → `sources`, `catalog`;
+  - `geo` и `search` → `sources`, `catalog`, `routing`;
+  - `tiles` → `sources`, `catalog`;
+  - `routes` → `sources`, `catalog`, `routing`, `geo`, `measurements`, `search`;
+  - `ingest` — оркестратор поверх остальных.
+
+## Соглашения по коду
+
+**Python**
+- Типы везде, `mypy --strict` без `Any` без причины. DTO и настройки — Pydantic v2 (`pydantic-settings`).
+- Комментарии и docstring модулей, классов и функций — на русском.
+- **OpenAPI уровня senior** (глобальное правило владельца для FastAPI):
+  - метаданные приложения и `openapi_tags`;
+  - у каждого эндпоинта — `summary`, docstring, `response_model`, `response_description`, `responses` с примерами ошибок;
+  - у полей схем — `Field(description=..., examples=...)`;
+  - пример модели;
+  - описаны конверт ответа и формат ошибок.
+- Ошибки API — RFC 9457 (`application/problem+json`) с `reason_code` из каталога 07.
+- Конфигурация только из env. В репозитории лежит `.env.example`; секретов в коде и в git нет.
+- Миграции Alembic по схеме expand/contract. Применённые миграции не редактируются.
+- Логи структурированные. Персональные данные (IP пользователей, токены) в логи не пишутся.
+
+**Frontend**
+- TypeScript strict, без `any`. Серверное состояние — TanStack Query, клиентское — Zustand.
+- Геометрия (densify, антимеридиан) — в Web Worker. Строки интерфейса — через Lingui.
+- Бюджеты JS: критический ≤ 180 КБ gz; до первого кадра карты ≤ 800 КБ gz на desktop и ≤ 700 КБ gz на mobile (FF-10).
+
+## Критерий «готово»
+
+1. Новая логика покрыта тестами:
+   - unit — домен;
+   - интеграционные — против PostgreSQL в Docker Compose;
+   - контрактные — API, включая поля FF-04.
+2. Зелёные backend-проверки: `ruff`, `mypy`, `pytest`, `import-linter`. Для frontend — линтер, `tsc`, Vitest.
+3. Если менялись диаграммы — `scripts/check-mermaid.sh`.
+4. Код маршрутов и RIB-вида сверяется с бюджетами:
+   - p95 логического маршрута ≤ 500 мс;
+   - БД-часть ≤ 50 мс;
+   - поиск ≤ 100 мс;
+   - карточка ≤ 200 мс.
+5. В отчёте — какие команды запускались и что они вывели. «Готово» без запуска проверок не говорится.
+
+## Команды
+
+Появятся на шаге 0 — тогда раздел обновляется. Сейчас:
+
+```bash
+scripts/check-mermaid.sh            # рендер и сверка Mermaid-диаграмм (нужен только Docker)
+```
+
+## Окружение
+
+- **Mac владельца:** 16 ГБ RAM, Docker Desktop с лимитом 8 ГБ. Прототип рассчитан на 10–30 BGP-сессий. Обработанные MRT-дампы удаляются, бюджет диска задаётся на шаге 0.
+- **Внешние API.** Ключи и токены Globalping, Cloudflare и Hetzner — только у владельца, через `.env`, который не коммитится.
+
+## Инструменты Claude
+
+- **Serena** — основной способ читать и править код (глобальное правило). При первой задаче с кодом активировать проект.
+- **Context7** — документация библиотек. Если квота исчерпана — сказать об этом вслух и взять официальную документацию.
+- **Агенты** `.claude/agents/netscope-*`. Основной код пишется в главной сессии. Агенты нужны для параллельных независимых задач и независимого ревью. Перед закрытием шага — ревью `netscope-independent-reviewer`.
+
+| Агент | Модель | Для чего |
+|---|---|---|
+| `netscope-principal-architect` | Opus | Интерфейсы модулей (`public.py`) до реализации, вопросы проектирования, изменения ADR и плана |
+| `netscope-routing-engineer` | Opus | `routing`, `routes`: RIB-вид (логика), подстановка S0–S4, confidence, сравнение |
+| `netscope-data-engineer` | Sonnet | `sources`, `ingest`, `catalog`: загрузчики, схема, миграции, сборка RIB-вида |
+| `netscope-backend-architect` | Sonnet | `app/api`, `app/worker`, `common`, `edge`, `search`; позже `integrations`, `identity` |
+| `netscope-frontend-architect` | Sonnet | `web/`: SPA, карта, сравнение, панели |
+| `netscope-geospatial-engineer` | Sonnet | `tiles`, `geo`, геометрия каталога, базовая карта |
+| `netscope-devops-engineer` | Sonnet | Docker, CI, сервер, Tunnel, бэкапы, мониторинг |
+| `netscope-performance-engineer` | Sonnet | Замеры и бенчмарки: облегчённый G0-10, бюджеты frontend |
+| `netscope-security-engineer` | Sonnet | Безопасность: заголовки, лимиты, валидация, TargetPolicy (шаг 3) |
+| `netscope-independent-reviewer` | Opus | Ревью кода и шагов на соответствие плану, ADF и этому файлу; код не правит |
+| `netscope-infra-researcher`, `netscope-product-analyst`, `netscope-fact-checker` | Opus / Sonnet | Только исследования: письма, лицензии, проверка фактов; код не пишут |
+
+## Git
+
+- **Коммиты и push** — только по команде владельца. Ветка `main`, remote `origin` → `github.com:Shera99/NetScope`.
+- **Сообщения коммитов** — на русском, без подписи об авторстве ИИ.
+- **Не коммитятся:** дампы MRT, сгенерированные тайлы, `.env`, локальные настройки Claude.
+
+## Документация
+
+- **Решение изменилось** → 17 или ADF (и 14) обновляются в том же изменении, что и код.
+- **Диаграммы:** при правке `docs/architecture/diagrams/*.mmd` встроенный блок в документе меняется так же; проверка — `scripts/check-mermaid.sh`.
+- **README.** `README.md` в корне — главная страница репозитория, на русском. Обновляется, когда появляются запуск, эндпоинты или переменные окружения: так требует глобальное правило для FastAPI-проектов.

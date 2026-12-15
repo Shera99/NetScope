@@ -182,13 +182,19 @@
 
 ## 8. Как использовать команду дальше
 
-После перезапуска Claude Code в этом проекте агенты `netscope-*` доступны по имени (`/agents`). Рекомендуемое применение в Phase 0 и 1a:
-- `netscope-routing-engineer` и `netscope-geospatial-engineer` — разбор отчёта SP-05 о покрытии профиля MVP (K1–K5, M1–M4) и контрактного теста в первой половине 1a (S6-37); эталон и калибровка — Phase 1.5 «Геокалибровка» (SP-05 эталон не строит, S5-04);
-- `netscope-infra-researcher` — отслеживание ответов на письма SP-01 и изменений лицензий (license watch);
-- `netscope-fact-checker` — повторная проверка `[U]`-фактов из [15-risks-and-limitations.md](15-risks-and-limitations.md) перед каждым gate;
-- `netscope-independent-reviewer` — рецензия ADR при пересмотре решений по триггерам из [14-architecture-decisions.md](14-architecture-decisions.md).
+**С 2026-12-15 (ревизия 5) агенты перенастроены на реализацию.** Проект делают двое — владелец и Claude — по [17-solo-plan.md](17-solo-plan.md).
 
-Агенты `netscope-*` — помощники людей, а не владельцы работ. Исполнители и ответственные за spike'и и gate'ы — позиции людей по RACI [12-mvp-roadmap.md](12-mvp-roadmap.md) §5: архитектор/техлид, backend/data, routing, frontend, devops + безопасность, QA данных, product, юрист.
+**Состав:**
+- 10 ролей разработки:
+  - `principal-architect`, `routing-engineer`, `independent-reviewer` — Opus;
+  - `data-engineer`, `backend-architect`, `frontend-architect`, `geospatial-engineer`, `devops-engineer`, `performance-engineer`, `security-engineer` — Sonnet.
+- 3 исследовательские роли без права писать код: `infra-researcher`, `product-analyst`, `fact-checker`.
+
+**Определения.** У каждой роли — зона в структуре репозитория, что читать перед задачей, особые правила и формат отчёта. Общие правила (стек, структура, границы модулей, критерий «готово», git) вынесены в [`CLAUDE.md`](../../CLAUDE.md): он подгружается в каждого агента автоматически. Таблица «агент → модель → для чего» — там же.
+
+**Как применяются.** Основной код пишется в главной сессии. Агенты нужны для параллельных независимых задач и независимого ревью. Перед закрытием шага изменения проверяет `netscope-independent-reviewer`.
+
+**Определения этапа проектирования** (Stage 1–6), по которым считалась статистика разделов 2–4, сохранены в истории git — коммит `2d26204`.
 
 ## Источники
 
