@@ -111,9 +111,12 @@ docker compose run --rm backend uv run --frozen netscope ingest select-sessions 
 make migrate
 docker compose run --rm backend uv run --frozen netscope ingest build-rib
 docker compose run --rm backend uv run --frozen netscope routing lookup 8.8.8.8
+docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.8.8
 ```
 
 `build-rib` загружает строки отобранных сессий в новую версию таблицы, строит индексы, проверяет её и только потом переключает на неё указатель; предыдущая версия остаётся. По умолчанию сборка идёт по дампам из кеша, `--refresh` скачивает свежие.
+
+`routes path A B` строит логический путь: если AS(A) — сессия коллектора, показывается её собственный путь (S0); если AS(A) встречается транзитом — суффикс от неё (S1); если AS(A) — тупиковая сеть, пути её upstream-кандидатов (S2); иначе — только общий хвост путей к B (S4). Рядом — уровень достоверности и его основания.
 
 ## Тесты и проверки
 

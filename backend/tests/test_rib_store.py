@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 
+from netscope.routes.public import find_logical_route
 from netscope.routing.public import (
     DataRebuildingError,
     PathSession,
@@ -14,6 +15,7 @@ from netscope.routing.public import (
     RibValidationError,
     build_rib_version,
     lookup_paths,
+    open_rib,
 )
 from netscope.sources.public import SourceId
 
@@ -73,6 +75,24 @@ def test_build_publishes_version_and_lookup_finds_paths(migrated_db: str) -> Non
     assert by_peer[100].asns == (100, 3356, 15169)
     assert by_peer[200].prefix == "8.0.0.0/9"  # у этой сессии /24 нет
     assert by_peer[200].asns == (200, 3356)
+
+
+def test_adjacency_built_from_paths(migrated_db: str) -> None:
+    """Соседство AS из путей версии: соседи слева и транзитность (упрощение шага 0)."""
+    _build(migrated_db)
+    with open_rib(migrated_db) as rib:
+        assert rib.upstream_candidates(3356) == {100: 2, 200: 1}
+        assert rib.is_observed_transit(3356)
+        assert not rib.is_observed_transit(15169)
+
+
+def test_logical_route_end_to_end(migrated_db: str) -> None:
+    """Сквозной путь A→B по опубликованной версии: S0 для AS-сессии."""
+    _build(migrated_db)
+    route = find_logical_route(migrated_db, "AS100", "8.8.8.8", T0)
+    assert route.status == "ready"
+    assert route.substitution is not None and route.substitution.method == "BGP_SELF"
+    assert [v.as_chain for v in route.variants] == [(100, 3356, 15169)]
 
 
 def test_lookup_without_covering_prefix(migrated_db: str) -> None:

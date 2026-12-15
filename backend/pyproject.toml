@@ -120,9 +120,17 @@ source_modules = ["netscope.routing"]
 forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
 
 [[tool.importlinter.contracts]]
+name = "routes зависит только от routing и ниже (05 §4.3)"
+type = "forbidden"
+source_modules = ["netscope.routes"]
+forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+
+[[tool.importlinter.contracts]]
 name = "HTTP-клиенты только в ingest (FF-02)"
 type = "forbidden"
-source_modules = ["netscope.common", "netscope.sources", "netscope.routing", "netscope.app"]
+source_modules = [
+    "netscope.common", "netscope.sources", "netscope.routing", "netscope.routes", "netscope.app",
+]
 forbidden_modules = ["httpx"]
 
 [[tool.importlinter.contracts]]
@@ -133,6 +141,7 @@ forbidden_modules = [
     "netscope.sources._internal",
     "netscope.ingest._internal",
     "netscope.routing._internal",
+    "netscope.routes._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true
@@ -142,6 +151,13 @@ name = "ingest видит routing и sources только через public"
 type = "forbidden"
 source_modules = ["netscope.ingest"]
 forbidden_modules = ["netscope.routing._internal", "netscope.sources._internal"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "routes видит routing только через public"
+type = "forbidden"
+source_modules = ["netscope.routes"]
+forbidden_modules = ["netscope.routing._internal"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]

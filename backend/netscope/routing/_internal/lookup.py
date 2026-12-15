@@ -1,15 +1,20 @@
-"""Пути к адресу B по текущей версии RIB-вида — БД-часть логического маршрута (08 §5.4).
+"""Чтение закреплённой версии RIB-вида (08 §5.4, 06 §8.4).
 
-1. Покрывающие префиксы B в ``rib_prefix_v{N}`` (LPM по GiST ``inet_ops``).
-2. Для каждой сессии — самый специфичный из присутствующих у неё префиксов:
+Запрос фиксирует версию в начале (``open_rib``) и читает только её, в одном
+соединении. Имя таблицы берётся из указателя ``current_rib_version`` (не из ввода)
+и подставляется через ``psycopg.sql.Identifier``.
+
+Пути к адресу B — два запроса 08 §5.4:
+
+1. покрывающие префиксы B в ``rib_prefix_v{N}`` (LPM по GiST ``inet_ops``);
+2. для каждой сессии — самый специфичный из присутствующих у неё префиксов:
    more-specific виден не всем peer'ам.
-
-Имя таблицы берётся из указателя ``current_rib_version`` (не из ввода) и
-подставляется через ``psycopg.sql.Identifier``.
 """
 
 import ipaddress
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -17,7 +22,7 @@ from typing import Any
 import psycopg
 from psycopg import Connection, sql
 
-from netscope.routing._internal.rib_store import table_names
+from netscope.routing._internal.rib_store import edge_table, table_names
 from netscope.routing._internal.sanitize import PathFlag
 
 
@@ -52,51 +57,130 @@ class PathLookup:
     seconds_db: float
 
 
+class RibReader:
+    """Чтение одной закреплённой версии RIB-вида в одном соединении."""
+
+    def __init__(
+        self,
+        conn: Connection[Any],
+        dataset_version_id: int,
+        table_suffix: int,
+        data_as_of: datetime | None,
+    ) -> None:
+        self._conn = conn
+        self.dataset_version_id = dataset_version_id
+        self.table_suffix = table_suffix
+        self.data_as_of = data_as_of
+        self.seconds_db = 0.0
+        self._peers = _peers(conn)
+
+    def paths_to(self, target: str) -> PathLookup:
+        """Пути всех сессий набора путей к IP-адресу или префиксу ``target``.
+
+        Raises:
+            ValueError: ``target`` — не IP-адрес и не префикс.
+        """
+        normalized = normalize_target(target)
+        started = time.monotonic()
+        prefixes, rows = _query_paths(self._conn, self.table_suffix, normalized)
+        elapsed = time.monotonic() - started
+        self.seconds_db += elapsed
+        paths = tuple(
+            PeerPath(
+                collector=self._peers[peer_id][0],
+                peer_asn=self._peers[peer_id][1],
+                peer_ip=self._peers[peer_id][2],
+                afi=self._peers[peer_id][3],
+                prefix=str(prefix),
+                asns=tuple(asns),
+                as_set=tuple(as_set) if as_set else None,
+                flags=PathFlag(flags),
+                originated_at=originated,
+            )
+            for peer_id, prefix, originated, flags, asns, as_set in rows
+        )
+        return PathLookup(
+            target=normalized,
+            dataset_version_id=self.dataset_version_id,
+            table_suffix=self.table_suffix,
+            covering_prefixes=tuple(str(p) for p in prefixes),
+            paths=paths,
+            seconds_db=elapsed,
+        )
+
+    def upstream_candidates(self, asn: int) -> dict[int, int]:
+        """Соседи слева от AS в наблюдаемых путях → число путей с этим ребром.
+
+        Без типов отношений провайдера от peer'а не отличить, поэтому это
+        «кандидаты» (08 §7.2, S2).
+        """
+        rows = self._timed(
+            sql.SQL(
+                "SELECT asn_left, n_paths FROM {} WHERE asn_right = %s ORDER BY n_paths DESC"
+            ).format(edge_table(self.table_suffix)),
+            (asn,),
+        )
+        return {int(a): int(n) for a, n in rows}
+
+    def is_observed_transit(self, asn: int) -> bool:
+        """Стоит ли AS в наблюдаемых путях левее другой AS (то есть транзитом).
+
+        Для AS, не являющейся peer'ом набора путей, это и есть транзитная позиция:
+        ``is_observed_stub`` = не транзит (08 §3.5, ``position_stats``).
+        """
+        rows = self._timed(
+            sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE asn_left = %s)").format(
+                edge_table(self.table_suffix)
+            ),
+            (asn,),
+        )
+        return bool(rows[0][0])
+
+    def _timed(self, query: sql.Composed, params: tuple[Any, ...]) -> list[Any]:
+        started = time.monotonic()
+        rows = self._conn.execute(query, params).fetchall()
+        self.seconds_db += time.monotonic() - started
+        return rows
+
+
+@contextmanager
+def open_rib(conninfo: str) -> Iterator[RibReader]:
+    """Открывает текущую версию RIB-вида и закрепляет её на время работы читателя.
+
+    Raises:
+        DataRebuildingError: опубликованной версии нет.
+    """
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        pointer = conn.execute(
+            "SELECT p.dataset_version_id, p.table_suffix, v.collector_dump_times "
+            "FROM routing.current_rib_version p "
+            "JOIN routing.rib_version v USING (dataset_version_id)"
+        ).fetchone()
+        if pointer is None:
+            raise DataRebuildingError("Опубликованной версии RIB-вида нет")
+        dump_times = pointer[2] or {}
+        data_as_of = min((datetime.fromisoformat(t) for t in dump_times.values()), default=None)
+        yield RibReader(conn, int(pointer[0]), int(pointer[1]), data_as_of)
+
+
 def lookup_paths(conninfo: str, target: str) -> PathLookup:
-    """Возвращает пути всех сессий набора путей к IP-адресу или префиксу ``target``.
+    """Пути всех сессий набора путей к ``target`` по текущей версии RIB-вида.
 
     Raises:
         ValueError: ``target`` — не IP-адрес и не префикс.
         DataRebuildingError: опубликованной версии RIB-вида нет.
     """
-    normalized = _normalize(target)
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        pointer = conn.execute(
-            "SELECT dataset_version_id, table_suffix FROM routing.current_rib_version"
-        ).fetchone()
-        if pointer is None:
-            raise DataRebuildingError("Опубликованной версии RIB-вида нет")
-        dv_id, suffix = int(pointer[0]), int(pointer[1])
-        peers = _peers(conn)
-        started = time.monotonic()
-        prefixes, rows = _query(conn, suffix, normalized)
-        seconds = time.monotonic() - started
-    paths = tuple(
-        PeerPath(
-            collector=peers[peer_id][0],
-            peer_asn=peers[peer_id][1],
-            peer_ip=peers[peer_id][2],
-            afi=peers[peer_id][3],
-            prefix=str(prefix),
-            asns=tuple(asns),
-            as_set=tuple(as_set) if as_set else None,
-            flags=PathFlag(flags),
-            originated_at=originated,
-        )
-        for peer_id, prefix, originated, flags, asns, as_set in rows
-    )
-    return PathLookup(
-        target=normalized,
-        dataset_version_id=dv_id,
-        table_suffix=suffix,
-        covering_prefixes=tuple(str(p) for p in prefixes),
-        paths=paths,
-        seconds_db=seconds,
-    )
+    normalized = normalize_target(target)
+    with open_rib(conninfo) as reader:
+        return reader.paths_to(normalized)
 
 
-def _normalize(target: str) -> str:
-    """Проверяет ввод: IP-адрес или префикс (хост-биты префикса обнуляются)."""
+def normalize_target(target: str) -> str:
+    """Проверяет ввод: IP-адрес или префикс (хост-биты префикса обнуляются).
+
+    Raises:
+        ValueError: не IP-адрес и не префикс.
+    """
     value = target.strip()
     if "/" in value:
         return str(ipaddress.ip_network(value, strict=False))
@@ -104,13 +188,14 @@ def _normalize(target: str) -> str:
 
 
 def _peers(conn: Connection[Any]) -> dict[int, tuple[str, int, str, int]]:
+    """Все сессии, включая неактивные: строки закреплённой версии могут ссылаться на них."""
     rows = conn.execute(
         "SELECT peer_id, collector, peer_asn, host(peer_ip), afi FROM routing.vantage_peer"
     ).fetchall()
     return {int(r[0]): (r[1], int(r[2]), r[3], int(r[4])) for r in rows}
 
 
-def _query(conn: Connection[Any], suffix: int, target: str) -> tuple[list[Any], list[Any]]:
+def _query_paths(conn: Connection[Any], suffix: int, target: str) -> tuple[list[Any], list[Any]]:
     """Два запроса 08 §5.4 в одной транзакции чтения."""
     rib_view, as_path, rib_prefix = table_names(suffix)
     with conn.transaction():

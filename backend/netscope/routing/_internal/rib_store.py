@@ -19,9 +19,11 @@
 """
 
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import pairwise
 from typing import Any
 
 import psycopg
@@ -29,7 +31,7 @@ from psycopg import Connection, sql
 from psycopg.types.json import Jsonb
 
 from netscope.common.db import required_row
-from netscope.routing._internal.sanitize import sanitize_path
+from netscope.routing._internal.sanitize import PathFlag, sanitize_path
 from netscope.sources.public import (
     SourceId,
     insert_data_release,
@@ -95,6 +97,7 @@ class RibBuildReport:
     seconds_index: float
     seconds_total: float
     bytes_total: int
+    edge_count: int
 
 
 @dataclass(slots=True)
@@ -102,6 +105,7 @@ class _LoadStats:
     rows: int = 0
     discarded: int = 0
     paths: int = 0
+    edges: int = 0
 
 
 def build_rib_version(
@@ -169,6 +173,7 @@ def build_rib_version(
         seconds_index=seconds_index,
         seconds_total=time.monotonic() - started,
         bytes_total=bytes_total,
+        edge_count=stats.edges,
     )
 
 
@@ -179,6 +184,22 @@ def table_names(suffix: int) -> tuple[sql.Identifier, sql.Identifier, sql.Identi
         sql.Identifier("routing", f"as_path_v{suffix}"),
         sql.Identifier("routing", f"rib_prefix_v{suffix}"),
     )
+
+
+def edge_table(suffix: int) -> sql.Identifier:
+    """Таблица соседства AS версии N: (asn_left, asn_right, n_paths).
+
+    Упрощение шага 0: в 08 §5.5 соседство строится из топологического набора (все
+    peer'ы, раз в сутки) в logged ``as_adjacency``. Пока его нет, рёбра берутся из
+    путей набора путей этой версии: ``asn_left`` ближе к peer'у, ``n_paths`` —
+    число различных путей с этим ребром. Пути с подозрением на poisoning не идут.
+    """
+    return sql.Identifier("routing", f"as_edge_v{suffix}")
+
+
+def _all_tables(suffix: int) -> tuple[sql.Identifier, ...]:
+    """Все таблицы версии N — для удаления."""
+    return (*table_names(suffix), edge_table(suffix))
 
 
 def _scalar(conn: Connection[Any], query: str) -> int:
@@ -224,6 +245,12 @@ def _create_tables(conn: Connection[Any], suffix: int) -> None:
         ).format(rib_view)
     )
     conn.execute(sql.SQL("CREATE UNLOGGED TABLE {} (prefix cidr NOT NULL)").format(rib_prefix))
+    conn.execute(
+        sql.SQL(
+            "CREATE UNLOGGED TABLE {} (asn_left int NOT NULL, asn_right int NOT NULL, "
+            "n_paths int NOT NULL, PRIMARY KEY (asn_left, asn_right))"
+        ).format(edge_table(suffix))
+    )
 
 
 def _load(
@@ -238,6 +265,7 @@ def _load(
     stats = _LoadStats()
     path_cache: dict[str, Any] = {}  # сырой путь → (path_id, flags) | None (отброшен)
     path_lines: list[str] = []
+    edges: Counter[tuple[int, int]] = Counter()
     ts_text = _TimestampText()
     copy_rib = sql.SQL(
         "COPY {} (peer_id, prefix, path_id, originated_at, flags) FROM STDIN"
@@ -257,7 +285,7 @@ def _load(
                             continue
                         hit = path_cache.get(raw_path, _MISSING) if raw_path else None
                         if hit is _MISSING:
-                            hit = _intern(raw_path or "", path_lines)
+                            hit = _intern(raw_path or "", path_lines, edges)
                             path_cache[raw_path or ""] = hit
                         if hit is None:
                             stats.discarded += 1
@@ -274,14 +302,24 @@ def _load(
             for start in range(0, len(path_lines), 100_000):
                 copy.write("".join(path_lines[start : start + 100_000]))
         path_lines.clear()
+        stats.edges = len(edges)
+        with conn.cursor().copy(sql.SQL("COPY {} FROM STDIN").format(edge_table(suffix))) as copy:
+            copy.write("".join(f"{a}\t{b}\t{n}\n" for (a, b), n in edges.items()))
+        edges.clear()
         conn.execute(
             sql.SQL("INSERT INTO {} SELECT DISTINCT prefix FROM {}").format(rib_prefix, rib_view)
         )
     return stats
 
 
-def _intern(raw_path: str, path_lines: list[str]) -> tuple[int, int] | None:
-    """Санитизирует новый сырой путь и добавляет его в as_path; None — путь отброшен."""
+def _intern(
+    raw_path: str, path_lines: list[str], edges: Counter[tuple[int, int]]
+) -> tuple[int, int] | None:
+    """Санитизирует новый сырой путь, добавляет его в as_path и его рёбра — в соседство.
+
+    Returns:
+        (path_id, flags) или None, если путь отброшен.
+    """
     sp = sanitize_path(raw_path)
     if sp is None:
         return None
@@ -289,6 +327,9 @@ def _intern(raw_path: str, path_lines: list[str]) -> tuple[int, int] | None:
     asns = "{" + ",".join(map(str, sp.asns)) + "}"
     as_set = "{" + ",".join(map(str, sp.as_set)) + "}" if sp.as_set else "\\N"
     path_lines.append(f"{path_id}\t{asns}\t{as_set}\n")
+    if not sp.flags & PathFlag.POISONING_SUSPECT:  # 08 §5.3: такие пути в соседство не идут
+        dedup = sp.dedup
+        edges.update(pairwise(dedup))
     return path_id, int(sp.flags)
 
 
@@ -316,10 +357,13 @@ class _TimestampText:
 def _index_and_analyze(conn: Connection[Any], suffix: int) -> None:
     """Индексы версии и ANALYZE (06 §8.4)."""
     rib_view, as_path, rib_prefix = table_names(suffix)
+    as_edge = edge_table(suffix)
     with conn.transaction():
         conn.execute(sql.SQL("CREATE INDEX ON {} (prefix, peer_id)").format(rib_view))
         conn.execute(sql.SQL("CREATE INDEX ON {} USING gist (prefix inet_ops)").format(rib_prefix))
-    for table in (rib_view, as_path, rib_prefix):
+        # Соседи слева от AS (upstream-кандидаты); PK (asn_left, asn_right) — «AS транзитом?».
+        conn.execute(sql.SQL("CREATE INDEX ON {} (asn_right)").format(as_edge))
+    for table in (rib_view, as_path, rib_prefix, as_edge):
         conn.execute(sql.SQL("ANALYZE {}").format(table))
 
 
@@ -416,7 +460,7 @@ def _abandon(conn: Connection[Any], dv_id: int, suffix: int) -> None:
     if conn.closed:
         return
     with conn.transaction():
-        for table in table_names(suffix):
+        for table in _all_tables(suffix):
             conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
         conn.execute(
             "UPDATE routing.rib_version SET status = 'dropped' WHERE dataset_version_id = %s",
@@ -434,7 +478,7 @@ def _drop_old_versions(conn: Connection[Any], current_suffix: int) -> None:
             (current_suffix,),
         ).fetchall()
         for dv_id, suffix in rows[1:]:  # rows[0] — предыдущая версия, её оставляем
-            for table in table_names(suffix):
+            for table in _all_tables(suffix):
                 conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
             conn.execute(
                 "UPDATE routing.rib_version SET status = 'dropped' WHERE dataset_version_id = %s",
@@ -445,7 +489,8 @@ def _drop_old_versions(conn: Connection[Any], current_suffix: int) -> None:
 def _version_bytes(conn: Connection[Any], suffix: int) -> int:
     """Полный размер таблиц версии с индексами, байты."""
     total = 0
-    for name in (f"rib_view_v{suffix}", f"as_path_v{suffix}", f"rib_prefix_v{suffix}"):
+    for kind in ("rib_view", "as_path", "rib_prefix", "as_edge"):
+        name = f"{kind}_v{suffix}"
         query = sql.SQL("SELECT pg_total_relation_size({})").format(sql.Literal(f"routing.{name}"))
         total += _count(conn, query)
     return total
