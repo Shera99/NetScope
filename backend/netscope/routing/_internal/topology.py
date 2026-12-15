@@ -84,6 +84,7 @@ class TopologyAccumulator:
         self._peer_bits: dict[tuple[str, str], int] = {}
         self._collector_masks: defaultdict[str, int] = defaultdict(int)
         self._seen: dict[int, int] = {}
+        self._current_collector: str | None = None
         self.edges: dict[tuple[int, int], _Edge] = {}
         self.positions: defaultdict[int, _Position] = defaultdict(_Position)
         self.rows = 0
@@ -99,6 +100,11 @@ class TopologyAccumulator:
     def add_rows(self, collector: str, batches: Iterable[Sequence[RawPeerPath]]) -> None:
         """Учитывает строки одного коллектора."""
         started = time.monotonic()
+        if collector != self._current_collector:
+            # Сессия принадлежит одному коллектору, поэтому учёт «путь у сессии уже был»
+            # можно сбросить: память ограничена самым большим коллектором, а не суммой.
+            self._seen.clear()
+            self._current_collector = collector
         for batch in batches:
             for peer_ip, raw in batch:
                 self.rows += 1

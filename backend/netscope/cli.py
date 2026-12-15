@@ -95,8 +95,23 @@ ingest_app = typer.Typer(
 )
 app.add_typer(ingest_app, name="ingest")
 
-# Прототип шага 0: коллектор RIS (multihop) и RouteViews для IPv4 и IPv6 — оба источника.
-DEFAULT_COLLECTORS = ["rrc00", "route-views2", "route-views6"]
+# Коллекторы по умолчанию: RIS multihop (rrc00) и RouteViews для IPv4 и IPv6, плюс
+# региональные коллекторы RIS — разнообразие точек наблюдения поднимает охват S0–S3
+# (research/step0-measurements §7): Токио, Нью-Йорк, Пало-Альто, Сан-Паулу,
+# Йоханнесбург, Сингапур, Монтевидео, Дубай.
+DEFAULT_COLLECTORS = [
+    "rrc00",
+    "rrc06",
+    "rrc11",
+    "rrc14",
+    "rrc15",
+    "rrc19",
+    "rrc23",
+    "rrc24",
+    "rrc26",
+    "route-views2",
+    "route-views6",
+]
 _COLLECTOR_OPTION = typer.Option(
     DEFAULT_COLLECTORS, "--collector", "-c", help="Коллектор: rrcNN (RIS) или route-views* ."
 )
