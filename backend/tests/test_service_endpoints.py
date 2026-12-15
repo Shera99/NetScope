@@ -1,0 +1,47 @@
+"""Служебные эндпоинты: liveness, readiness и их отсутствие в публичной схеме."""
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import PostgresDsn
+
+from netscope.app.api.main import create_app
+from netscope.common.config import Settings, get_settings
+
+# Порт 1 на localhost закрыт: соединение отклоняется сразу, без ожидания таймаута.
+UNREACHABLE_DB = Settings(
+    database_url=PostgresDsn("postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"),
+    db_connect_timeout_s=1,
+)
+
+
+def test_healthz_ok_without_database() -> None:
+    """Liveness не зависит от БД."""
+    with TestClient(create_app(UNREACHABLE_DB)) as client:
+        response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_readyz_503_when_database_unreachable() -> None:
+    """Если БД недоступна, readiness отвечает 503 без внутренних деталей."""
+    with TestClient(create_app(UNREACHABLE_DB)) as client:
+        response = client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+
+
+def test_service_paths_not_in_public_schema() -> None:
+    """``/healthz`` и ``/readyz`` не публикуются в OpenAPI (07-api-design.md)."""
+    with TestClient(create_app(UNREACHABLE_DB)) as client:
+        paths = client.get("/openapi.json").json()["paths"]
+    assert "/healthz" not in paths
+    assert "/readyz" not in paths
+
+
+@pytest.mark.integration
+def test_readyz_ok_with_database() -> None:
+    """С живой БД из Docker Compose readiness отвечает 200."""
+    with TestClient(create_app(get_settings())) as client:
+        response = client.get("/readyz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

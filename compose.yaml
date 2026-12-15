@@ -1,0 +1,47 @@
+# Dev-окружение NetScope. Всё запускается в Docker, на хост ничего не ставится.
+# Команды — в Makefile (make help).
+name: netscope
+
+services:
+  db:
+    build: docker/postgres
+    image: netscope/postgres:18-postgis3
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-netscope}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-netscope}
+      POSTGRES_DB: ${POSTGRES_DB:-netscope}
+    ports:
+      # Только localhost; порт по умолчанию не 5432, чтобы не конфликтовать с локальным PostgreSQL.
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    volumes:
+      # В образах postgres:18 данные лежат в /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    image: netscope/backend-dev
+    environment:
+      NETSCOPE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-netscope}:${POSTGRES_PASSWORD:-netscope}@db:5432/${POSTGRES_DB:-netscope}
+      NETSCOPE_ENV: dev
+    volumes:
+      - ./backend:/app/backend
+      - venv:/opt/venv
+      - uv-cache:/root/.cache/uv
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    command: ["uv", "run", "--frozen", "netscope", "api", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  pgdata:
+  venv:
+  uv-cache:

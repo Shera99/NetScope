@@ -1,0 +1,102 @@
+[project]
+name = "netscope"
+version = "0.1.0"
+description = "NetScope — Interactive Internet Infrastructure & Network Route Analysis Platform (backend)"
+readme = "README.md"
+# Целевая версия — 3.14; 3.13 — запасная (ADF §1), если доменные пакеты не соберутся.
+requires-python = ">=3.13"
+dependencies = [
+    # Веб и схемы
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.5",
+    # БД: единственный драйвер — psycopg 3 (D-03)
+    "sqlalchemy[asyncio]>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.13",
+    # Фоновые задачи на PostgreSQL (D-04)
+    "procrastinate>=3.0",
+    # Домен: MRT, LPM, граф AS (ADF §1)
+    "pybgpkit-parser>=0.6",
+    "pytricia>=1.0",
+    "rustworkx>=0.15",
+    # CLI
+    "typer>=0.12",
+]
+
+[project.scripts]
+netscope = "netscope.cli:app"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+    "import-linter>=2.1",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["netscope"]
+
+# ---------- Линтер и форматтер ----------
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",   # pycodestyle, pyflakes
+    "I",             # сортировка импортов
+    "B",             # bugbear
+    "UP",            # pyupgrade
+    "SIM",           # упрощения
+    "N",             # именование
+    "RUF",           # правила ruff
+    "ASYNC",         # ошибки async-кода
+    "S",             # безопасность (bandit)
+    "PTH",           # pathlib вместо os.path
+]
+# RUF001–RUF003: кириллица в строках и комментариях — норма проекта (комментарии на русском).
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert в тестах
+
+# ---------- Типы ----------
+[tool.mypy]
+strict = true
+python_version = "3.13"
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# У этих пакетов нет аннотаций типов.
+module = ["pytricia", "pybgpkit_parser"]
+ignore_missing_imports = true
+
+# ---------- Тесты ----------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: тесты против PostgreSQL из Docker Compose",
+]
+
+# ---------- Границы модулей (FF-01, 05 §4.3) ----------
+# Контракты добавляются вместе с модулями. Сейчас: общее ядро не знает о слое приложения.
+[tool.importlinter]
+root_package = "netscope"
+
+[[tool.importlinter.contracts]]
+name = "common не зависит от слоя приложения и CLI"
+type = "forbidden"
+source_modules = ["netscope.common"]
+forbidden_modules = ["netscope.app", "netscope.cli"]

@@ -4,7 +4,7 @@
 
 NetScope — веб-сервис для desktop и mobile. Он показывает на карте, как трафик идёт из точки A в точку B, почему именно так и насколько этому можно доверять. Наблюдаемые BGP-пути, измерения traceroute и инфраструктура интернета (IXP, ЦОД, страны и города) собраны на одной карте. У каждого маршрута указано, откуда взяты данные и насколько он достоверен.
 
-> **Статус:** архитектура и документация готовы, реализация начинается с прототипа BGP-таблицы. Кода приложения пока нет.
+> **Статус:** идёт шаг 0 плана — прототип BGP-таблицы. Готов каркас backend: FastAPI, PostgreSQL 18 + PostGIS, CLI, проверки. Публичных эндпоинтов пока нет.
 
 ## Возможности (план)
 
@@ -43,12 +43,75 @@ NetScope — веб-сервис для desktop и mobile. Он показыва
 | [14-architecture-decisions.md](docs/architecture/14-architecture-decisions.md) | ADR: решения, альтернативы, условия пересмотра |
 | [diagrams/](docs/architecture/diagrams/) | Mermaid-диаграммы: архитектура, потоки данных, маршрутизация, ER, развёртывание |
 
+## Требования
+
+- Docker с Docker Compose (Docker Desktop на macOS). Всё остальное — Python, uv, PostgreSQL, линтеры — работает в контейнерах.
+- `make` (на macOS входит в Command Line Tools).
+
+## Запуск
+
+**Через Docker (основной способ):**
+
+```bash
+make build      # образы backend и PostgreSQL 18 + PostGIS
+make sync       # зависимости Python в Docker-том
+make api        # API на http://127.0.0.1:8000
+```
+
+**Нативно** (если на машине есть uv, Python 3.14 и PostgreSQL 18 с PostGIS):
+
+```bash
+cd backend
+uv sync
+NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/netscope uv run netscope api
+```
+
+## Переменные окружения
+
+| Переменная | Где | По умолчанию | Назначение |
+|---|---|---|---|
+| `NETSCOPE_DATABASE_URL` | backend | задаётся в `compose.yaml` | DSN PostgreSQL, драйвер psycopg 3 (`postgresql+psycopg://…`), обязательна |
+| `NETSCOPE_ENV` | backend | `dev` | Окружение: `dev`, `test`, `prod` |
+| `NETSCOPE_DB_CONNECT_TIMEOUT_S` | backend | `3` | Таймаут соединения с БД, секунды |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
+| `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
+| `API_PORT` | compose | `8000` | Порт API на localhost |
+
+Пример — [.env.example](.env.example). Файл `.env` не коммитится.
+
+## API
+
+- Swagger UI — http://127.0.0.1:8000/docs, ReDoc — `/redoc`, схема — `/openapi.json` (OpenAPI 3.1).
+- Служебные эндпоинты (не входят в публичную схему):
+
+| Метод и путь | Назначение | Ответ |
+|---|---|---|
+| `GET /healthz` | Процесс жив; зависимости не проверяются | `200 {"status": "ok"}` |
+| `GET /readyz` | Готовность: доступна ли БД | `200 {"status": "ok"}` или `503 {"status": "unavailable"}` |
+
+- Публичные эндпоинты `/v1` — с шага 1. Контракт описан в [07-api-design.md](docs/architecture/07-api-design.md):
+  - в каждом ответе с маршрутом — `kind`, `provenance`, `confidence`, `representativeness`, `dataset_version`;
+  - ошибки — RFC 9457 (`application/problem+json`) с `reason_code`.
+
+## Тесты и проверки
+
+```bash
+make check       # ruff, формат, mypy --strict, import-linter, pytest (с PostgreSQL)
+make test-unit   # только тесты без БД
+make help        # все команды
+```
+
 ## Структура репозитория
 
 ```text
+backend/             Python-пакет netscope: common, app/api, CLI; тесты; pyproject.toml и uv.lock
+docker/              Dockerfile dev-образа backend и образа PostgreSQL 18 + PostGIS
+compose.yaml         dev-окружение
+Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
 scripts/             вспомогательные скрипты (проверка диаграмм)
-.claude/agents/      конфигурации агентов, участвовавших в проектировании
+.claude/agents/      агенты Claude Code для разработки и исследований
+CLAUDE.md            правила проекта для Claude Code
 ```
 
 ## Проверка диаграмм

@@ -11,3 +11,15 @@ docs/architecture/diagrams/svg/
 .env
 .env.*
 !.env.example
+
+# Python: кеши инструментов (создаются через bind mount из контейнера)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+
+# Данные: MRT-дампы и промежуточные файлы загрузок (фикстуры тестов лежат в backend/tests и не игнорируются)
+data/

@@ -11,7 +11,7 @@
   1. атлас локально;
   2. публичный атлас;
   3. измерения.
-- **Текущий шаг:** 0 — прототип BGP-таблицы, ещё не начат. *Обновлять эту строку при смене шага.*
+- **Текущий шаг:** 0 — прототип BGP-таблицы. Готово: каркас (0.1). Дальше: загрузка RIB-дампов (0.2), BGP-таблица (0.3), путь A→B в консоли (0.4), замеры (0.5). *Обновлять эту строку при смене шага.*
 - **Объём.** Всё, чего нет в шагах 0–3, делается только по решению владельца. Документация описывает гораздо больше плана, и это не список задач.
 - **Историческое ТЗ.** `docs/architecture/research/00-master-prompt.md` и `00-team-protocol.md` — ТЗ и протокол этапа проектирования. Запрет на реализацию оттуда снят решением владельца 2026-12-15. Как текущие указания их не исполнять.
 
@@ -41,7 +41,7 @@
 
 ## Стек
 
-Версии — из ADF §1. При создании каркаса проверяются по первоисточнику и пинятся в lockfile.
+Версии — из ADF §1. Зафиксированы в `backend/uv.lock` и проверены на каркасе 2026-12-15: Python 3.14.11 (запасной 3.13 не понадобился), FastAPI 0.168.1, Pydantic 2.14.4, SQLAlchemy 2.1.10, psycopg 3.3.10, procrastinate 3.12.0, Alembic 1.20.1, pybgpkit-parser 0.25.0, pytricia 1.3.0, rustworkx 0.18.1, PostgreSQL 18.7, PostGIS 3.7.0.
 
 | Слой | Технологии |
 |---|---|
@@ -53,11 +53,16 @@
 | Карта и тайлы | Tippecanoe → PMTiles (файл на лицензионный класс), базовая карта Protomaps |
 | Инфраструктура | Docker Compose (dev и prod), Cloudflare (CDN, Tunnel, R2), один сервер Hetzner (шаг 2) |
 
-**Инструменты разработки** (фиксируются в каркасе шага 0):
+**Инструменты разработки** (зафиксированы в каркасе):
 - backend: `uv`, `ruff` (линтер и форматтер), `mypy --strict`, `pytest` + `pytest-asyncio`, `import-linter`;
 - frontend: `pnpm`, ESLint, `tsc --noEmit`, Vitest, Playwright.
 
 **Всё запускается в Docker.** На Mac владельца инструменты не устанавливаются, хост не засоряется.
+
+**Особенности окружения:**
+- Образ `postgis/postgis` выпускается только под amd64. Поэтому PostgreSQL + PostGIS собирается своим образом поверх `postgres:18-trixie` (`docker/postgres/Dockerfile`), PostGIS ставится пакетом PGDG.
+- Зависимости Python живут в Docker-томе `/opt/venv` (dev-образ `docker/backend/Dockerfile`), а не в `.venv` на хосте.
+- Модуль pybgpkit-parser импортируется как `pybgpkit_parser`. Основные классы: `Parser(url, filters, cache_dir)`, `RouteParser`, потоковые `*Iterator`.
 
 ## Структура репозитория
 
@@ -141,11 +146,21 @@ scripts/                    # вспомогательные скрипты
 
 ## Команды
 
-Появятся на шаге 0 — тогда раздел обновляется. Сейчас:
+Из корня репозитория; всё выполняется в Docker. Полный список — `make help`.
 
 ```bash
-scripts/check-mermaid.sh            # рендер и сверка Mermaid-диаграмм (нужен только Docker)
+make build       # собрать образы: backend dev, PostgreSQL 18 + PostGIS
+make sync        # поставить зависимости в том /opt/venv (после изменения uv.lock)
+make lock        # обновить uv.lock после правки pyproject.toml
+make check       # критерий «готово»: ruff, формат, mypy, import-linter, pytest (с БД)
+make test-unit   # тесты без БД
+make api         # API на http://127.0.0.1:8000, Swagger — /docs
+make db-check    # версии PostgreSQL и PostGIS
+make psql        # консоль БД
+make diagrams    # рендер и сверка Mermaid-диаграмм
 ```
+
+Разовая команда в контейнере: `docker compose run --rm backend uv run --frozen <команда>`.
 
 ## Окружение
 
