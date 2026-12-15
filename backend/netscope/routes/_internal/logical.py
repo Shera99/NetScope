@@ -24,12 +24,14 @@ from netscope.routes._internal.models import (
     Substitution,
     SubstitutionLevel,
 )
-from netscope.routing.public import PathFlag, PathLookup, PeerPath
+from netscope.routing.public import AsInfo, PathFlag, PathLookup, PeerPath
 
 # Не больше линий, чем рисует desktop (D-18); остальные варианты отбрасываются с пометкой.
 MAX_VARIANTS = 8
 # Общий хвост S4 — суффикс, общий не меньше чем для этой доли peer'ов (08 §7.2).
 COMMON_TAIL_THETA = 0.5
+# S3 показывает не больше стольких путей peer'ов той же страны (08 §7.2, top_k) [E].
+NEAREST_PEER_K = 3
 
 
 class RibView(Protocol):
@@ -45,8 +47,18 @@ class RibView(Protocol):
 
     def is_observed_transit(self, asn: int) -> bool: ...
 
+    def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]: ...
 
-def logical_route(rib: RibView, source: str, destination: str, now: datetime) -> RouteResult:
+
+class GeoView(Protocol):
+    """Страна по IP (``netscope.geo.public.GeoReader``)."""
+
+    def countries(self, ips: Iterable[str]) -> dict[str, str | None]: ...
+
+
+def logical_route(
+    rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
+) -> RouteResult:
     """Строит логический путь A→B по закреплённой версии RIB-вида (``logical_route``, 08 §7.2)."""
     try:
         dst = resolve_destination(destination)
@@ -145,6 +157,31 @@ def logical_route(rib: RibView, source: str, destination: str, now: datetime) ->
                 extra=[BasisItem("CAVEAT_HOT_POTATO", "info")],
             )
 
+    country_a = _country_of_source(rib, geo, src)
+    if country_a:  # S3: пути сессий той же страны (страна сессии — по гео её IP, FR-6)
+        peer_cc = geo.countries({p.peer_ip for p in rows})
+        near = [(p, _dedup(p.asns)) for p in rows if peer_cc.get(p.peer_ip) == country_a]
+        if near:
+            s3_variants = _variants(near)[:NEAREST_PEER_K]
+            shown = {v.as_chain for v in s3_variants}
+            via = tuple(sorted({p.peer_asn for p, chain in near if chain in shown}))
+            banner = (
+                f"Показан путь из сети той же страны ({country_a}): "
+                f"AS{', AS'.join(map(str, via))}, не из A"
+            )
+            return _ready(
+                rib,
+                src,
+                dst,
+                SubstitutionLevel.S3,
+                s3_variants,
+                moas,
+                now,
+                substitution=Substitution(
+                    SubstitutionLevel.S3, METHOD[SubstitutionLevel.S3], a, via, banner
+                ),
+            )
+
     tail, support = common_tail([_dedup(p.asns) for p in rows], COMMON_TAIL_THETA)
     if tail:
         variant = PathVariant(as_chain=tail, prefix=pfx_b, support=support, vantages=())
@@ -164,6 +201,18 @@ def logical_route(rib: RibView, source: str, destination: str, now: datetime) ->
     return _unavailable(
         rib, src, dst, "NO_VANTAGE_FOR_SUBSTITUTION", "pfx(B) в RIB есть, но S0–S4 пути не дали"
     )
+
+
+def _country_of_source(rib: RibView, geo: GeoView, src: Endpoint) -> str | None:
+    """Страна точки A для S3: гео её IP по DB-IP, иначе страна регистрации AS (справочно)."""
+    if src.address:
+        country = geo.countries([src.address]).get(src.address)
+        if country:
+            return country
+    if src.asn is None:
+        return None
+    info = rib.as_registry([src.asn]).get(src.asn)
+    return info.registration_cc if info else None
 
 
 def common_tail(chains: list[tuple[int, ...]], theta: float) -> tuple[tuple[int, ...], int]:
@@ -249,7 +298,12 @@ def _ready(
     if any(v.poisoning_suspect for v in variants):
         basis.append(BasisItem("POISONING_SUSPECT", "info"))
     confidence = route_confidence(level, variants, moas, rib.data_as_of, now, basis)
+    asns = {a for v in variants for a in (*v.as_chain, *(v.attachment or ()))}
+    if src.asn is not None:
+        asns.add(src.asn)
+    names = {a: i.name for a, i in rib.as_registry(asns).items() if i.name}
     return RouteResult(
+        as_names=names,
         status="ready",
         source=src,
         destination=dst,

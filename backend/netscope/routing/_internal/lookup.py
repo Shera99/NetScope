@@ -13,7 +13,7 @@
 
 import ipaddress
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -43,6 +43,14 @@ class PeerPath:
     as_set: tuple[int, ...] | None
     flags: PathFlag
     originated_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class AsInfo:
+    """Имя AS и страна регистрации (справочно, не якорь на карте)."""
+
+    name: str | None
+    registration_cc: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +144,20 @@ class RibReader:
         )
         return bool(rows[0][0])
 
+    def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]:
+        """Имя и страна регистрации AS из реестра (iptoasn); AS вне реестра пропускаются."""
+        wanted = sorted(set(asns))
+        if not wanted:
+            return {}
+        started = time.monotonic()
+        rows = self._conn.execute(
+            "SELECT asn, as_name, registration_cc FROM routing.autonomous_system "
+            "WHERE asn = ANY(%s)",
+            (wanted,),
+        ).fetchall()
+        self.seconds_db += time.monotonic() - started
+        return {int(a): AsInfo(name=n, registration_cc=cc) for a, n, cc in rows}
+
     def _timed(self, query: sql.Composed, params: tuple[Any, ...]) -> list[Any]:
         started = time.monotonic()
         rows = self._conn.execute(query, params).fetchall()
@@ -145,22 +167,33 @@ class RibReader:
 
 @contextmanager
 def open_rib(conninfo: str) -> Iterator[RibReader]:
-    """Открывает текущую версию RIB-вида и закрепляет её на время работы читателя.
+    """Открывает соединение и закрепляет текущую версию RIB-вида на время работы читателя.
 
     Raises:
         DataRebuildingError: опубликованной версии нет.
     """
     with psycopg.connect(conninfo, autocommit=True) as conn:
-        pointer = conn.execute(
-            "SELECT p.dataset_version_id, p.table_suffix, v.collector_dump_times "
-            "FROM routing.current_rib_version p "
-            "JOIN routing.rib_version v USING (dataset_version_id)"
-        ).fetchone()
-        if pointer is None:
-            raise DataRebuildingError("Опубликованной версии RIB-вида нет")
-        dump_times = pointer[2] or {}
-        data_as_of = min((datetime.fromisoformat(t) for t in dump_times.values()), default=None)
-        yield RibReader(conn, int(pointer[0]), int(pointer[1]), data_as_of)
+        yield pin_rib(conn)
+
+
+def pin_rib(conn: Connection[Any]) -> RibReader:
+    """Закрепляет текущую версию RIB-вида на уже открытом соединении (autocommit).
+
+    Нужен, когда запрос читает в одном соединении и RIB-вид, и другие модули (geo).
+
+    Raises:
+        DataRebuildingError: опубликованной версии нет.
+    """
+    pointer = conn.execute(
+        "SELECT p.dataset_version_id, p.table_suffix, v.collector_dump_times "
+        "FROM routing.current_rib_version p "
+        "JOIN routing.rib_version v USING (dataset_version_id)"
+    ).fetchone()
+    if pointer is None:
+        raise DataRebuildingError("Опубликованной версии RIB-вида нет")
+    dump_times = pointer[2] or {}
+    data_as_of = min((datetime.fromisoformat(t) for t in dump_times.values()), default=None)
+    return RibReader(conn, int(pointer[0]), int(pointer[1]), data_as_of)
 
 
 def lookup_paths(conninfo: str, target: str) -> PathLookup:

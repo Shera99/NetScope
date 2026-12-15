@@ -103,6 +103,12 @@ docker compose run --rm backend uv run --frozen netscope ingest fetch-rib -c rrc
 docker compose run --rm backend uv run --frozen netscope ingest select-sessions --v4 20 --v6 10
 ```
 
+Справочники — реестр AS (iptoasn) и гео по IP (DB-IP Lite):
+
+```bash
+docker compose run --rm backend uv run --frozen netscope ingest reference
+```
+
 `select-sessions` считает, сколько префиксов видит каждая сессия коллектора, и отбирает full-feed сессии для BGP-таблицы. Результат — `data/sessions.json`.
 
 Сборка BGP-таблицы (RIB-вида) и запрос наблюдаемых путей к адресу:
@@ -150,4 +156,4 @@ scripts/check-mermaid.sh
 
 ## Источники данных
 
-RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).
+RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Гео по IP — [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).

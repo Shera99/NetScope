@@ -24,8 +24,9 @@ import psycopg
 
 from netscope.common.config import get_settings
 from netscope.common.db import psycopg_conninfo
+from netscope.geo.public import GeoReader
 from netscope.routes.public import logical_route
-from netscope.routing.public import open_rib
+from netscope.routing.public import pin_rib
 
 # Популярные назначения: публичные DNS, крупные CDN и сервисы (IPv4 и IPv6).
 DESTINATIONS = [
@@ -61,7 +62,9 @@ def main() -> None:
 
     conninfo = psycopg_conninfo(get_settings())
     now = datetime.now(UTC)
-    with open_rib(conninfo) as rib:
+    with psycopg.connect(conninfo, autocommit=True) as rib_conn:
+        rib = pin_rib(rib_conn)
+        geo = GeoReader(rib_conn)
         with psycopg.connect(conninfo) as conn:
             origins = sorted(
                 int(r[0])
@@ -78,7 +81,7 @@ def main() -> None:
             for dst in DESTINATIONS:
                 before = rib.seconds_db
                 started = time.monotonic()
-                route = logical_route(rib, f"AS{asn}", dst, now)
+                route = logical_route(rib, geo, f"AS{asn}", dst, now)
                 total_ms.append((time.monotonic() - started) * 1000)
                 db_ms.append((rib.seconds_db - before) * 1000)
                 if route.status == "ready":
@@ -89,9 +92,8 @@ def main() -> None:
 
     n = len(total_ms)
     ready_s0_s2 = levels["S0"] + levels["S1"] + levels["S2"]
-    with_path = n - sum(
-        v for k, v in levels.items() if k not in {"S0", "S1", "S2", "S4", "same_as"}
-    )
+    ready_levels = {"S0", "S1", "S2", "S3", "S4", "same_as"}
+    with_path = n - sum(v for k, v in levels.items() if k not in ready_levels)
     summary = {
         "measured_at": now.isoformat(),
         "rib_version": rib.table_suffix,
@@ -112,6 +114,7 @@ def main() -> None:
         },
         "levels": dict(levels.most_common()),
         "share_s0_s2_of_routable": ready_s0_s2 / with_path if with_path else 0.0,
+        "share_s0_s3_of_routable": (ready_s0_s2 + levels["S3"]) / with_path if with_path else 0.0,
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if args.out:

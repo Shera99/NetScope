@@ -25,6 +25,8 @@ class SourceId(StrEnum):
     RIPE_RIS = "ripe_ris"
     ROUTEVIEWS = "routeviews"
     NETSCOPE_RIB = "netscope_rib"
+    IPTOASN = "iptoasn"
+    DBIP_LITE = "dbip_lite"
 
 
 SourceKind = Literal["external", "derived"]
@@ -77,6 +79,29 @@ SOURCES: dict[SourceId, DataSource] = {
         terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
         attribution="Атрибуция предков: RIPE NCC RIS и RouteViews",
         allowed_use="Логические маршруты A→B; в source_set значений — только листовые источники",
+    ),
+    SourceId.IPTOASN: DataSource(
+        id=SourceId.IPTOASN,
+        kind="external",
+        title="iptoasn.com: IP-диапазоны → ASN, страна, описание AS",
+        license="PDDL 1.0 (public domain)",
+        terms_url="https://iptoasn.com/",
+        attribution="Не требуется (PDDL); указываем источник на странице «Источники»",
+        allowed_use=(
+            "Имена AS, страна регистрации AS (справочно, не якорь на карте), IP→AS fallback"
+        ),
+    ),
+    SourceId.DBIP_LITE: DataSource(
+        id=SourceId.DBIP_LITE,
+        kind="external",
+        title="DB-IP IP to City Lite",
+        license="CC BY 4.0",
+        terms_url="https://db-ip.com/db/download/ip-to-city-lite",
+        attribution="Ссылка на https://db-ip.com на страницах, где используются результаты",
+        allowed_use=(
+            "Страна и город по IP: конечные точки, страна peer'а для S3; "
+            "для hop'ов — только страна текстом (03 §8.1)"
+        ),
     ),
 }
 

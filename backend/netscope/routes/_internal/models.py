@@ -3,7 +3,7 @@
 Поля и коды — из нормативных перечней 08 §3.5; wire-форму API зафиксирует шаг 1 (07).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum, StrEnum
 from typing import Literal
@@ -53,6 +53,7 @@ class Endpoint:
     effective: str
     resolution_method: str
     asn: int | None = None
+    address: str | None = None  # IP точки (или адрес сети префикса) — для гео, не для карты
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,3 +125,4 @@ class RouteResult:
     representativeness: Representativeness | None = None
     seconds_db: float = 0.0
     kind: str = "logical_observed"
+    as_names: dict[int, str] = field(default_factory=dict)  # имена AS из реестра (iptoasn)

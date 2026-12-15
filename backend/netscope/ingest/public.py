@@ -15,6 +15,7 @@ from netscope.ingest._internal import download as _download
 from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
+from netscope.ingest._internal.reference import ReferenceReport, load_reference
 from netscope.ingest._internal.rib_build import build_from_selection
 from netscope.ingest._internal.selection import select_path_sessions as _select
 from netscope.routing.public import RibBuildReport, RibValidationError
@@ -24,6 +25,7 @@ __all__ = [
     "AfiSelection",
     "DownloadError",
     "PeerStats",
+    "ReferenceReport",
     "RibBuildReport",
     "RibFile",
     "RibValidationError",
@@ -32,6 +34,7 @@ __all__ = [
     "collector_peer_stats",
     "fetch_latest_ribs",
     "latest_ribs",
+    "load_reference_data",
     "prune_mrt_cache",
     "select_path_sessions",
 ]
@@ -79,6 +82,17 @@ def latest_ribs(
             cached = None if refresh else _download.latest_cached_rib(c, cache_dir)
             result.append(cached or _download.fetch_latest_rib(c, cache_dir, client, moment))
         return result
+
+
+def load_reference_data(
+    conninfo: str, cache_dir: Path, refresh: bool = False, now: datetime | None = None
+) -> list[ReferenceReport]:
+    """Загружает справочники: реестр AS (iptoasn) и гео по IP (DB-IP Lite).
+
+    Файлы берутся из ``cache_dir`` (``<data>/ref``); с ``refresh`` — свежие с сайтов.
+    """
+    with _client() as client:
+        return load_reference(conninfo, cache_dir, client, now or datetime.now(UTC), refresh)
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

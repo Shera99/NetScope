@@ -24,6 +24,7 @@ from netscope.ingest.public import (
     collector_peer_stats,
     fetch_latest_ribs,
     latest_ribs,
+    load_reference_data,
     prune_mrt_cache,
     select_path_sessions,
 )
@@ -203,6 +204,20 @@ def build_rib_cmd(
     )
 
 
+@ingest_app.command("reference")
+def reference_cmd(
+    refresh: bool = typer.Option(False, help="Скачать свежие файлы вместо последних в кеше."),
+) -> None:
+    """Загружает справочники: реестр AS (iptoasn) и гео по IP (DB-IP Lite)."""
+    settings = get_settings()
+    for r in load_reference_data(
+        psycopg_conninfo(settings), settings.data_dir / "ref", refresh=refresh
+    ):
+        typer.echo(
+            f"{r.source:10} {r.version:28} строк {r.rows:>10,}  {r.seconds:5.0f} с  {r.path}"
+        )
+
+
 # ---------- netscope routing: запросы к RIB-виду (BC3) ----------
 
 routing_app = typer.Typer(
@@ -277,9 +292,9 @@ def _format_route(r: RouteResult, source: str, destination: str) -> str:
             f"потолок репрезентативности {cap}); основания: {basis}"
         )
     for i, v in enumerate(r.variants, 1):
-        chain = " → ".join(f"AS{a}" for a in v.as_chain)
+        chain = " → ".join(_as_label(a, r.as_names) for a in v.as_chain)
         if v.attachment:
-            chain = f"AS{v.attachment[0]} ⇢ {chain}"
+            chain = f"{_as_label(v.attachment[0], r.as_names)} ⇢ {chain}"
         if v.vantages:
             seen = f"видели {v.support}: {', '.join(v.vantages[:3])}"
         elif v.support:
@@ -290,6 +305,12 @@ def _format_route(r: RouteResult, source: str, destination: str) -> str:
     if r.message:
         lines.append(f"  ({r.message})")
     return "\n".join(lines)
+
+
+def _as_label(asn: int, names: dict[int, str]) -> str:
+    """``AS15169 (GOOGLE)`` — короткий идентификатор: первое слово описания iptoasn."""
+    name = (names.get(asn) or "").split()
+    return f"AS{asn} ({name[0][:24]})" if name else f"AS{asn}"
 
 
 def _peak_rss_mb() -> float:

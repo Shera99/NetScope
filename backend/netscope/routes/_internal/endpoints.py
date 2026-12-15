@@ -96,8 +96,13 @@ def resolve_source(rib: PathSource, raw: str) -> Endpoint:
             + ", ".join(f"AS{a}" for a in origins),
             candidates=tuple(origins),
         )
+    address = c.value if c.kind == "ip" else str(ipaddress.ip_network(c.value).network_address)
     return Endpoint(
-        requested=raw, effective=f"AS{origins[0]}", resolution_method="lpm", asn=origins[0]
+        requested=raw,
+        effective=f"AS{origins[0]}",
+        resolution_method="lpm",
+        asn=origins[0],
+        address=address,
     )
 
 
