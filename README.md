@@ -134,6 +134,7 @@ docker/              Dockerfile dev-образа backend и образа Postgre
 compose.yaml         dev-окружение
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
+docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус
 scripts/             вспомогательные скрипты (проверка диаграмм)
 .claude/agents/      агенты Claude Code для разработки и исследований
 CLAUDE.md            правила проекта для Claude Code
