@@ -12,7 +12,7 @@
   2. публичный атлас;
   3. измерения.
 - **Текущий шаг:** 0 — прототип BGP-таблицы — **завершён** (0.1–0.5). Замеры и выводы — [research/step0-measurements.md](docs/architecture/research/step0-measurements.md). Ждёт решения владельца: число сессий и сервер (после шага 1.1).
-- **Шаг 1 (атлас локально) — идёт, начат с данных (1.1).** Готово: справочники iptoasn (реестр AS) и DB-IP Lite (гео по IP), ступень S3, имена AS в маршруте; топологический набор (соседство AS по всем сессиям с интервалами, позиции AS); 8 региональных коллекторов RIS; охват на 60 сессиях — S0–S3 52,8 %, S0–S2 15,2 % (research/step0-measurements.md §6–8). API `/v1` (1.2) начат: конверт `{data, meta, links}`, ошибки RFC 9457, кеш и ETag, OpenAPI под `/v1`, `GET /v1/routes` (`logical_observed`; p95 ≈ 26 мс на dev-данных). Дальше: остальные эндпоинты 1.2 (`/v1/routes/{route_id}`, поиск, карточки ASN/префикса/IP, источники), затем фронтенд. S3 по субрегиону UN M49 — по решению владельца. *Обновлять эту строку при смене шага.*
+- **Шаг 1 (атлас локально) — идёт, начат с данных (1.1).** Готово: справочники iptoasn (реестр AS) и DB-IP Lite (гео по IP), ступень S3, имена AS в маршруте; топологический набор (соседство AS по всем сессиям с интервалами, позиции AS); 8 региональных коллекторов RIS; охват на 60 сессиях — S0–S3 52,8 %, S0–S2 15,2 % (research/step0-measurements.md §6–8). API `/v1` (1.2) начат: конверт `{data, meta, links}`, ошибки RFC 9457, кеш и ETag, OpenAPI под `/v1`, `GET /v1/routes` (`logical_observed`; p95 ≈ 26 мс на dev-данных). **С 2026-12-16 API и frontend идут вертикальными срезами** (решение владельца, 17 §5 шаг 1): каждый эндпоинт сразу подключается во frontend. Каркас `web/` готов, сейчас там временная страница проверки `/v1/routes`. Дизайн **утверждён владельцем 2026-12-16** (09 §7, прототип https://claude.ai/artifact/9sS4LMbZVSegciQDNFrnuM): тёмная тема, глобус по умолчанию и 2D, фокус маршрута, нумерованные AS на дуге, подписи только у городов с точками. Дальше: экран маршрута по утверждённому дизайну (в API — позиция A при S3/S4, место концов «город, страна», страна регистрации AS в узлах), затем `/v1/routes/{route_id}`, поиск, карточки ASN/префикса/IP, источники. S3 по субрегиону UN M49 — по решению владельца. *Обновлять эту строку при смене шага.*
 - **Объём.** Всё, чего нет в шагах 0–3, делается только по решению владельца. Документация описывает гораздо больше плана, и это не список задач.
 - **Историческое ТЗ.** `docs/architecture/research/00-master-prompt.md` и `00-team-protocol.md` — ТЗ и протокол этапа проектирования. Запрет на реализацию оттуда снят решением владельца 2026-12-15. Как текущие указания их не исполнять.
 
@@ -50,7 +50,7 @@
 | БД и доступ | PostgreSQL 18 + PostGIS 3.7, `pg_trgm`; SQLAlchemy 2.x async + psycopg 3 — единственный драйвер; Alembic |
 | Задачи | procrastinate на PostgreSQL. Задача ставится в той же транзакции, что и запись (D-04) |
 | Домен | bgpkit-parser (MRT), rustworkx (граф AS), pytricia (LPM в батчах), GiST `inet_ops` в PG |
-| Frontend | React 19, TypeScript strict, Vite, TanStack Query и Router, Zustand, Lingui, MapLibre GL JS (нативные слои, Mercator), `@turf/*` в Web Worker |
+| Frontend | React 19, TypeScript strict, Vite, TanStack Query и Router, Zustand, Lingui, MapLibre GL JS (нативные слои; глобус по умолчанию и Mercator переключателем — решение владельца 2026-12-16, 17 §4), `@turf/*` в Web Worker |
 | Карта и тайлы | Tippecanoe → PMTiles (файл на лицензионный класс), базовая карта Protomaps |
 | Инфраструктура | Docker Compose (dev и prod), Cloudflare (CDN, Tunnel, R2), один сервер Hetzner (шаг 2) |
 
@@ -58,11 +58,14 @@
 - backend: `uv`, `ruff` (линтер и форматтер), `mypy --strict`, `pytest` + `pytest-asyncio`, `import-linter`;
 - frontend: `pnpm`, ESLint, `tsc --noEmit`, Vitest, Playwright.
 
+**Frontend — версии на 2026-12-16:** Node 26.15 (LTS), pnpm 12.29, React 19.3.1, Vite 8.4.4, TypeScript 6.0.3 (не 7.x: typescript-eslint 8.76 поддерживает < 6.1), TanStack Query 5.108.7, openapi-fetch 0.17.0 и openapi-typescript 7.13.0, ESLint 10 (`strictTypeChecked`), Vitest 5.1.2. Router, Zustand, Lingui и MapLibre добавляются со срезом экрана маршрута; Lingui на Vite 8 проверяется первой задачей.
+
 **Всё запускается в Docker.** На Mac владельца инструменты не устанавливаются, хост не засоряется.
 
 **Особенности окружения:**
 - Образ `postgis/postgis` выпускается только под amd64. Поэтому PostgreSQL + PostGIS собирается своим образом поверх `postgres:18-trixie` (`docker/postgres/Dockerfile`), PostGIS ставится пакетом PGDG.
 - Зависимости Python живут в Docker-томе `/opt/venv` (dev-образ `docker/backend/Dockerfile`), а не в `.venv` на хосте.
+- Frontend: сервис `web` (`docker/web/Dockerfile`), `node_modules` и хранилище pnpm — в Docker-томе `web-node-modules`, на хосте папка пустая. Vite проксирует `/v1` на `backend:8000`. Типы API (`web/src/api/schema.d.ts`) генерируются `make web-types` и коммитятся; после изменения схемы API их нужно перегенерировать. Ручных DTO на клиенте нет.
 - Модуль pybgpkit-parser импортируется как `pybgpkit_parser`. Основные классы: `Parser(url, filters, cache_dir)`, `RouteParser`, `Filter`. Для больших файлов — `iter_tuple_batches(fields, batch_size)`: проекция полей без объектов `Elem`; AS-путь приходит строкой.
 - **Схема БД.** Миграции — `backend/migrations/` (Alembic). Таблицы версии RIB-вида (`routing.rib_view_vN`, `as_path_vN`, `rib_prefix_vN`) создаёт код `routing`, а не миграции (06 §8.4). Соединения для сборки — psycopg с `autocommit=True`: иначе `conn.transaction()` внутри неявной транзакции становится точкой сохранения.
 - **Отличие от 06 §8.3:** `vantage_peer` уникален по (collector, peer_ip, afi). Одна сессия коллектора несёт оба семейства, а набор путей отбирается по семействам раздельно.
@@ -170,6 +173,10 @@ make api         # API на http://127.0.0.1:8000, Swagger — /v1/docs
 make db-check    # версии PostgreSQL и PostGIS
 make psql        # консоль БД
 make diagrams    # рендер и сверка Mermaid-диаграмм
+make web         # API и frontend: http://127.0.0.1:5173
+make web-install # зависимости frontend в Docker-том
+make web-types   # типы API frontend из /v1/openapi.json
+make web-check   # ESLint, tsc --noEmit, Vitest
 ```
 
 Загрузка данных (через `docker compose run --rm backend uv run --frozen netscope …`):

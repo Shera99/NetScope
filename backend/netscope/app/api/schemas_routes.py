@@ -151,6 +151,13 @@ class BasisOut(BaseModel):
     effect: Effect = Field(description="Эффект на уровень.", examples=["info"])
 
 
+class WeakestOut(BaseModel):
+    """Самый слабый элемент маршрута (уровень ≤ Low) — 07 §9.3."""
+
+    position: str = Field(description="Позиция элемента в пути.", examples=["hop:5"])
+    level: LevelLabel = Field(description="Уровень элемента.", examples=["low"])
+
+
 class ConfidenceOut(BaseModel):
     """Достоверность по таблице правил MVP, без числового score (08 §10)."""
 
@@ -160,8 +167,8 @@ class ConfidenceOut(BaseModel):
     observation_level: LevelLabel = Field(
         description="Уровень наблюдения до потолка.", examples=["medium"]
     )
-    weakest: None = Field(
-        description="Самый слабый элемент; у логического пути — null.", examples=[None]
+    weakest: WeakestOut | None = Field(
+        description="Самый слабый элемент (≤ Low); у логического пути — null.", examples=[None]
     )
     coverage: float = Field(description="Покрытие; у логического пути 1.0.", examples=[1.0])
     basis: list[BasisOut] = Field(description="Основания уровня.")

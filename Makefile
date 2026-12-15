@@ -2,9 +2,10 @@
 COMPOSE := docker compose
 RUN := $(COMPOSE) run --rm --no-deps backend
 RUN_DB := $(COMPOSE) run --rm backend
+WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web web-install web-types web-check
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -23,6 +24,20 @@ logs: ## Логи окружения
 
 api: ## Запустить API на http://127.0.0.1:8000 (Swagger — /v1/docs)
 	$(COMPOSE) up backend
+
+web: ## Запустить API и frontend: http://127.0.0.1:5173 (/v1 проксируется на API)
+	$(COMPOSE) up backend web
+
+web-install: ## Установить зависимости frontend в том node_modules (после изменения package.json)
+	$(WEB) pnpm install --frozen-lockfile
+
+web-types: ## Типы API для frontend из /v1/openapi.json (нужен запущенный API)
+	$(COMPOSE) run --rm web pnpm gen:api
+
+web-check: ## Проверки frontend: ESLint, tsc --noEmit, Vitest
+	$(WEB) pnpm lint
+	$(WEB) pnpm typecheck
+	$(WEB) pnpm test
 
 lock: ## Обновить uv.lock по pyproject.toml
 	$(RUN) uv lock

@@ -58,6 +58,15 @@ make sync       # зависимости Python в Docker-том
 make api        # API на http://127.0.0.1:8000
 ```
 
+**Frontend** (React + Vite, тоже в Docker; зависимости — в Docker-томе `node_modules`):
+
+```bash
+make web-install   # зависимости frontend (pnpm) в Docker-том
+make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 проксируются на API
+```
+
+Сейчас frontend — временная страница проверки `GET /v1/routes`: ввод A и B, путь, подстановка, выбор сети при MOAS и атрибуция. Экран с картой и панелями делается после утверждения дизайна. API и frontend идут вертикальными срезами: каждый новый эндпоинт сразу подключается в интерфейсе.
+
 **Нативно** (если на машине есть uv, Python 3.14 и PostgreSQL 18 с PostGIS):
 
 ```bash
@@ -77,6 +86,8 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
 | `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
 | `API_PORT` | compose | `8000` | Порт API на localhost |
+| `WEB_PORT` | compose | `5173` | Порт dev-сервера frontend на localhost |
+| `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 
 Пример — [.env.example](.env.example). Файл `.env` не коммитится.
 
@@ -177,6 +188,8 @@ docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.
 ```bash
 make check       # ruff, формат, mypy --strict, import-linter, pytest (с PostgreSQL)
 make test-unit   # только тесты без БД
+make web-check   # frontend: ESLint, tsc --noEmit, Vitest
+make web-types   # обновить типы API frontend из /v1/openapi.json (нужен запущенный API)
 make help        # все команды
 ```
 
@@ -185,7 +198,8 @@ make help        # все команды
 ```text
 backend/             Python-пакет netscope: common, sources, ingest, routing, routes, geo, app/api, CLI;
                      миграции Alembic, тесты, tools (замеры); pyproject.toml и uv.lock
-docker/              Dockerfile dev-образа backend и образа PostgreSQL 18 + PostGIS
+web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
+docker/              Dockerfile dev-образов backend и frontend, образа PostgreSQL 18 + PostGIS
 compose.yaml         dev-окружение
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура

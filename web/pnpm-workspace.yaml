@@ -1,0 +1,8 @@
+# Настройки pnpm для frontend NetScope.
+minimumReleaseAgeExclude:
+  - vite@8.4.4
+peerDependencyRules:
+  allowedVersions:
+    # openapi-typescript объявляет typescript ^5.x, но генерация работает и на 6.0
+    # (typescript-eslint поддерживает < 6.1, поэтому 7.x не берём).
+    openapi-typescript>typescript: "6"
