@@ -1,8 +1,8 @@
 """Зависимости FastAPI слоя приложения.
 
-Соединение с БД берётся из пула процесса (``app.state.pool``) на время запроса и
-возвращается в него после ответа. Модули получают соединение от роутера и сами его не
-открывают (ADF R5).
+- ``DbConn`` — соединение из пула процесса (``app.state.pool``) на время запроса; модули
+  получают его от роутера и сами соединений не открывают (ADF R5);
+- ``require_app_origin`` — защита анонимного POST от запросов с чужих страниц (07 §5.3).
 """
 
 from collections.abc import AsyncIterator
@@ -10,6 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from netscope.app.api.errors import ApiError, TransportCode
 from netscope.common.db import AsyncConn, ConnectionPool
 
 
@@ -21,3 +22,21 @@ async def db_connection(request: Request) -> AsyncIterator[AsyncConn]:
 
 
 DbConn = Annotated[AsyncConn, Depends(db_connection)]
+
+
+def require_app_origin(request: Request) -> None:
+    """Анонимный POST (07 §5.3): чужой ``Origin`` или кросс-сайтовый запрос — 403 CSRF_FAILED.
+
+    Без заголовка ``Origin`` запрос пришёл не из браузера: подделать его чужой страницей
+    нельзя, поэтому он принимается (API-клиенты, curl).
+    """
+    origin = request.headers.get("origin")
+    allowed = request.app.state.settings.app_origin_set
+    cross_site = request.headers.get("sec-fetch-site") == "cross-site"
+    if cross_site or (origin is not None and origin.rstrip("/") not in allowed):
+        raise ApiError(
+            403,
+            TransportCode.CSRF_FAILED,
+            "Forbidden origin",
+            "Cross-site requests to this endpoint are not allowed.",
+        )

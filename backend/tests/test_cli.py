@@ -3,7 +3,7 @@
 from typer.testing import CliRunner
 
 from netscope import __version__
-from netscope.cli import app
+from netscope.app.cli.main import app
 
 runner = CliRunner()
 

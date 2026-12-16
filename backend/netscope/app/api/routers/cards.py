@@ -6,7 +6,7 @@
 из текущей версии и при её отсутствии равен null с ``DATA_REBUILDING``.
 
 Роутеры тонкие: сценарий — функция ``routing.public`` (``as_profile``, ``as_neighbors``,
-``lpm``), здесь только разбор запроса, кеш-заголовки и отображение в схемы ответа.
+``lpm``), отображение в схемы — ``presenters.cards``, здесь — разбор запроса и кеш.
 """
 
 import ipaddress
@@ -17,27 +17,10 @@ from fastapi import APIRouter, Path, Query, Request, Response
 from netscope.app.api.caching import public_get, strong_etag
 from netscope.app.api.deps import DbConn
 from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, PageInfo, build_meta
+from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
-from netscope.app.api.problems import (
-    ApiError,
-    ProblemError,
-    ReasonCode,
-    TransportCode,
-    problem_examples,
-)
-from netscope.app.api.schemas_cards import (
-    AddressCard,
-    AsCard,
-    AsCounts,
-    EdgePositionStats,
-    GeoOut,
-    NameRef,
-    NeighborOut,
-    ObservedRole,
-    OriginOut,
-    OriginPrefixOut,
-    Visibility,
-)
+from netscope.app.api.presenters import cards as present
+from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
 from netscope.common.db import AsyncConn
 from netscope.geo.public import GeoReader
 from netscope.routing.public import (
@@ -55,7 +38,6 @@ router = APIRouter(prefix="/v1")
 AS_CDN_MAX_AGE = 300
 ADDRESS_CDN_MAX_AGE = 60
 MAX_ASN = 4_294_967_295
-_ROUTING_SOURCES = (SourceId.RIPE_RIS, SourceId.ROUTEVIEWS)
 _ERRORS_AS = problem_examples(
     (404, TransportCode.NOT_FOUND, "AS not observed"),
     (422, TransportCode.VALIDATION_ERROR, "Invalid request"),
@@ -93,33 +75,11 @@ async def get_as_card(request: Request, response: Response, conn: DbConn, asn: A
     etag = strong_etag(release, POLICY_EPOCH, request)
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
-    info, position, total = profile.registry, profile.position, profile.peers_total
-    card = AsCard(
-        asn=asn,
-        name=NameRef(value=info.name, source_id="iptoasn") if info and info.name else None,
-        country=info.registration_cc if info else None,
-        org_group=None,
-        observed_role=ObservedRole(
-            is_stub=(position.n_transit == 0) if position else None,
-            transit_degree=position.transit_degree if position else None,
-            n_transit=position.n_transit if position else None,
-            n_origin=position.n_origin if position else None,
-        ),
-        visibility=Visibility(
-            peers_seen=profile.max_peers_seen,
-            peers_total=total,
-            reason_code=None if total is not None else ReasonCode.DATA_REBUILDING,
-        ),
-        counts=AsCounts(
-            neighbors=profile.neighbors,
-            prefixes_v4=profile.prefixes_v4,
-            prefixes_v6=profile.prefixes_v6,
-        ),
-        rel_type=None,
-    )
     return Envelope[AsCard](
-        data=card,
-        meta=build_meta(request, release=release, used=(SourceId.IPTOASN, *_ROUTING_SOURCES)),
+        data=present.as_card(profile),
+        meta=build_meta(
+            request, release=release, used=(SourceId.IPTOASN, *present.ROUTING_SOURCES)
+        ),
         links=Links(self_=request.url.path),
     )
 
@@ -154,28 +114,12 @@ async def get_as_neighbors(
     etag = strong_etag(release, POLICY_EPOCH, request)
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
-    items = [
-        NeighborOut(
-            asn=r.asn,
-            name=r.name,
-            registration_cc=r.registration_cc,
-            position_stats=EdgePositionStats(
-                a_left_of_b=r.self_left,
-                b_left_of_a=r.neighbor_left,
-                n_peers=r.n_peers,
-                n_collectors=r.n_collectors,
-            ),
-            upstream_candidate=r.neighbor_left > 0,
-            seen_at_peers=r.n_peers,
-        )
-        for r in rows
-    ]
     return Envelope[list[NeighborOut]](
-        data=items,
+        data=[present.neighbor_out(n) for n in rows],
         meta=build_meta(
             request,
             release=release,
-            used=(SourceId.IPTOASN, *_ROUTING_SOURCES),
+            used=(SourceId.IPTOASN, *present.ROUTING_SOURCES),
             page=PageInfo(limit=limit, has_more=has_more),
         ),
         links=page_links(request, offset, limit, has_more),
@@ -212,11 +156,11 @@ async def get_as_prefixes(
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
     return Envelope[list[OriginPrefixOut]](
-        data=[OriginPrefixOut(prefix=p, peers_seen=n, collectors_seen=c) for p, n, c in rows],
+        data=[present.prefix_out(r) for r in rows],
         meta=build_meta(
             request,
             release=release,
-            used=_ROUTING_SOURCES,
+            used=present.ROUTING_SOURCES,
             page=PageInfo(limit=limit, has_more=has_more),
         ),
         links=page_links(request, offset, limit, has_more),
@@ -248,7 +192,7 @@ async def get_prefix_card(
     try:
         query = str(ipaddress.ip_network(f"{network}/{length}", strict=False))
     except ValueError as exc:
-        raise _invalid("network", "Not an IP prefix") from exc
+        raise invalid("network", "Not an IP prefix") from exc
     return await _address_card(request, response, conn, query, is_ip=False)
 
 
@@ -274,17 +218,8 @@ async def get_ip_card(
     try:
         query = str(ipaddress.ip_address(ip))
     except ValueError as exc:
-        raise _invalid("ip", "Not an IP address") from exc
+        raise invalid("ip", "Not an IP address") from exc
     return await _address_card(request, response, conn, query, is_ip=True)
-
-
-def _invalid(pointer: str, message: str) -> ApiError:
-    return ApiError(
-        422,
-        TransportCode.VALIDATION_ERROR,
-        "Invalid request",
-        errors=[ProblemError(pointer=pointer, message=message, code="value_error")],
-    )
 
 
 async def _address_card(
@@ -298,36 +233,7 @@ async def _address_card(
     if (hit := public_get(request, response, etag, ADDRESS_CDN_MAX_AGE)) is not None:
         return hit
     place = await GeoReader(conn).locate(query) if is_ip else None
-    origins = match.origins if match else ()
-    used: set[SourceId] = set(_ROUTING_SOURCES) if match else set()
-    if any(o.name for o in origins):
-        used.add(SourceId.IPTOASN)
-    geo = None
-    if place is not None:
-        _lat, _lon, city, country = place
-        geo = GeoOut(
-            country=country,
-            city=city,
-            geo_precision="city" if city else "country",
-            source_id="dbip_lite",
-            note="geo_ip_not_verified",
-        )
-        used.add(SourceId.DBIP_LITE)
-    card = AddressCard(
-        query=query,
-        matched_prefix=match.prefix if match else None,
-        match_type=None if match is None else ("exact" if match.prefix == query else "covering"),
-        origin_asns=[OriginOut(asn=o.asn, name=o.name, peers_seen=o.n_peers) for o in origins],
-        visibility=Visibility(
-            peers_seen=max((o.n_peers for o in origins), default=None),
-            peers_total=total,
-            reason_code=None if total is not None else ReasonCode.DATA_REBUILDING,
-        ),
-        rov=None,
-        ip_asn_source="rib" if match else None,
-        geo=geo,
-        ixp=None,
-    )
+    card, used = present.address_card(query, match, total, place)
     return Envelope[AddressCard](
         data=card,
         meta=build_meta(request, release=release, used=used),

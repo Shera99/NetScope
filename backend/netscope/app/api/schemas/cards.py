@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from netscope.app.api.problems import ReasonCode
+from netscope.app.api.errors import ReasonCode
 
 
 class NameRef(BaseModel):

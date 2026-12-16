@@ -14,9 +14,10 @@ from fastapi import APIRouter, Path, Query, Request, Response
 from netscope.app.api.caching import content_etag, public_get
 from netscope.app.api.deps import DbConn
 from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, Meta, PageInfo, build_meta
+from netscope.app.api.errors import ApiError, TransportCode, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
-from netscope.app.api.problems import ApiError, TransportCode, problem_examples
-from netscope.app.api.schemas_sources import LicenseOut, SourceAttributionOut, SourceInfo
+from netscope.app.api.presenters.sources import source_info
+from netscope.app.api.schemas.sources import SourceInfo
 from netscope.common.db import AsyncConn
 from netscope.routing.public import current_release
 from netscope.sources.public import SourceState, source_catalog
@@ -49,46 +50,6 @@ async def _catalog(conn: AsyncConn) -> tuple[int | None, list[SourceState]]:
     """Текущий выпуск данных и состояние всех источников — в одном соединении."""
     release = await current_release(conn)
     return release, await source_catalog(conn, release, datetime.now(UTC))
-
-
-def _info(state: SourceState) -> SourceInfo:
-    """Источник для API; у ``not_displayed`` — только id и статус (R2-6)."""
-    src = state.source
-    if state.status == "not_displayed":
-        return SourceInfo(
-            id=src.id.value,
-            status=state.status,
-            name=None,
-            kind=None,
-            used_for=None,
-            dataset_version=None,
-            data_as_of=None,
-            update_cadence=None,
-            collectors=[],
-            derived_from=[],
-            license=None,
-            attribution=None,
-        )
-    return SourceInfo(
-        id=src.id.value,
-        status=state.status,
-        name=src.public_name,
-        kind=src.kind,
-        used_for=src.used_for,
-        dataset_version=state.dataset_version,
-        data_as_of=state.data_as_of,
-        update_cadence=src.update_cadence,
-        collectors=list(state.collectors),
-        derived_from=[d.value for d in src.derived_from],
-        license=LicenseOut(
-            code=src.license_code,
-            name=src.license_name,
-            url=src.terms_url,
-            share_alike=src.share_alike,
-            cite_required=src.cite_required,
-        ),
-        attribution=SourceAttributionOut(text=src.attribution_text, url=src.home_url),
-    )
 
 
 def _meta(
@@ -137,7 +98,7 @@ async def list_sources(
     """
     offset = cursor_offset(cursor)
     release, states = await _catalog(conn)
-    items = [_info(s) for s in states[offset : offset + limit]]
+    items = [source_info(s) for s in states[offset : offset + limit]]
     has_more = offset + limit < len(states)
     if (hit := _cached(request, response, release, items)) is not None:
         return hit
@@ -170,7 +131,7 @@ async def get_source(
         raise ApiError(
             404, TransportCode.NOT_FOUND, "Source not found", f"Source {source_id!r} is unknown."
         )
-    item = _info(state)
+    item = source_info(state)
     if (hit := _cached(request, response, release, [item])) is not None:
         return hit
     return Envelope[SourceInfo](

@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 from fastapi import Request
 
 from netscope.app.api.envelope import Links
-from netscope.app.api.problems import ApiError, ProblemError, TransportCode
+from netscope.app.api.errors import ApiError, ProblemError, TransportCode
 
 
 def cursor_offset(cursor: str | None) -> int:

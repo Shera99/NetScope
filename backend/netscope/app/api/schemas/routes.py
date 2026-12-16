@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from netscope.app.api.problems import ReasonCode
+from netscope.app.api.errors import ReasonCode
 
 LevelLabel = Literal["high", "medium", "low", "speculative"]
 SLevel = Literal["S0", "S1", "S2", "S3", "S4"]

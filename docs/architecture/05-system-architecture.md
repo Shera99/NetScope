@@ -358,11 +358,21 @@ backend/
       public.py      # публичный интерфейс модуля и DTO
       _internal/     # домен, репозитории, адаптеры — импорт извне запрещён
     app/
-      api/           # роутеры FastAPI, OpenAPI-метаданные, SSE
+      api/           # HTTP: main (приложение, OpenAPI), deps, errors, envelope, caching, paging
+        routers/     # эндпоинты /v1 — только разбор запроса, вызов сценария, кеш
+        schemas/     # Pydantic-схемы ответов
+        presenters/  # результат модуля → схема ответа (чистые функции)
+      cli/           # CLI netscope: main (корень) и группы ingest, routing, routes
       worker/        # точки входа worker-ingest и worker-measure, регистрация задач
   migrations/        # Alembic expand/contract
 web/                 # SPA
 ```
+
+**Слои внутри модуля и приложения** (уточнение шага 1.2, 2026-12-17):
+- сценарий — функция в `<module>/public.py` (реализация — `_internal/service.py`): решения о данных, выбор варианта, пересчёт идентификаторов; ошибки сценария — доменные исключения;
+- правила домена без ввода-вывода — в `_internal/` (например, формат `route_id` — `routes/_internal/route_id.py`, сравнение — `compare.py`);
+- роутер — разбор запроса, вызов одного сценария, presenter, кеш-заголовки; бизнес-логики и SQL в роутерах нет;
+- presenter — отображение результата сценария в схему ответа; в коды HTTP доменные исключения переводит `app/api/errors.py`.
 
 Точки входа одного образа: `netscope api`, `netscope worker --role ingest`, `netscope worker --role measure`, `netscope migrate`. Каждая загрузка доступна и как CLI: `netscope ingest run <source> <partition_key>` (D-04).
 

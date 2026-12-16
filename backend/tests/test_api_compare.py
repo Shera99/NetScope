@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_api_routes import INPUTS, SESSIONS, T0, _client, _problem, _rows
 
-from netscope.app.api.routes_v1 import make_route_id, parse_route_id
+from netscope.routes.public import make_route_id, parse_route_id
 from netscope.routing.public import build_rib_version
 
 APP_ORIGIN = "http://127.0.0.1:5173"
@@ -102,8 +102,8 @@ def test_compare_by_specs_and_mixed(api: TestClient) -> None:
 def test_old_release_id_is_recomputed(api: TestClient) -> None:
     """Идентификатор с заменённым выпуском пересчитывается: superseded_route_id у маршрута."""
     current = _route_id(api, "AS100", "8.8.8.8")
-    spec, _release = parse_route_id(current)
-    old = make_route_id(spec["a"], spec["b"], spec["e"], 1_000_000)
+    spec = parse_route_id(current)
+    old = make_route_id(spec.a, spec.b, spec.element, 1_000_000)
     data = api.get(
         "/v1/routes/compare", params={"ids": f"{old},{_route_id(api, 'AS200', '8.8.8.8')}"}
     ).json()["data"]

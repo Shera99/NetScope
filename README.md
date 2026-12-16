@@ -224,8 +224,17 @@ make help        # все команды
 ## Структура репозитория
 
 ```text
-backend/             Python-пакет netscope: common, sources, ingest, routing, routes, geo, app/api, CLI;
-                     миграции Alembic, тесты, tools (замеры); pyproject.toml и uv.lock
+backend/             Python-пакет netscope; миграции Alembic, тесты, tools (замеры); pyproject.toml, uv.lock
+  netscope/
+    common/          ядро: настройки, пул БД (psycopg 3 async)
+    sources/ routing/ geo/ search/ routes/ ingest/
+                     модули по предметным областям: public.py — интерфейс, _internal/ — реализация;
+                     сценарии модуля (маршрут, сравнение) — _internal/service.py
+    app/api/         HTTP: main, deps, errors, envelope, caching, paging
+      routers/       эндпоинты /v1: разбор запроса → сценарий модуля → presenter → кеш
+      schemas/       Pydantic-схемы ответов
+      presenters/    результат модуля → схема ответа
+    app/cli/         CLI netscope: корень и группы ingest, routing, routes
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
 docker/              Dockerfile dev-образов backend и frontend, образа PostgreSQL 18 + PostGIS
 compose.yaml         dev-окружение

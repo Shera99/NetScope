@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.scripts]
-netscope = "netscope.cli:app"
+netscope = "netscope.app.cli.main:app"
 
 [dependency-groups]
 dev = [
@@ -104,40 +104,40 @@ root_package = "netscope"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "common не зависит от модулей, слоя приложения и CLI"
+name = "common не зависит от модулей и слоя приложения (API и CLI)"
 type = "forbidden"
 source_modules = ["netscope.common"]
-forbidden_modules = ["netscope.sources", "netscope.ingest", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.sources", "netscope.ingest", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "sources зависит только от common (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.sources"]
-forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "routing не зависит от ingest и слоя приложения (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.routing"]
-forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "routes зависит только от routing и ниже (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.routes"]
-forbidden_modules = ["netscope.ingest", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "geo зависит только от sources, routing и ниже (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.geo"]
-forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "search зависит только от sources, routing и ниже (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.search"]
-forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.geo", "netscope.app", "netscope.cli"]
+forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.geo", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "search видит routing и sources только через public"
@@ -147,7 +147,7 @@ forbidden_modules = ["netscope.routing._internal", "netscope.sources._internal"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "HTTP-клиенты только в ingest (FF-02)"
+name = "HTTP-клиенты только в ingest (FF-02); API их не тянет, CLI запускает загрузки"
 type = "forbidden"
 source_modules = [
     "netscope.common",
@@ -156,14 +156,14 @@ source_modules = [
     "netscope.routes",
     "netscope.geo",
     "netscope.search",
-    "netscope.app",
+    "netscope.app.api",
 ]
 forbidden_modules = ["httpx"]
 
 [[tool.importlinter.contracts]]
 name = "Внутренности модулей не импортируются извне (05 §4.2)"
 type = "forbidden"
-source_modules = ["netscope.app", "netscope.cli"]
+source_modules = ["netscope.app"]
 forbidden_modules = [
     "netscope.sources._internal",
     "netscope.ingest._internal",

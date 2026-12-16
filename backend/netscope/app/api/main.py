@@ -21,13 +21,13 @@ from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
 from netscope import __version__
-from netscope.app.api.cards_v1 import router as cards_router
-from netscope.app.api.compare_v1 import router as compare_router
 from netscope.app.api.envelope import new_request_id
-from netscope.app.api.problems import install_problem_handlers
-from netscope.app.api.routes_v1 import router as routes_router
-from netscope.app.api.search_v1 import router as search_router
-from netscope.app.api.sources_v1 import router as sources_router
+from netscope.app.api.errors import install_problem_handlers
+from netscope.app.api.routers.cards import router as cards_router
+from netscope.app.api.routers.compare import router as compare_router
+from netscope.app.api.routers.routes import router as routes_router
+from netscope.app.api.routers.search import router as search_router
+from netscope.app.api.routers.sources import router as sources_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import ConnectionPool, create_pool, probe_database
 

@@ -4,6 +4,11 @@
 транспортный ``TransportCode`` (07 §4.4). ``Problem.code`` — значение из их
 объединения. Все ошибки, включая валидацию FastAPI, отдаются в этом формате;
 сырой ``detail: [...]`` FastAPI наружу не уходит.
+
+Доменные исключения модулей (``routing``, ``routes``) переводятся в коды HTTP здесь, в
+одном месте: роутеры их не ловят. Пересборка данных — ``503 DATA_REBUILDING``, неизвестный
+``route_id`` — ``404``, неразрешимая точка — ``422`` с кандидатами, маршрута нет или он
+повторяется — ``422`` с указателем на элемент запроса, ``m.``-идентификатор — ``401``.
 """
 
 import logging
@@ -18,12 +23,24 @@ from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from netscope.routes.public import (
+    DuplicateRouteError,
+    EndpointUnresolvedError,
+    MeasuredRouteError,
+    NoRouteError,
+    RouteNotFoundError,
+    RouteResult,
+)
+from netscope.routing.public import DataRebuildingError
+
 logger = logging.getLogger(__name__)
 
 # Базовый URI типов ошибок; домен — после выбора оператора и домена (07 §4.1, `[U]`).
 PROBLEM_TYPE_BASE = "https://netscope.example/problems/"
 # Retry-After при недоступной БД или исчерпанном пуле, секунды.
 DB_UNAVAILABLE_RETRY_S = 5
+# Retry-After при пересборке RIB-вида, секунды.
+DATA_REBUILDING_RETRY_S = 30
 
 
 class ReasonCode(StrEnum):
@@ -244,6 +261,44 @@ def install_problem_handlers(app: FastAPI) -> None:
         )
         return problem_response(request, err)
 
+    @app.exception_handler(DataRebuildingError)
+    async def _rebuilding(request: Request, exc: DataRebuildingError) -> JSONResponse:
+        err = ApiError(
+            503,
+            ReasonCode.DATA_REBUILDING,
+            "Routing data is being rebuilt",
+            "No published RIB view version; retry shortly.",
+            retry_after=DATA_REBUILDING_RETRY_S,
+        )
+        return problem_response(request, err)
+
+    @app.exception_handler(RouteNotFoundError)
+    async def _route_not_found(request: Request, exc: RouteNotFoundError) -> JSONResponse:
+        return problem_response(request, route_not_found())
+
+    @app.exception_handler(EndpointUnresolvedError)
+    async def _endpoint(request: Request, exc: EndpointUnresolvedError) -> JSONResponse:
+        return problem_response(request, endpoint_error(exc.result))
+
+    @app.exception_handler(MeasuredRouteError)
+    async def _measured(request: Request, exc: MeasuredRouteError) -> JSONResponse:
+        err = ApiError(
+            401,
+            TransportCode.AUTH_REQUIRED,
+            "Authentication required",
+            "Measured routes are available to signed-in users.",
+        )
+        return problem_response(request, err)
+
+    @app.exception_handler(NoRouteError)
+    async def _no_route(request: Request, exc: NoRouteError) -> JSONResponse:
+        message = f"No route between A and B: {exc.reason_code}"
+        return problem_response(request, invalid(exc.pointer, message, code=exc.reason_code))
+
+    @app.exception_handler(DuplicateRouteError)
+    async def _duplicate(request: Request, exc: DuplicateRouteError) -> JSONResponse:
+        return problem_response(request, invalid(exc.pointer, "The same route is listed twice"))
+
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Необработанная ошибка: %s", request.url.path)
@@ -277,3 +332,44 @@ def problem_examples(
             },
         }
     return {status: entry for status, entry in by_status.items()}
+
+
+def invalid(pointer: str, message: str, *, code: str = "value_error") -> ApiError:
+    """``422 VALIDATION_ERROR`` с указателем на поле или элемент запроса."""
+    return ApiError(
+        422,
+        TransportCode.VALIDATION_ERROR,
+        "Invalid request",
+        errors=[ProblemError(pointer=pointer, message=message, code=code)],
+    )
+
+
+def route_not_found() -> ApiError:
+    """``404``: неизвестный или испорченный ``route_id`` или вариант больше не наблюдается."""
+    return ApiError(
+        404,
+        TransportCode.NOT_FOUND,
+        "Route not found",
+        "Unknown route id, or the route is no longer observed in the current data.",
+    )
+
+
+def endpoint_error(result: RouteResult) -> ApiError:
+    """``422`` по неразрешимой точке; detail — по-английски (07 §4.1), кандидаты — при MOAS."""
+    code = result.reason_code or "VALIDATION_ERROR"
+    titles = {
+        "ENDPOINT_AMBIGUOUS": "Endpoint is ambiguous",
+        "ENDPOINT_NEEDS_NETWORK_CHOICE": "Endpoint needs a network choice",
+        "VALIDATION_ERROR": "Invalid request",
+    }
+    details = {
+        "ENDPOINT_AMBIGUOUS": "The endpoint prefix has several origin ASes (MOAS); "
+        "repeat the request with one of the candidates.",
+        "ENDPOINT_NEEDS_NETWORK_CHOICE": "A place is not a network; choose an AS or a prefix.",
+        "VALIDATION_ERROR": "Endpoint is not an IP address, a prefix or an AS number.",
+    }
+    candidates = [Candidate(type="asn", asn=asn) for asn in result.candidates] or None
+    enum_code: ReasonCode | TransportCode = (
+        TransportCode.VALIDATION_ERROR if code == "VALIDATION_ERROR" else ReasonCode(code)
+    )
+    return ApiError(422, enum_code, titles[code], details[code], candidates=candidates)

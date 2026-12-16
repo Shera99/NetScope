@@ -74,7 +74,7 @@
 - **Путь A→B** — модуль `routes`, лестница S0 → S1 → S2 → S3 → S4. S3: страна A — гео её IP по DB-IP, для ASN — страна регистрации из iptoasn (справочно); страна сессии — гео её IP (FR-6); до 3 путей. Субрегион UN M49 как вторая ступень S3 — позже. S2 берёт upstream-кандидатов и признак stub из топологического набора (`routing.as_adjacency`, `routing.as_position`; порог видимости ребра — ≥ 2 сессии), а пока его нет — из рёбер версии `as_edge_vN`. Точка B — IP или префикс; ASN и hostname — шаг 1. Запрос закрепляет версию (`pin_rib`) и читает её в одном соединении.
 - **Доступ к БД (ADF R5, решение владельца 2026-12-16)** — только psycopg 3, без SQLAlchemy в runtime (он остался для Alembic). Путь чтения API — `AsyncConnection` из пула `AsyncConnectionPool` (`common/db.py`: `create_pool`, `fetch_all`/`fetch_one`); роутер получает соединение через `DbConn` (`app/api/deps.py`) и передаёт его в модуль. Модули в пути чтения соединений не открывают; CLI и инструменты берут своё соединение (`connect`). Пакетная загрузка (сборка RIB-вида, топология, справочники) — синхронный psycopg (COPY). Нет соединения или БД недоступна — `503 SERVICE_UNAVAILABLE`.
 - **Границы модулей в SQL** — `tests/test_module_boundaries.py`: код модуля обращается только к таблицам своей схемы, чужие данные — через `<модуль>.public` (import-linter SQL не видит).
-- **API `/v1`** — `app/api`: роутеры тонкие (сценарий — функция `public.py` модуля, например `routing.as_profile`), `problems.py` (ReasonCode 07 §4.3, TransportCode §4.4, обработчики), `envelope.py` (конверт, `req_`+ULID, `build_meta`, `POLICY_EPOCH`), `caching.py` (ETag, `public_get` с `304`, `Cloudflare-CDN-Cache-Control`, без `s-maxage`), `routes_v1.py` и `schemas_routes.py`, курсор списков — `paging.py` (`c1.<base64url(offset)>`). `dataset_version` в ответе — `release_id` выпуска; `policy_epoch` = 0, пока нет пересчёта политики. Подробности `detail` в Problem — по-английски, сообщения модуля `routes` (русские) идут только в CLI. Контрактные тесты — `tests/test_api_routes.py`, включая проверку описаний и примеров всех полей схемы.
+- **API `/v1`** — `app/api`: `routers/` (тонкие: сценарий — функция `public.py` модуля, например `routes.route_by_id`, `routes.compare`, `routing.as_profile`), `schemas/`, `presenters/`, `errors.py` (ReasonCode 07 §4.3, TransportCode §4.4, обработчики, перевод доменных исключений: `DataRebuildingError` → 503, `RouteNotFoundError` → 404, `EndpointUnresolvedError`/`NoRouteError`/`DuplicateRouteError` → 422, `MeasuredRouteError` → 401), `deps.py` (`DbConn`, `require_app_origin`), `envelope.py` (конверт, `req_`+ULID, `build_meta`, `POLICY_EPOCH`), `caching.py` (ETag, `public_get` с `304`, `Cloudflare-CDN-Cache-Control`, без `s-maxage`), курсор списков — `paging.py` (`c1.<base64url(offset)>`). Формат `route_id` — `routes/_internal/route_id.py`. `dataset_version` в ответе — `release_id` выпуска; `policy_epoch` = 0, пока нет пересчёта политики. Подробности `detail` в Problem — по-английски, сообщения модуля `routes` (русские) идут только в CLI. Контрактные тесты — `tests/test_api_routes.py`, включая проверку описаний и примеров всех полей схемы.
 - **Справочники:** iptoasn (PDDL) — реестр AS `routing.autonomous_system`; DB-IP City Lite (CC BY 4.0, атрибуция — ссылка на db-ip.com на страницах с результатами) — `geo.ip_geo_dbip`, подмена версии через загрузку в `_load` и переименование. iptoasn обновлялся 2026-11-01, а не ежечасно, как в 03 §7. Реестр IANA AS Numbers и делегирования RIR не подключены: их условия в 03 не подтверждены.
 - **Префиксы и origin** — постоянные `routing.ip_prefix` и `routing.prefix_origin` (интервалы `tstzrange`, 06 §8.2): дифф в конце `build_rib_version` (≈ 3 мин на 60 сессиях), LPM и IP→AS для карточек идут отсюда, а не из UNLOGGED RIB-вида. Вместо `open_run_id` — `open_version` (журнала `ingest_run` нет).
 - **Маршруты по умолчанию** (`0.0.0.0/0`, `::/0`) в RIB-вид не попадают: иначе сессия без префикса B «находила» бы путь через default.
@@ -100,7 +100,11 @@ backend/
       <модуль>/public.py    # публичный интерфейс и DTO модуля
       <модуль>/_internal/   # домен, репозитории, адаптеры — импорт извне запрещён
     app/
-      api/                  # роутеры FastAPI, OpenAPI-метаданные, SSE
+      api/                  # HTTP: main, deps, errors, envelope, caching, paging
+        routers/            # эндпоинты /v1: разбор запроса → сценарий модуля → presenter → кеш
+        schemas/            # Pydantic-схемы ответов
+        presenters/         # результат модуля → схема ответа
+      cli/                  # CLI netscope: main и группы ingest, routing, routes
       worker/               # точки входа воркеров, регистрация задач
   migrations/               # Alembic, expand/contract
   tests/
@@ -110,6 +114,8 @@ scripts/                    # вспомогательные скрипты
 ```
 
 **Точки входа одного образа:** `netscope api`, `netscope worker --role ingest`, `netscope worker --role measure` (шаг 3), `netscope migrate`. Каждая загрузка доступна и как CLI-команда.
+
+**Где что лежит** (05 §4.5): сценарий — функция `<модуль>/public.py` (реализация `_internal/service.py`), правила домена — `_internal/`; роутер — только разбор запроса, вызов одного сценария, presenter и кеш; presenter — отображение в схему ответа; доменные исключения в коды HTTP переводит `app/api/errors.py`. Логики данных и SQL в роутерах нет.
 
 ## Правила модулей (05 §4.2–4.3, проверяются import-linter — FF-01)
 
@@ -219,7 +225,7 @@ netscope ingest prune-cache --max-age-hours 72       # удалить стары
 | `netscope-principal-architect` | Opus | Интерфейсы модулей (`public.py`) до реализации, вопросы проектирования, изменения ADR и плана |
 | `netscope-routing-engineer` | Opus | `routing`, `routes`: RIB-вид (логика), подстановка S0–S4, confidence, сравнение |
 | `netscope-data-engineer` | Sonnet | `sources`, `ingest`, `catalog`: загрузчики, схема, миграции, сборка RIB-вида |
-| `netscope-backend-architect` | Sonnet | `app/api`, `app/worker`, `common`, `edge`, `search`; позже `integrations`, `identity` |
+| `netscope-backend-architect` | Sonnet | `app/api`, `app/cli`, `app/worker`, `common`, `edge`, `search`; позже `integrations`, `identity` |
 | `netscope-frontend-architect` | Sonnet | `web/`: SPA, карта, сравнение, панели |
 | `netscope-geospatial-engineer` | Sonnet | `tiles`, `geo`, геометрия каталога, базовая карта |
 | `netscope-devops-engineer` | Sonnet | Docker, CI, сервер, Tunnel, бэкапы, мониторинг |

@@ -1,0 +1,305 @@
+"""Маршрут → схема ответа: ``RouteSet`` и ``LogicalObserved`` (07 §9.3, §9.5).
+
+Только отображение готового результата модуля ``routes``: узлы и сегменты пути, конечные
+точки с местом по geo-IP, provenance, confidence, репрезентативность, ``meta``. Решения о
+данных (какой вариант, его ``route_id`` и время наблюдения) принимает модуль ``routes``.
+"""
+
+from fastapi import Request
+
+from netscope.app.api.envelope import Meta, build_meta
+from netscope.app.api.errors import ReasonCode
+from netscope.app.api.schemas.routes import (
+    AsnRef,
+    BasisOut,
+    ConfidenceOut,
+    EffectiveEndpoint,
+    EndpointOut,
+    EndpointPlace,
+    FlagsOut,
+    LogicalObserved,
+    PathNode,
+    PathOut,
+    PathSegment,
+    Position,
+    Provenance,
+    RepresentativenessOut,
+    RouteSet,
+    RouteSetItem,
+    SubstitutionOut,
+    VantagePoint,
+)
+from netscope.routes.public import (
+    Endpoint,
+    GeoPoint,
+    PathVariant,
+    RouteResult,
+    SubstitutionLevel,
+    classify,
+    element_key,
+    make_route_id,
+    source_data_as_of,
+    variant_observed_at,
+    variant_sources,
+)
+from netscope.sources.public import SOURCES, SourceId
+
+_BANNER = {
+    SubstitutionLevel.S2: "path_from_vantage_not_from_a",
+    SubstitutionLevel.S3: "path_from_vantage_not_from_a",
+    SubstitutionLevel.S4: "common_tail_only",
+}
+
+
+def route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[SourceId]]:
+    """RouteSet по результату модуля ``routes`` и источники его значений."""
+    src = endpoint_out(result.source, result, is_source=True) if result.source else None
+    dst = endpoint_out(result.destination, result, is_source=False) if result.destination else None
+    if result.status == "unavailable":
+        item = RouteSetItem(
+            route_id=None,
+            kind="logical_observed",
+            status="unavailable",
+            rank=None,
+            reason_code=ReasonCode(result.reason_code) if result.reason_code else None,
+            route=None,
+        )
+        placed = (src is not None and src.place) or (dst is not None and dst.place)
+        return RouteSet(
+            source_endpoint=src,
+            destination_endpoint=dst,
+            dataset_version=result.release_id,
+            items=[item],
+            n_alt_paths=0,
+        ), ({SourceId.DBIP_LITE} if placed else set())
+
+    if src is None or dst is None or result.confidence is None:
+        raise RuntimeError("Готовый маршрут без конечных точек или достоверности")
+    used: set[SourceId] = set()
+    items = []
+    for rank, variant in enumerate(result.variants, start=1):
+        route, sources = logical(result, variant, a, b, src, dst)
+        used |= sources
+        items.append(
+            RouteSetItem(
+                route_id=route.route_id,
+                kind="logical_observed",
+                status="ready",
+                rank=rank,
+                reason_code=None,
+                route=route,
+            )
+        )
+    return RouteSet(
+        source_endpoint=src,
+        destination_endpoint=dst,
+        dataset_version=result.release_id,
+        items=items,
+        n_alt_paths=0,
+    ), used
+
+
+def single_route(
+    result: RouteResult, variant: PathVariant, a: str, b: str
+) -> tuple[LogicalObserved, set[SourceId]]:
+    """Один вариант пути с конечными точками — ответ ``GET /v1/routes/{route_id}``."""
+    if result.source is None or result.destination is None:
+        raise RuntimeError("Готовый маршрут без конечных точек")
+    src = endpoint_out(result.source, result, is_source=True)
+    dst = endpoint_out(result.destination, result, is_source=False)
+    return logical(result, variant, a, b, src, dst)
+
+
+def route_meta(
+    request: Request,
+    result: RouteResult,
+    used: set[SourceId],
+    *,
+    superseded_route_id: str | None = None,
+) -> Meta:
+    """``meta`` маршрута: ``data_as_of`` — самый старый дамп каждого источника значений."""
+    return build_meta(
+        request,
+        release=result.release_id,
+        used=used,
+        data_as_of=source_data_as_of(result, used),
+        superseded_route_id=superseded_route_id,
+    )
+
+
+def endpoint_out(endpoint: Endpoint, result: RouteResult, *, is_source: bool) -> EndpointOut:
+    """Конечная точка: запрошенное, во что разрешено, подстановка (для A), место по geo-IP."""
+    c = classify(endpoint.requested)
+    if is_source:
+        effective = EffectiveEndpoint(
+            type=c.kind if c.kind in ("asn", "ip", "prefix") else "asn",
+            asn=endpoint.asn,
+            prefix=c.value if c.kind == "prefix" else None,
+            ip=c.value if c.kind == "ip" else None,
+        )
+    else:
+        effective = EffectiveEndpoint(
+            type="ip" if c.kind == "ip" else "prefix",
+            asn=result.destination_origin,
+            prefix=endpoint.effective,
+            ip=c.value if c.kind == "ip" else None,
+        )
+    method = "asn" if endpoint.resolution_method == "asn" else "lpm"
+    substitution = None
+    if is_source and result.substitution is not None:
+        s = result.substitution
+        vantage = None
+        if s.level is SubstitutionLevel.S0:
+            vantage = AsnRef(type="asn", asn=s.from_asn)
+        elif s.via_asns:
+            vantage = AsnRef(type="asn", asn=s.via_asns[0])
+        substitution = SubstitutionOut(
+            level=s.level.value,
+            method=s.method,
+            vantage=vantage,
+            banner=_BANNER.get(s.level),
+        )
+    point = result.source_position if is_source else result.destination_position
+    place = None
+    if point is not None:
+        place = EndpointPlace(
+            lon=point.lon,
+            lat=point.lat,
+            city=point.city,
+            country_code=point.country_code,
+            geo_source="dbip_lite",
+            note="geo_ip_not_verified",
+        )
+    return EndpointOut(
+        requested=endpoint.requested,
+        effective=effective,
+        resolution_method=method,
+        substitution=substitution,
+        place=place,
+    )
+
+
+def logical(
+    result: RouteResult,
+    v: PathVariant,
+    a: str,
+    b: str,
+    src: EndpointOut,
+    dst: EndpointOut,
+) -> tuple[LogicalObserved, set[SourceId]]:
+    """Один путь RouteSet: узлы, provenance, confidence, репрезентативность."""
+    if result.confidence is None or result.representativeness is None:
+        raise RuntimeError("Готовый маршрут без достоверности")
+    level = result.representativeness.level
+    sources = variant_sources(v)
+    nodes, segments = _path(result, v, level)
+    if any(n.name or n.registration_cc for n in nodes):
+        sources.add(SourceId.IPTOASN)
+    if any(n.pos for n in nodes) or src.place or dst.place:
+        sources.add(SourceId.DBIP_LITE)
+    # У общего хвоста S4 одной точки наблюдения нет: collector и peer_asn — null.
+    first = v.peers[0] if v.peers and level is not SubstitutionLevel.S4 else None
+    observed = variant_observed_at(result, v)
+    method = result.substitution.method if result.substitution else "BGP_SELF"
+    route = LogicalObserved(
+        kind="logical_observed",
+        route_id=make_route_id(a, b, element_key(level, v), result.release_id),
+        granularity="as",
+        source_endpoint=src,
+        destination_endpoint=dst,
+        vantage_point=VantagePoint(
+            provider="bgp",
+            collector=first[0] if first else None,
+            peer_asn=first[1] if first else None,
+            observed_by=v.support,
+            level=level.value,
+            method=method,
+        ),
+        observed_at=observed,
+        valid_as_of=observed,
+        direction="a_to_b",
+        dst_prefix_matched=v.prefix,
+        path=PathOut(nodes=nodes, segments=segments),
+        provenance=[
+            Provenance(
+                source_id=s.value,
+                dataset_version=str(result.release_id),
+                license_code=SOURCES[s].license_code,
+            )
+            for s in sorted(sources)
+        ],
+        confidence=ConfidenceOut(
+            level=result.confidence.level.label,
+            observation_level=result.confidence.observation_level.label,
+            weakest=None,
+            coverage=result.confidence.coverage,
+            basis=[BasisOut(code=x.code, effect=x.effect) for x in result.confidence.basis],
+        ),
+        representativeness=RepresentativenessOut(
+            level=level.value,
+            substituted_from=(
+                AsnRef(type="asn", asn=result.representativeness.substituted_from)
+                if result.representativeness.substituted_from is not None
+                else None
+            ),
+            cap=result.representativeness.cap.label if result.representativeness.cap else None,
+        ),
+        final_level=result.confidence.level.label,
+        evidence_class="observed_at_peer",
+        flags=FlagsOut(
+            flow_stable=None,
+            prepending_removed=v.prepending_removed,
+            as_set_present=v.as_set_present,
+        ),
+    )
+    return route, sources
+
+
+def _path(
+    result: RouteResult, v: PathVariant, level: SubstitutionLevel
+) -> tuple[list[PathNode], list[PathSegment]]:
+    """Узлы и сегменты: S2 начинается с A и присоединения A→U, S3/S4 — с точки наблюдения."""
+    chain = list(v.as_chain)
+    attachment = v.attachment is not None
+    if attachment and v.attachment is not None:
+        chain = [v.attachment[0], *chain]
+    starts_at_a = level in (SubstitutionLevel.S0, SubstitutionLevel.S1, SubstitutionLevel.S2)
+    nodes = []
+    for i, asn in enumerate(chain):
+        last = i == len(chain) - 1
+        if last:
+            role, pos = "origin", result.destination_position
+        elif i == 0:
+            role = "source" if starts_at_a else "vantage"
+            pos = result.source_position if starts_at_a else None
+        else:
+            role, pos = "transit", None
+        nodes.append(
+            _node(i, asn, role, pos, result.as_names.get(asn), result.as_countries.get(asn))
+        )
+    segments = [
+        PathSegment(
+            from_=i,
+            to=i + 1,
+            geometry_kind="attachment" if attachment and i == 0 else "schematic",
+        )
+        for i in range(len(chain) - 1)
+    ]
+    return nodes, segments
+
+
+def _node(
+    index: int, asn: int, role: str, pos: GeoPoint | None, name: str | None, cc: str | None
+) -> PathNode:
+    return PathNode(
+        index=index,
+        asn=asn,
+        name=name,
+        registration_cc=cc,
+        role=role,
+        pos=Position(lon=pos.lon, lat=pos.lat) if pos else None,
+        geo_precision="city" if pos else "none",
+        geo_source="dbip_lite" if pos else None,
+        anchor_kind="endpoint_geoip" if pos else None,
+        note="geo_ip_not_verified" if pos else None,
+    )

@@ -1,23 +1,18 @@
-"""CLI ``netscope`` — точки входа одного образа (05 §4.5).
+"""``netscope ingest`` — загрузка данных (BC1): RIB-дампы, набор путей, RIB-вид, справочники.
 
-Команды добавляются по мере шагов плана: загрузки данных и запрос маршрута
-появятся на шаге 0, воркеры — вместе с задачами procrastinate.
+Каждая загрузка доступна как CLI-команда (05 §4.5); воркер по расписанию вызовет те же
+функции ``ingest.public``.
 """
 
-import asyncio
 import resource
 import time
 from pathlib import Path
 
 import typer
-import uvicorn
-from alembic import command as alembic_command
-from alembic.config import Config as AlembicConfig
 from pydantic import TypeAdapter
 
-from netscope import __version__
 from netscope.common.config import get_settings
-from netscope.common.db import DatabaseInfo, connect, probe_database, psycopg_conninfo
+from netscope.common.db import psycopg_conninfo
 from netscope.ingest.public import (
     PeerStats,
     build_rib,
@@ -29,74 +24,12 @@ from netscope.ingest.public import (
     prune_mrt_cache,
     select_path_sessions,
 )
-from netscope.routes.public import RouteResult, find_logical_route
-from netscope.routing.public import (
-    OriginReport,
-    PathFlag,
-    PathLookup,
-    lookup_paths,
-    refresh_current_prefix_origin,
-)
-
-# backend/alembic.ini — рядом с пакетом netscope.
-_ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
-
-app = typer.Typer(
-    help="NetScope — Interactive Internet Infrastructure & Network Route Analysis Platform.",
-    no_args_is_help=True,
-)
-
-
-@app.command()
-def version() -> None:
-    """Печатает версию NetScope."""
-    typer.echo(__version__)
-
-
-@app.command()
-def api(
-    host: str = typer.Option("127.0.0.1", help="Адрес, на котором слушает API."),
-    port: int = typer.Option(8000, help="Порт API."),
-    reload: bool = typer.Option(False, help="Перезапуск при изменении кода (только dev)."),
-) -> None:
-    """Запускает HTTP API (runtime-роль ``api``)."""
-    uvicorn.run(
-        "netscope.app.api.main:create_app",
-        factory=True,
-        host=host,
-        port=port,
-        reload=reload,
-    )
-
-
-@app.command("db-check")
-def db_check() -> None:
-    """Проверяет связь с PostgreSQL и печатает версии сервера и PostGIS."""
-    info = asyncio.run(_probe())
-    postgis = info.postgis_version or "не установлен"
-    typer.echo(f"PostgreSQL {info.server_version}; PostGIS {postgis}")
-
-
-@app.command()
-def migrate() -> None:
-    """Применяет миграции схемы БД (``alembic upgrade head``)."""
-    alembic_command.upgrade(AlembicConfig(str(_ALEMBIC_INI)), "head")
-    typer.echo("Миграции применены")
-
-
-async def _probe() -> DatabaseInfo:
-    """Открывает соединение, проверяет БД и закрывает его."""
-    async with await connect(get_settings()) as conn:
-        return await probe_database(conn)
-
-
-# ---------- netscope ingest: загрузка данных (BC1) ----------
+from netscope.routing.public import OriginReport, refresh_current_prefix_origin
 
 ingest_app = typer.Typer(
     help="Загрузка данных: RIB-дампы RIS и RouteViews, статистика сессий, набор путей.",
     no_args_is_help=True,
 )
-app.add_typer(ingest_app, name="ingest")
 
 # Коллекторы по умолчанию: RIS multihop (rrc00) и RouteViews для IPv4 и IPv6, плюс
 # региональные коллекторы RIS — разнообразие точек наблюдения поднимает охват S0–S3
@@ -271,113 +204,6 @@ def reference_cmd(
         typer.echo(
             f"{r.source:10} {r.version:28} строк {r.rows:>10,}  {r.seconds:5.0f} с  {r.path}"
         )
-
-
-# ---------- netscope routing: запросы к RIB-виду (BC3) ----------
-
-routing_app = typer.Typer(
-    help="Запросы к RIB-виду: наблюдаемые пути к адресу.", no_args_is_help=True
-)
-app.add_typer(routing_app, name="routing")
-
-
-@routing_app.command("lookup")
-def lookup(target: str = typer.Argument(..., help="IP-адрес или префикс B.")) -> None:
-    """Показывает наблюдаемые пути всех сессий набора путей к адресу B (08 §5.4)."""
-    result = asyncio.run(_lookup(target))
-    typer.echo(
-        f"B = {result.target}; версия v{result.table_suffix}; "
-        f"покрывающие префиксы: {', '.join(result.covering_prefixes) or 'нет'}; "
-        f"путей {len(result.paths)}; БД {result.seconds_db * 1000:.1f} мс"
-    )
-    for p in sorted(result.paths, key=lambda x: (x.afi, x.collector, x.peer_asn)):
-        marks = ",".join(f.name.lower() for f in PathFlag if f in p.flags and f.name)
-        path = " ".join(map(str, p.asns)) + (
-            f" {{{','.join(map(str, p.as_set))}}}" if p.as_set else ""
-        )
-        typer.echo(
-            f"  {p.collector:13} AS{p.peer_asn:<8} {p.prefix:20} {path}"
-            + (f"  [{marks}]" if marks else "")
-        )
-
-
-# ---------- netscope routes: маршруты A→B (BC6) ----------
-
-routes_app = typer.Typer(
-    help="Маршруты A→B: логический путь с подстановкой S0–S4.", no_args_is_help=True
-)
-app.add_typer(routes_app, name="routes")
-
-
-@routes_app.command("path")
-def route_path(
-    source: str = typer.Argument(..., help="Точка A: IP, префикс или ASN (AS15169)."),
-    destination: str = typer.Argument(..., help="Точка B: IP или префикс."),
-) -> None:
-    """Логический путь A→B (logical_observed): подстановка S0–S4 и достоверность."""
-    result = asyncio.run(_route(source, destination))
-    typer.echo(_format_route(result, source, destination))
-
-
-async def _lookup(target: str) -> PathLookup:
-    """Пути к B на отдельном соединении (вне пула API)."""
-    async with await connect(get_settings()) as conn:
-        return await lookup_paths(conn, target)
-
-
-async def _route(source: str, destination: str) -> RouteResult:
-    """Маршрут A→B на отдельном соединении (вне пула API)."""
-    async with await connect(get_settings()) as conn:
-        return await find_logical_route(conn, source, destination)
-
-
-def _format_route(r: RouteResult, source: str, destination: str) -> str:
-    """Текстовое представление маршрута для консоли (ввод — если точка не разрешена)."""
-    age = (
-        f"данные на {r.data_as_of:%Y-%m-%d %H:%M} UTC"
-        if r.data_as_of
-        else "возраст данных неизвестен"
-    )
-    src = f"{r.source.requested} → {r.source.effective}" if r.source else source
-    dst = f"{r.destination.requested} → {r.destination.effective}" if r.destination else destination
-    lines = [f"A: {src}   B: {dst}   ({r.kind}; {age}; БД {r.seconds_db * 1000:.1f} мс)"]
-    if r.status == "unavailable":
-        lines.append(f"Недоступно: {r.reason_code} — {r.message}")
-        return "\n".join(lines)
-    if r.substitution:
-        s = r.substitution
-        via = ", ".join(f"AS{a}" for a in s.via_asns) or "—"
-        lines.append(f"Подстановка: {s.level} {s.method}; наблюдение через {via}")
-        if s.banner:
-            lines.append(f"  ⚠ {s.banner}")
-    if r.confidence and r.representativeness:
-        c, rep = r.confidence, r.representativeness
-        cap = rep.cap.label if rep.cap is not None else "нет"
-        basis = ", ".join(f"{b.code}({b.effect})" for b in c.basis) or "—"
-        lines.append(
-            f"Достоверность: {c.level.label} (наблюдение {c.observation_level.label}, "
-            f"потолок репрезентативности {cap}); основания: {basis}"
-        )
-    for i, v in enumerate(r.variants, 1):
-        chain = " → ".join(_as_label(a, r.as_names) for a in v.as_chain)
-        if v.attachment:
-            chain = f"{_as_label(v.attachment[0], r.as_names)} ⇢ {chain}"
-        if v.vantages:
-            seen = f"видели {v.support}: {', '.join(v.vantages[:3])}"
-        elif v.support:
-            seen = f"общий хвост у {v.support} peer'ов"
-        else:
-            seen = "A и B в одной AS: межсетевого пути нет"
-        lines.append(f"  {i}. {chain}   [{v.prefix}; {seen}]")
-    if r.message:
-        lines.append(f"  ({r.message})")
-    return "\n".join(lines)
-
-
-def _as_label(asn: int, names: dict[int, str]) -> str:
-    """``AS15169 (GOOGLE)`` — короткий идентификатор: первое слово описания iptoasn."""
-    name = (names.get(asn) or "").split()
-    return f"AS{asn} ({name[0][:24]})" if name else f"AS{asn}"
 
 
 def _peak_rss_mb() -> float:
