@@ -8,10 +8,11 @@ import './app/tokens.css';
 import { I18nProvider } from '@lingui/react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { App } from './app/App';
+import { router } from './app/router';
 import { activate, i18n, initialLocale } from './i18n/i18n';
 
 void activate(initialLocale());
@@ -27,7 +28,7 @@ createRoot(root).render(
   <StrictMode>
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <App />
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </I18nProvider>
   </StrictMode>,

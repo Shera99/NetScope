@@ -11,6 +11,15 @@
 - ``lookup_as``, ``search_as_names`` — AS по номеру и по имени (поиск, 07 §11.1).
 """
 
+from netscope.routing._internal.as_profile import (
+    AsPositionInfo,
+    Neighbor,
+    as_neighbor_count,
+    as_neighbors,
+    as_position,
+    current_release,
+    path_set_size,
+)
 from netscope.routing._internal.as_registry import (
     AsMatch,
     AsRecord,
@@ -28,6 +37,15 @@ from netscope.routing._internal.lookup import (
     normalize_target,
     open_rib,
     pin_rib,
+)
+from netscope.routing._internal.prefix_origin import (
+    OriginReport,
+    PrefixMatch,
+    PrefixOrigin,
+    as_prefix_stats,
+    as_prefixes,
+    lpm,
+    refresh_current_prefix_origin,
 )
 from netscope.routing._internal.rib_store import (
     PathSession,
@@ -50,12 +68,17 @@ __all__ = [
     "MIN_EDGE_PEERS",
     "AsInfo",
     "AsMatch",
+    "AsPositionInfo",
     "AsRecord",
     "DataRebuildingError",
+    "Neighbor",
+    "OriginReport",
     "PathFlag",
     "PathLookup",
     "PathSession",
     "PeerPath",
+    "PrefixMatch",
+    "PrefixOrigin",
     "RawPeerPath",
     "RawRibRow",
     "RibBuildReport",
@@ -65,13 +88,22 @@ __all__ = [
     "SanitizedPath",
     "TopologyAccumulator",
     "TopologyReport",
+    "as_neighbor_count",
+    "as_neighbors",
+    "as_position",
+    "as_prefix_stats",
+    "as_prefixes",
     "build_rib_version",
+    "current_release",
     "lookup_as",
     "lookup_paths",
+    "lpm",
     "normalize_target",
     "open_rib",
+    "path_set_size",
     "pin_rib",
     "publish_topology",
+    "refresh_current_prefix_origin",
     "replace_as_registry",
     "sanitize_path",
     "search_as_names",

@@ -1,17 +1,20 @@
-// Экран маршрута A→B по утверждённому дизайну (09 §7, §10): поиск, карта с глобусом
-// и 2D, фокус на выбранном маршруте, панель с карточкой. Строки — английские, как в
-// плане 1a; перевод через Lingui подключается отдельной задачей.
+// Оболочка экрана по утверждённому дизайну (09 §7, §10): поиск, карта с глобусом и 2D,
+// фокус на выбранном маршруте; в панели — маршрут или карточка AS, префикса, IP (Inspector).
+// Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import type { MapHandle } from '../map/MapView';
+import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
 import { shortAsName } from '../routes/format';
 import { useRouteDrawing, type VisibleRoute } from '../routes/useRouteDrawing';
 import { useRouteById, useRouteSet } from '../routes/useRouteSet';
 import { SearchBar } from '../search/SearchBar';
+import { useRouteView } from '../state/routeView';
 import styles from './App.module.css';
 import { useUrlState } from './useUrlState';
 
@@ -27,22 +30,12 @@ export function App() {
   const spec = !url.r && url.a && url.b ? { a: url.a, b: url.b } : null;
   const query = useRouteSet(spec);
   const byId = useRouteById(url.r || null);
-  const [selected, setSelected] = useState(0);
-  const [showAll, setShowAll] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const params = useParams({ strict: false });
   const mapRef = useRef<MapHandle>(null);
   // На телефоне атрибуция свёрнута в кнопку «©» (09 §10.1, доступна в одно касание).
   const [compact] = useState(() => window.matchMedia('(width < 768px)').matches);
-  const specKey = `${url.a}|${url.b}|${url.r}`;
-
-  // Новая пара A→B — выбор и раскрытия сбрасываются (подстройка состояния во время рендера).
-  const [viewKey, setViewKey] = useState(specKey);
-  if (viewKey !== specKey) {
-    setViewKey(specKey);
-    setSelected(0);
-    setShowAll(false);
-    setRevealed(false);
-  }
+  // Выбор варианта и раскрытия привязаны к паре A→B (Zustand): у новой пары — по умолчанию.
+  const { selected, showAll, revealed, select, toggleAll, reveal } = useRouteView(`${url.a}|${url.b}|${url.r}`);
 
   const items = useMemo<RouteSetItem[]>(() => {
     if (url.r) {
@@ -83,9 +76,9 @@ export function App() {
   const shownA = url.r ? (first?.source_endpoint.requested ?? '') : url.a;
   const shownB = url.r ? (first?.destination_endpoint.requested ?? '') : url.b;
   const copyLink = (routeId: string) => {
-    const params = new URLSearchParams({ r: routeId });
-    if (url.proj === 'mercator') params.set('proj', '2d');
-    void navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?${params.toString()}`);
+    const link = new URLSearchParams({ r: routeId });
+    if (url.proj === 'mercator') link.set('proj', '2d');
+    void navigator.clipboard.writeText(`${window.location.origin}/?${link.toString()}`);
   };
 
   return (
@@ -105,7 +98,7 @@ export function App() {
           hintA={hintA}
           hintB={hintB}
           onSubmit={(a, b) => {
-            setUrl({ a, b, r: '' });
+            setUrl({ a, b, r: '', home: true });
           }}
         />
       </header>
@@ -123,7 +116,7 @@ export function App() {
                   ? t`All ${String(ready.length)} routes shown`
                   : `${t`Route ${String(selected + 1)} in focus`} · ${plural(hidden, { one: '# other route hidden', other: '# other routes hidden' })}`}
               </span>
-              <button type="button" onClick={() => { setShowAll(!showAll); }}>
+              <button type="button" onClick={toggleAll}>
                 {showAll ? t`Focus` : t`Show all`}
               </button>
             </div>
@@ -182,22 +175,38 @@ export function App() {
           </details>
         </main>
 
-        <section className={styles.panel} aria-label={t`Routes`}>
-          <RoutePanel
-            state={panelState}
-            selected={selected}
-            showAll={showAll}
-            revealed={revealed}
-            b={shownB}
-            onSelect={(i) => {
-              setSelected(i);
-              setShowAll(false);
-            }}
-            onReveal={() => { setRevealed(true); }}
-            onPick={(a, b) => { setUrl({ a, b, r: '' }); }}
-            onRetry={() => { void active.refetch(); }}
-            onCopyLink={copyLink}
-          />
+        <section className={styles.panel} aria-label={params.asn || params.ip ? t`Details` : t`Routes`}>
+          {params.asn ? (
+            <AsCardPanel
+              key={params.asn}
+              asn={Number(params.asn)}
+              hasRoute={Boolean(spec ?? url.r)}
+              onUseAsA={(a) => { setUrl({ a, r: '', home: true }); }}
+              onRouteTo={(b) => { setUrl({ b, r: '', home: true }); }}
+            />
+          ) : params.ip ? (
+            <AddressCardPanel
+              key={`${params.ip}/${params.len ?? ''}`}
+              ip={params.ip}
+              len={params.len ?? null}
+              hasRoute={Boolean(spec ?? url.r)}
+              onUseAsA={(a) => { setUrl({ a, r: '', home: true }); }}
+              onRouteTo={(b) => { setUrl({ b, r: '', home: true }); }}
+            />
+          ) : (
+            <RoutePanel
+              state={panelState}
+              selected={selected}
+              showAll={showAll}
+              revealed={revealed}
+              b={shownB}
+              onSelect={select}
+              onReveal={reveal}
+              onPick={(a, b) => { setUrl({ a, b, r: '', home: true }); }}
+              onRetry={() => { void active.refetch(); }}
+              onCopyLink={copyLink}
+            />
+          )}
         </section>
       </div>
     </div>

@@ -881,6 +881,7 @@ CREATE INDEX prefix_origin_cur ON routing.prefix_origin (prefix_id) WHERE upper_
 CREATE INDEX ON routing.prefix_origin (origin_asn) WHERE upper_inf(valid);
 ```
 
+- **Реализовано 2026-12-16 (миграция 0006):** вместо `open_run_id`/`close_run_id` — `open_version`/`close_version` (`sources.dataset_version`), как у `as_adjacency`: журнала `ingest_run` пока нет. Дифф пишет `routing` в конце сборки версии RIB-вида (`refresh_prefix_origin`), момент интервала — последний дамп версии; на 60 сессиях — 1,51 млн пар, ≈ 3 мин. Догрузка по текущей версии — `netscope ingest build-origins`.
 - **Владение (S5-34).** Таблица принадлежит BC3 (её пишет диф ingest). BC7 владеет `watchlist`, `path_epoch` и логикой диффа и читает интервалы через интерфейс BC3.
 - **Тип `tstzrange`, а не `daterange` (S5-60, утверждено):** разрешение `prefix_origin` — 8 ч (набор путей, D-12, FR-11), сутки его не передают. Для `as_adjacency` (24 ч) — `daterange`.
 - **`btree_gist` — только по `prefix_id bigint` и `tstzrange` (S5-26).** Запрет по `inet`/`cidr` сохраняется (блокер `pg_upgrade` `[V]`); расширение входит в кастомный образ PG ([10](10-infrastructure-devops.md)).

@@ -3,6 +3,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 
 import type { LogicalObserved, Meta } from '../api/client';
 import { slotColor } from '../routes/drawing';
@@ -143,7 +144,9 @@ export function RouteCard({ route, slot, meta, hiddenSpeculative, onReveal, onCo
                 <span className={end ? styles.numEnd : styles.num} style={end ? undefined : { background: slotColor(slot) }}>
                   {i + 1}
                 </span>
-                <span className={styles.mono}>AS{node.asn}</span>
+                <Link to="/as/$asn" params={{ asn: String(node.asn) }} search={(prev) => prev} className={styles.inlineLink}>
+                  AS{node.asn}
+                </Link>
                 <span className={styles.asName}>{shortAsName(node.name)}</span>
                 <span className={styles.muted}>{[node.registration_cc, roles[node.role]].filter(Boolean).join(' · ')}</span>
               </li>

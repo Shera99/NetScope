@@ -30,7 +30,12 @@ from netscope.ingest.public import (
     select_path_sessions,
 )
 from netscope.routes.public import RouteResult, find_logical_route
-from netscope.routing.public import PathFlag, lookup_paths
+from netscope.routing.public import (
+    OriginReport,
+    PathFlag,
+    lookup_paths,
+    refresh_current_prefix_origin,
+)
 
 # backend/alembic.ini — рядом с пакетом netscope.
 _ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
@@ -217,6 +222,22 @@ def build_rib_cmd(
         f"всего {report.seconds_total:.0f} с\n"
         f"  размер версии {report.bytes_total / 2**30:.2f} ГБ; "
         f"пик памяти процесса {_peak_rss_mb():.0f} МБ"
+    )
+    if report.origins:
+        _echo_origins(report.origins)
+
+
+@ingest_app.command("build-origins")
+def build_origins_cmd() -> None:
+    """Интервалы prefix → origin по текущей версии RIB-вида (догрузка, 06 §8.2)."""
+    report = refresh_current_prefix_origin(psycopg_conninfo(get_settings()))
+    _echo_origins(report)
+
+
+def _echo_origins(report: OriginReport) -> None:
+    typer.echo(
+        f"  prefix_origin: пар {report.pairs:,}; открыто {report.opened:,}, "
+        f"закрыто {report.closed:,}, без изменений {report.kept:,}"
     )
 
 

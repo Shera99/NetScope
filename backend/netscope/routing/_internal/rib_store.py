@@ -31,6 +31,7 @@ from psycopg import Connection, sql
 from psycopg.types.json import Jsonb
 
 from netscope.common.db import required_row
+from netscope.routing._internal.prefix_origin import OriginReport, refresh_prefix_origin
 from netscope.routing._internal.sanitize import PathFlag, sanitize_path
 from netscope.sources.public import (
     SourceId,
@@ -98,6 +99,7 @@ class RibBuildReport:
     seconds_total: float
     bytes_total: int
     edge_count: int
+    origins: OriginReport | None = None
 
 
 @dataclass(slots=True)
@@ -169,6 +171,8 @@ def build_rib_version(
             raise
         _drop_old_versions(conn, current_suffix=suffix)
         bytes_total = _version_bytes(conn, suffix)
+        # Интервалы origin (06 §8.2): дифф по новой версии на момент последнего дампа.
+        origins = refresh_prefix_origin(conn, suffix, dv_id, max(i.dump_time for i in inputs))
     return RibBuildReport(
         dataset_version_id=dv_id,
         table_suffix=suffix,
@@ -183,6 +187,7 @@ def build_rib_version(
         seconds_total=time.monotonic() - started,
         bytes_total=bytes_total,
         edge_count=stats.edges,
+        origins=origins,
     )
 
 

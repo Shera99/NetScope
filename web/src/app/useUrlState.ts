@@ -1,9 +1,10 @@
-// Состояние экрана в URL: точки A и B, маршрут по route_id и проекция карты —
-// ссылкой можно поделиться (09 §4.2).
-// TanStack Router придёт со вторым экраном (карточки AS/префикса/IP); пока хватает URLSearchParams.
-import { useCallback, useEffect, useState } from 'react';
+// Состояние экрана в URL (09 §4.2): точки A и B, маршрут по route_id и проекция карты.
+// Поверх TanStack Router: ссылкой можно поделиться, «назад» работает.
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useCallback } from 'react';
 
 import type { Projection } from '../map/types';
+import type { AppSearch } from './router';
 
 export interface UrlState {
   a: string;
@@ -13,46 +14,43 @@ export interface UrlState {
   proj: Projection;
 }
 
-function read(): UrlState {
-  const params = new URLSearchParams(window.location.search);
-  return {
-    a: params.get('a') ?? '',
-    b: params.get('b') ?? '',
-    r: params.get('r') ?? '',
-    proj: params.get('proj') === '2d' ? 'mercator' : 'globe',
+export interface UrlPatch extends Partial<UrlState> {
+  /** Вернуться на карту маршрута (закрыть карточку). */
+  home?: boolean;
+}
+
+export function applyPatch(prev: AppSearch, patch: UrlPatch): AppSearch {
+  const merged = {
+    a: patch.a ?? prev.a,
+    b: patch.b ?? prev.b,
+    r: patch.r ?? prev.r,
+    proj: patch.proj === undefined ? prev.proj : patch.proj === 'mercator' ? '2d' : undefined,
+    lang: prev.lang,
   };
+  // Пустые значения в URL не пишутся.
+  const next: AppSearch = {};
+  if (merged.a) next.a = merged.a;
+  if (merged.b) next.b = merged.b;
+  if (merged.r) next.r = merged.r;
+  if (merged.proj) next.proj = merged.proj;
+  if (merged.lang) next.lang = merged.lang;
+  return next;
 }
 
-function write(state: UrlState): void {
-  const params = new URLSearchParams();
-  if (state.a) params.set('a', state.a);
-  if (state.b) params.set('b', state.b);
-  if (state.r) params.set('r', state.r);
-  if (state.proj === 'mercator') params.set('proj', '2d');
-  const query = params.toString();
-  window.history.pushState(null, '', query ? `?${query}` : window.location.pathname);
-}
-
-export function useUrlState(): [UrlState, (patch: Partial<UrlState>) => void] {
-  const [state, setState] = useState<UrlState>(read);
-
-  useEffect(() => {
-    const onPop = () => {
-      setState(read());
-    };
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-    };
-  }, []);
-
-  const update = useCallback((patch: Partial<UrlState>) => {
-    setState((prev) => {
-      const next = { ...prev, ...patch };
-      write(next);
-      return next;
-    });
-  }, []);
-
+export function useUrlState(): [UrlState, (patch: UrlPatch) => void] {
+  const search = useSearch({ from: '__root__' });
+  const navigate = useNavigate();
+  const state: UrlState = {
+    a: search.a ?? '',
+    b: search.b ?? '',
+    r: search.r ?? '',
+    proj: search.proj === '2d' ? 'mercator' : 'globe',
+  };
+  const update = useCallback(
+    (patch: UrlPatch) => {
+      void navigate({ to: patch.home ? '/' : '.', search: (prev: AppSearch) => applyPatch(prev, patch) });
+    },
+    [navigate],
+  );
   return [state, update];
 }

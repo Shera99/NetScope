@@ -54,3 +54,10 @@ def test_unknown_collector_rejected(name: str) -> None:
     """Имя коллектора попадает в URL и путь кеша, поэтому проверяется строго."""
     with pytest.raises(ValueError, match="Неизвестный коллектор"):
         get_collector(name)
+
+
+def test_public_names_are_english() -> None:
+    """Имя источника в API (meta.sources[].name) задано и без кириллицы: текст API — английский."""
+    for source in SOURCES.values():
+        assert source.public_name
+        assert not any("а" <= ch.lower() <= "я" for ch in source.public_name)

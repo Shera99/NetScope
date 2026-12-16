@@ -113,7 +113,7 @@ def get_search(
         sources=[
             SourceRef(
                 id=s.value,
-                name=SOURCES[s].title,
+                name=SOURCES[s].public_name,
                 license_code=SOURCES[s].license_code,
                 url=SOURCES[s].home_url,
             )

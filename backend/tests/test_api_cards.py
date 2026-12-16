@@ -1,0 +1,114 @@
+"""Контракт карточек AS, префикса и IP (07 §11.3–11.4)."""
+
+from collections.abc import Iterator
+from datetime import date
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
+from test_api_routes import INPUTS, SESSIONS, T0, _client, _problem, _rows
+
+from netscope.routing.public import AsRecord, build_rib_version, replace_as_registry
+
+
+@pytest.fixture
+def api(migrated_db: str) -> Iterator[TestClient]:
+    """API на тестовой базе: RIB-вид с prefix_origin, реестр AS и одно ребро топологии."""
+    build_rib_version(migrated_db, SESSIONS, INPUTS, _rows, T0)
+    replace_as_registry(
+        migrated_db,
+        [
+            AsRecord(3356, "LEVEL3 - Level 3 Parent, LLC", "US"),
+            AsRecord(15169, "GOOGLE - Google LLC", "US"),
+        ],
+        "test",
+        T0,
+    )
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO routing.as_adjacency (asn_a, asn_b, valid, n_collectors, n_peers, "
+            "first_seen, last_seen, position_stats, open_version) "
+            "VALUES (3356, 15169, daterange(%s, NULL), 2, 5, %s, %s, %s, 1)",
+            (
+                date(2026, 12, 15),
+                date(2026, 12, 15),
+                date(2026, 12, 15),
+                Jsonb({"a_left_of_b": 9, "b_left_of_a": 0, "n_peers": 5, "n_collectors": 2}),
+            ),
+        )
+        conn.execute(
+            "INSERT INTO routing.as_position (asn, n_transit, n_origin, transit_degree, "
+            "dataset_version_id) VALUES (3356, 120, 4, 2, 1)"
+        )
+    with _client(migrated_db) as client:
+        yield client
+
+
+@pytest.mark.integration
+def test_as_card(api: TestClient) -> None:
+    """Имя и страна, роль, видимость, счётчики; rel_type всегда null (C-03)."""
+    r = api.get("/v1/asns/3356")
+    assert r.status_code == 200
+    card = r.json()["data"]
+    assert card["name"] == {"value": "LEVEL3 - Level 3 Parent, LLC", "source_id": "iptoasn"}
+    assert card["country"] == "US"
+    assert card["observed_role"]["is_stub"] is False
+    assert card["observed_role"]["transit_degree"] == 2
+    assert card["counts"] == {"neighbors": 1, "prefixes_v4": 1, "prefixes_v6": 0}
+    assert card["visibility"]["peers_total"] == 2
+    assert card["rel_type"] is None
+    assert r.headers["Cloudflare-CDN-Cache-Control"].startswith("max-age=300")
+
+
+@pytest.mark.integration
+def test_as_card_not_observed(api: TestClient) -> None:
+    """AS нет ни в реестре, ни в наблюдениях — 404; неверный номер — 422."""
+    _problem(api.get("/v1/asns/64999"), 404, "NOT_FOUND")
+    _problem(api.get("/v1/asns/0"), 422, "VALIDATION_ERROR")
+
+
+@pytest.mark.integration
+def test_as_neighbors_and_prefixes(api: TestClient) -> None:
+    """Соседи с position_stats (сосед справа — не upstream); префиксы AS."""
+    neighbors = api.get("/v1/asns/15169/neighbors").json()["data"]
+    item = neighbors["items"][0]
+    assert item["asn"] == 3356
+    assert item["upstream_candidate"] is True  # 3356 стоял левее 15169
+    assert item["position_stats"] == {
+        "a_left_of_b": 0,
+        "b_left_of_a": 9,
+        "n_peers": 5,
+        "n_collectors": 2,
+    }
+    assert (
+        api.get("/v1/asns/3356/neighbors").json()["data"]["items"][0]["upstream_candidate"] is False
+    )
+    prefixes = api.get("/v1/asns/15169/prefixes").json()["data"]
+    assert [p["prefix"] for p in prefixes["items"]] == ["8.8.8.0/24"]
+    assert prefixes["next_cursor"] is None
+    page = api.get("/v1/asns/15169/prefixes", params={"limit": 1}).json()["data"]
+    assert page["next_cursor"] is not None
+    second = api.get("/v1/asns/15169/prefixes", params={"limit": 1, "cursor": page["next_cursor"]})
+    assert second.json()["data"]["items"] == []
+    _problem(api.get("/v1/asns/15169/prefixes", params={"cursor": "junk"}), 422, "VALIDATION_ERROR")
+
+
+@pytest.mark.integration
+def test_ip_and_prefix_cards(api: TestClient) -> None:
+    """IP — покрывающий префикс и origin; префикс — exact; MOAS — несколько origin."""
+    ip = api.get("/v1/ips/8.8.8.8").json()["data"]
+    assert (ip["matched_prefix"], ip["match_type"], ip["ip_asn_source"]) == (
+        "8.8.8.0/24",
+        "covering",
+        "rib",
+    )
+    assert [o["asn"] for o in ip["origin_asns"]] == [15169]
+    exact = api.get("/v1/prefixes/8.8.8.0/24").json()["data"]
+    assert exact["match_type"] == "exact"
+    moas = api.get("/v1/prefixes/9.9.9.0/24").json()["data"]
+    assert sorted(o["asn"] for o in moas["origin_asns"]) == [19281, 19282]
+    outside = api.get("/v1/ips/203.0.113.1")
+    assert outside.status_code == 200
+    assert outside.json()["data"]["matched_prefix"] is None
+    _problem(api.get("/v1/ips/not-an-ip"), 422, "VALIDATION_ERROR")

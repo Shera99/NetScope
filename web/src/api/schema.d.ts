@@ -25,6 +25,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/asns/{asn}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Карточка AS
+         * @description Карточка AS: имя и страна регистрации (iptoasn), роль в путях топологического
+         *     набора (транзит, stub, transit degree), видимость её префиксов, число соседей и
+         *     префиксов. Отношения AS и cone — Phase 2 (``rel_type`` всегда null). ``404`` — AS нет ни в
+         *     реестре, ни в наблюдениях. Фаза 1a.
+         */
+        get: operations["asn_get_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/asns/{asn}/neighbors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Соседи AS
+         * @description Соседи AS по топологическому набору: ``position_stats`` ребра и признак кандидата в
+         *     upstream (сосед хоть раз стоял ближе к точке наблюдения). Типов отношений нет (C-03).
+         *     Фаза 1a.
+         */
+        get: operations["asn_list_neighbors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/asns/{asn}/prefixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Префиксы AS
+         * @description Префиксы, у которых AS — текущий origin (``prefix_origin``), с числом сессий и
+         *     коллекторов, которые их видят. Сначала IPv4, затем IPv6. Фаза 1a.
+         */
+        get: operations["asn_list_prefixes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/prefixes/{network}/{length}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Карточка префикса
+         * @description Префикс двумя сегментами пути (S5-59): ``/v1/prefixes/8.8.8.0/24``,
+         *     ``/v1/prefixes/2001:db8::/32``. LPM по ``prefix_origin``: совпадение или самый
+         *     специфичный покрывающий префикс, его origin (MOAS — несколько) и видимость. Адрес вне
+         *     RIB — ``200`` с ``matched_prefix: null``. Фаза 1a.
+         */
+        get: operations["prefixes_get_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ips/{ip}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Карточка IP
+         * @description IP: покрывающий префикс и origin по RIB-виду (IP→AS по ``prefix_origin``) и место по
+         *     DB-IP Lite (город, не проверено). Hostname не принимается. Фаза 1a.
+         */
+        get: operations["ips_get_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes": {
         parameters: {
             query?: never;
@@ -80,6 +190,107 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AddressCard
+         * @description Карточка префикса или IP (07 §11.4): LPM, origin (MOAS — несколько), видимость.
+         */
+        AddressCard: {
+            /**
+             * Query
+             * @description Запрос: IP или префикс.
+             * @example 8.8.8.8
+             */
+            query: string;
+            /**
+             * Matched Prefix
+             * @description Самый специфичный покрывающий префикс; null — адрес не покрыт RIB.
+             * @example 8.8.8.0/24
+             */
+            matched_prefix: string | null;
+            /**
+             * Match Type
+             * @description exact — префикс совпал с запросом; covering — покрывающий.
+             * @example covering
+             */
+            match_type: ("exact" | "covering") | null;
+            /**
+             * Origin Asns
+             * @description Origin AS префикса.
+             */
+            origin_asns: components["schemas"]["OriginOut"][];
+            /** @description Видимость префикса. */
+            visibility: components["schemas"]["Visibility"];
+            /** @description ROV-статус (RPKI пока не подключён — null). */
+            rov: components["schemas"]["RovOut"] | null;
+            /**
+             * Ip Asn Source
+             * @description Откуда IP→AS: по RIB-виду (prefix_origin).
+             * @example rib
+             */
+            ip_asn_source: "rib" | null;
+            /** @description Место IP по geo-IP (только для IP). */
+            geo: components["schemas"]["GeoOut"] | null;
+            /** @description IXP по LAN-префиксу (после загрузки IX-F). */
+            ixp: components["schemas"]["IxpRef"] | null;
+        };
+        /**
+         * AsCard
+         * @description Карточка AS (07 §11.3).
+         */
+        AsCard: {
+            /**
+             * Asn
+             * @description Номер AS.
+             * @example 174
+             */
+            asn: number;
+            /** @description Имя AS (iptoasn). */
+            name: components["schemas"]["NameRef"] | null;
+            /**
+             * Country
+             * @description Страна регистрации (iptoasn): справочно, не место трафика.
+             * @example US
+             */
+            country: string | null;
+            /** @description Группа организаций RIR (пока null). */
+            org_group: components["schemas"]["OrgGroup"] | null;
+            /** @description Роль в путях. */
+            observed_role: components["schemas"]["ObservedRole"];
+            /** @description Видимость префиксов AS. */
+            visibility: components["schemas"]["Visibility"];
+            /** @description Соседи и префиксы. */
+            counts: components["schemas"]["AsCounts"];
+            /**
+             * Rel Type
+             * @description Тип отношения — Phase 2 (C-03); в MVP всегда null.
+             * @example null
+             */
+            rel_type: string | null;
+        };
+        /**
+         * AsCounts
+         * @description Счётчики карточки AS.
+         */
+        AsCounts: {
+            /**
+             * Neighbors
+             * @description Соседей в топологическом наборе.
+             * @example 6332
+             */
+            neighbors: number;
+            /**
+             * Prefixes V4
+             * @description IPv4-префиксов, которые AS анонсирует.
+             * @example 4543
+             */
+            prefixes_v4: number;
+            /**
+             * Prefixes V6
+             * @description IPv6-префиксов, которые AS анонсирует.
+             * @example 468
+             */
+            prefixes_v6: number;
+        };
         /**
          * AsnRef
          * @description Ссылка на автономную систему.
@@ -198,6 +409,36 @@ export interface components {
             basis: components["schemas"]["BasisOut"][];
         };
         /**
+         * EdgePositionStats
+         * @description ``position_stats`` ребра (a — AS карточки, b — сосед), 08 §3.5.
+         */
+        EdgePositionStats: {
+            /**
+             * A Left Of B
+             * @description Сколько раз AS карточки стояла ближе к peer'у.
+             * @example 5730
+             */
+            a_left_of_b: number;
+            /**
+             * B Left Of A
+             * @description Сколько раз сосед стоял ближе к peer'у.
+             * @example 7
+             */
+            b_left_of_a: number;
+            /**
+             * N Peers
+             * @description Сессий, видевших ребро.
+             * @example 222
+             */
+            n_peers: number;
+            /**
+             * N Collectors
+             * @description Коллекторов, видевших ребро.
+             * @example 11
+             */
+            n_collectors: number;
+        };
+        /**
          * EffectiveEndpoint
          * @description Во что разрешён ввод конечной точки.
          */
@@ -303,10 +544,46 @@ export interface components {
              */
             note: "geo_ip_not_verified";
         };
+        /** Envelope[AddressCard] */
+        Envelope_AddressCard_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["AddressCard"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[AsCard] */
+        Envelope_AsCard_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["AsCard"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
         /** Envelope[LogicalObserved] */
         Envelope_LogicalObserved_: {
             /** @description Полезная нагрузка. */
             data: components["schemas"]["LogicalObserved"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[NeighborsPage] */
+        Envelope_NeighborsPage_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["NeighborsPage"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[PrefixesPage] */
+        Envelope_PrefixesPage_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["PrefixesPage"];
             /** @description Метаданные ответа. */
             meta: components["schemas"]["Meta"];
             /** @description Ссылки. */
@@ -353,6 +630,63 @@ export interface components {
              * @example false
              */
             as_set_present: boolean;
+        };
+        /**
+         * GeoOut
+         * @description Место IP по geo-IP (DB-IP Lite) — не проверено.
+         */
+        GeoOut: {
+            /**
+             * Country
+             * @description Страна, ISO 3166-1 alpha-2.
+             * @example NL
+             */
+            country: string | null;
+            /**
+             * City
+             * @description Город.
+             * @example Amsterdam
+             */
+            city: string | null;
+            /**
+             * Geo Precision
+             * @description Точность.
+             * @example city
+             * @enum {string}
+             */
+            geo_precision: "city" | "country";
+            /**
+             * Source Id
+             * @description Источник.
+             * @example dbip_lite
+             * @constant
+             */
+            source_id: "dbip_lite";
+            /**
+             * Note
+             * @description Подпись «по geo-IP, не проверено».
+             * @example geo_ip_not_verified
+             * @constant
+             */
+            note: "geo_ip_not_verified";
+        };
+        /**
+         * IxpRef
+         * @description IXP, в LAN которого попадает адрес (после загрузки IX-F).
+         */
+        IxpRef: {
+            /**
+             * Id
+             * @description Идентификатор IXP.
+             * @example ixf_26
+             */
+            id: string;
+            /**
+             * Name
+             * @description Имя IXP.
+             * @example AMS-IX
+             */
+            name: string;
         };
         /**
          * Links
@@ -517,6 +851,187 @@ export interface components {
             attribution: components["schemas"]["AttributionRef"][];
         };
         /**
+         * NameRef
+         * @description Значение с источником.
+         */
+        NameRef: {
+            /**
+             * Value
+             * @description Значение.
+             * @example HURRICANE - Hurricane Electric LLC
+             */
+            value: string;
+            /**
+             * Source Id
+             * @description Источник значения.
+             * @example iptoasn
+             */
+            source_id: string;
+        };
+        /**
+         * NeighborOut
+         * @description Сосед AS.
+         */
+        NeighborOut: {
+            /**
+             * Asn
+             * @description Номер соседней AS.
+             * @example 8452
+             */
+            asn: number;
+            /**
+             * Name
+             * @description Имя AS (iptoasn).
+             * @example TE-AS - TE-AS
+             */
+            name: string | null;
+            /**
+             * Registration Cc
+             * @description Страна регистрации.
+             * @example EG
+             */
+            registration_cc: string | null;
+            /** @description Кто ближе к точке наблюдения. */
+            position_stats: components["schemas"]["EdgePositionStats"];
+            /**
+             * Upstream Candidate
+             * @description Сосед хоть раз стоял ближе к peer'у: кандидат в upstream (без типов связи).
+             * @example true
+             */
+            upstream_candidate: boolean;
+            /**
+             * Seen At Peers
+             * @description Сессий, видевших ребро.
+             * @example 222
+             */
+            seen_at_peers: number;
+        };
+        /**
+         * NeighborsPage
+         * @description Страница соседей AS, по ``seen_at_peers`` убыв.
+         */
+        NeighborsPage: {
+            /**
+             * Asn
+             * @description Номер AS карточки.
+             * @example 174
+             */
+            asn: number;
+            /**
+             * Items
+             * @description Соседи.
+             */
+            items: components["schemas"]["NeighborOut"][];
+            /**
+             * Next Cursor
+             * @description Курсор следующей страницы.
+             * @example c1.NTA
+             */
+            next_cursor: string | null;
+        };
+        /**
+         * ObservedRole
+         * @description Роль AS в путях топологического набора (08 §3.5).
+         */
+        ObservedRole: {
+            /**
+             * Is Stub
+             * @description Ни разу не была транзитом (n_transit = 0); null — AS нет в наборе.
+             * @example false
+             */
+            is_stub: boolean | null;
+            /**
+             * Transit Degree
+             * @description Различных соседей по обе стороны, когда AS — транзит.
+             * @example 6573
+             */
+            transit_degree: number | null;
+            /**
+             * N Transit
+             * @description Наблюдений на транзитной позиции.
+             * @example 2565307
+             */
+            n_transit: number | null;
+            /**
+             * N Origin
+             * @description Наблюдений как origin.
+             * @example 423
+             */
+            n_origin: number | null;
+        };
+        /**
+         * OrgGroup
+         * @description Группа организаций RIR (зарезервировано; в MVP не заполняется).
+         */
+        OrgGroup: {
+            /**
+             * Id
+             * @description Непрозрачный идентификатор группы.
+             * @example rir_ripe_org_8f3a
+             */
+            id: string;
+            /**
+             * Name
+             * @description Имя группы.
+             * @example null
+             */
+            name: string | null;
+            /**
+             * Member Count
+             * @description Сколько AS в группе.
+             * @example 2
+             */
+            member_count: number;
+        };
+        /**
+         * OriginOut
+         * @description Origin префикса.
+         */
+        OriginOut: {
+            /**
+             * Asn
+             * @description Номер AS.
+             * @example 15169
+             */
+            asn: number;
+            /**
+             * Name
+             * @description Имя AS (iptoasn).
+             * @example GOOGLE - Google LLC
+             */
+            name: string | null;
+            /**
+             * Peers Seen
+             * @description Сессий видят префикс с этим origin.
+             * @example 40
+             */
+            peers_seen: number;
+        };
+        /**
+         * OriginPrefixOut
+         * @description Префикс, который AS анонсирует.
+         */
+        OriginPrefixOut: {
+            /**
+             * Prefix
+             * @description Префикс.
+             * @example 2.58.4.0/22
+             */
+            prefix: string;
+            /**
+             * Peers Seen
+             * @description Сессий набора путей видят префикс.
+             * @example 40
+             */
+            peers_seen: number;
+            /**
+             * Collectors Seen
+             * @description Коллекторов видят префикс.
+             * @example 10
+             */
+            collectors_seen: number;
+        };
+        /**
          * PathNode
          * @description Узел логического пути: AS. Промежуточные узлы без географии (D-30).
          */
@@ -641,6 +1156,29 @@ export interface components {
              * @example 52.37
              */
             lat: number;
+        };
+        /**
+         * PrefixesPage
+         * @description Страница префиксов AS: сначала IPv4, затем IPv6.
+         */
+        PrefixesPage: {
+            /**
+             * Asn
+             * @description Номер AS карточки.
+             * @example 174
+             */
+            asn: number;
+            /**
+             * Items
+             * @description Префиксы.
+             */
+            items: components["schemas"]["OriginPrefixOut"][];
+            /**
+             * Next Cursor
+             * @description Курсор следующей страницы.
+             * @example null
+             */
+            next_cursor: string | null;
         };
         /**
          * Problem
@@ -875,6 +1413,31 @@ export interface components {
             route: components["schemas"]["LogicalObserved"] | null;
         };
         /**
+         * RovOut
+         * @description ROV-статус (RPKI) — информационно; источник подключается позже.
+         */
+        RovOut: {
+            /**
+             * Status
+             * @description Статус.
+             * @example valid
+             * @enum {string}
+             */
+            status: "valid" | "invalid" | "not_found";
+            /**
+             * Source Id
+             * @description Источник.
+             * @example rpki
+             */
+            source_id: string;
+            /**
+             * Informational
+             * @description Только для справки.
+             * @example true
+             */
+            informational: boolean;
+        };
+        /**
          * SearchResultOut
          * @description Найденный объект.
          */
@@ -1046,6 +1609,29 @@ export interface components {
             method: "BGP_SELF" | "OBSERVED_SUFFIX" | "NEIGHBOR_VIEW" | "NEAREST_PEER" | "COMMON_TAIL";
         };
         /**
+         * Visibility
+         * @description Сколько сессий набора путей видят объект.
+         */
+        Visibility: {
+            /**
+             * Peers Seen
+             * @description Наибольшее число сессий, видящих префикс (для AS — любой её префикс).
+             * @example 40
+             */
+            peers_seen: number | null;
+            /**
+             * Peers Total
+             * @description Сессий в наборе путей текущей версии RIB-вида.
+             * @example 60
+             */
+            peers_total: number | null;
+            /**
+             * @description Почему значения нет (DATA_REBUILDING — RIB-вид пересобирается).
+             * @example null
+             */
+            reason_code: components["schemas"]["ReasonCode"] | null;
+        };
+        /**
          * WeakestOut
          * @description Самый слабый элемент маршрута (уровень ≤ Low) — 07 §9.3.
          */
@@ -1099,6 +1685,228 @@ export interface operations {
                 };
             };
             /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    asn_get_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Номер AS. */
+                asn: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Имя и страна регистрации, роль в путях, видимость, соседи и префиксы. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AsCard_"];
+                };
+            };
+            /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AS not observed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    asn_list_neighbors: {
+        parameters: {
+            query?: {
+                /** @description Размер страницы. */
+                limit?: number;
+                /** @description Курсор из next_cursor предыдущей страницы. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Номер AS. */
+                asn: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Соседи с position_stats, по числу сессий убыв. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_NeighborsPage_"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    asn_list_prefixes: {
+        parameters: {
+            query?: {
+                /** @description Размер страницы. */
+                limit?: number;
+                /** @description Курсор из next_cursor предыдущей страницы. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Номер AS. */
+                asn: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Префиксы, которые AS сейчас анонсирует. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PrefixesPage_"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    prefixes_get_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Адрес сети. */
+                network: string;
+                /** @description Длина префикса. */
+                length: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Покрывающий префикс (LPM), origin AS и видимость. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AddressCard_"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ips_get_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description IPv4 или IPv6 адрес. */
+                ip: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Покрывающий префикс, origin AS, видимость и место по geo-IP. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_AddressCard_"];
+                };
+            };
+            /** @description Не изменилось. */
             304: {
                 headers: {
                     [name: string]: unknown;

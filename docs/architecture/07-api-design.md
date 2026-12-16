@@ -956,6 +956,8 @@ Hostname в поиске **не резолвится** (DNS только в `res
 }
 ```
 
+> **Реализовано 2026-12-16:** `GET /v1/asns/{asn}`, `/neighbors`, `/prefixes` (курсор `c1.…`, `limit` ≤ 100), `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}`. `org_group` — `null`, пока не подключены данные RIR; `rov` — `null`, пока нет RPKI; `ixp` — `null` до IX-F. `visibility.peers_seen` — наибольшее число сессий набора путей, видящих префикс (для AS — любой её префикс), `peers_total` — сессий в текущей версии RIB-вида. `upstream_candidate` — сосед хоть раз стоял ближе к точке наблюдения (то же правило, что у S2). `/org-group` пока не реализован.
+
 - `rel_type` в MVP не публикуется (`null`, поле зарезервировано): Phase 2 при согласии c2p ≥ ≈ 90% (C-03).
 - `neighbors[]` — `{asn, name, position_stats, upstream_candidate: bool, seen_at_peers}`; состав `position_stats` — нормативный, [08](08-network-routing-engine.md) §3.5 (S5-58); сортировка по умолчанию — по `seen_at_peers` убыв.
 - Название AS и группа организаций получены из источников `pipeline` с публичным `display_scope`; иначе `null` + `SOURCE_NOT_DISPLAYABLE`. CAIDA AS2Org в prod не участвует (QA only).

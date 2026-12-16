@@ -304,3 +304,34 @@
   background: var(--raised);
   font-weight: 500;
 }
+
+.back {
+  align-self: flex-start;
+  color: var(--link);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.inlineLink {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.inlineLink:hover {
+  text-decoration: underline;
+}
+
+.more {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-size: 13px;
+}

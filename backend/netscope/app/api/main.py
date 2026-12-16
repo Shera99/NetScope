@@ -21,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from netscope import __version__
+from netscope.app.api.cards_v1 import router as cards_router
 from netscope.app.api.envelope import new_request_id
 from netscope.app.api.problems import install_problem_handlers
 from netscope.app.api.routes_v1 import router as routes_router
@@ -66,6 +67,22 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
         "description": "Омнипоиск: AS по номеру и имени, IP и префикс с origin",
         "externalDocs": {
             "description": "Контракт API, раздел 11.1",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+    {
+        "name": "asn",
+        "description": "Карточка AS: роль в путях, видимость, соседи с position_stats, префиксы",
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.3",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+    {
+        "name": "prefixes-ips",
+        "description": "Карточки префикса и IP: LPM, origin AS (MOAS), видимость, место по geo-IP",
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.4",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
         },
     },
@@ -162,6 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.include_router(search_router)
+    app.include_router(cards_router)
     app.include_router(routes_router)
 
     @app.get("/healthz", include_in_schema=False)
