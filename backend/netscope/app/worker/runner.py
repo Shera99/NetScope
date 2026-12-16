@@ -44,6 +44,7 @@ CATCH_UP: tuple[CatchUp, ...] = (
     CatchUp(tasks.refresh_ip_geo, SourceId.DBIP_LITE, None),
     CatchUp(tasks.refresh_basemap, SourceId.PROTOMAPS_BASEMAP, timedelta(days=35)),
     CatchUp(tasks.refresh_geonames, SourceId.GEONAMES, timedelta(days=35)),
+    CatchUp(tasks.refresh_ixf, SourceId.IXF, timedelta(hours=24)),
 )
 
 

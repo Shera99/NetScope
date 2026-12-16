@@ -26,6 +26,7 @@ from netscope.ingest.public import (
     fetch_latest_ribs,
     latest_ribs,
     load_geonames_data,
+    load_ixf,
     load_reference_data,
     prune_mrt_cache,
     select_path_sessions,
@@ -220,6 +221,25 @@ def geonames_cmd(
         f"{r.version}: стран {r.catalog.countries}, городов {tiers}; "
         f"русских имён {r.names_ru:,}; {r.seconds:.0f} с  {r.folder}"
     )
+
+
+@ingest_app.command("ixf")
+def ixf_cmd() -> None:
+    """Загружает экспорты IX-F из allowlist (03 §6.2): IXP, LAN-префиксы, участники."""
+    r = load_ixf(psycopg_conninfo(get_settings()))
+    if not r.loaded and not r.failed:
+        typer.echo("Allowlist IX-F пуст: IXP не загружаются, пока владелец не утвердит список.")
+    for x in r.loaded:
+        typer.echo(
+            f"{x.export_key:12} IXP {x.ixps} (с позицией {x.positioned}), префиксов {x.prefixes}, "
+            f"адресов {x.members}, route server'ов {x.route_servers}"
+        )
+        for ixf_id, cities in x.unmatched.items():
+            typer.echo(f"  ixf_{ixf_id}: города без пары в GeoNames: {', '.join(cities)}")
+    for key, reason in r.failed:
+        typer.echo(f"{key:12} не загружен: {reason}", err=True)
+    if r.removed:
+        typer.echo(f"Удалено IXP вне allowlist: {r.removed}")
 
 
 @ingest_app.command("basemap")

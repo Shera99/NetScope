@@ -11,6 +11,7 @@ from netscope.app.api.schemas.cards import (
     AsCounts,
     EdgePositionStats,
     GeoOut,
+    IxpRef,
     NameRef,
     NeighborOut,
     ObservedRole,
@@ -18,6 +19,7 @@ from netscope.app.api.schemas.cards import (
     OriginPrefixOut,
     Visibility,
 )
+from netscope.catalog.public import IxpMatch
 from netscope.routing.public import AsProfile, Neighbor, PrefixMatch
 from netscope.sources.public import SourceId
 
@@ -76,8 +78,13 @@ def address_card(
     match: PrefixMatch | None,
     peers_total: int | None,
     place: tuple[float, float, str | None, str | None] | None,
+    ixp: IxpMatch | None = None,
 ) -> tuple[AddressCard, set[SourceId]]:
-    """Карточка префикса или IP и источники её значений."""
+    """Карточка префикса или IP и источники её значений.
+
+    Адрес участника в LAN IXP: IP→AS — по IX-F (``ip_asn_source = ixf``), он точнее RIB
+    для адресов IXP (03 §6.2).
+    """
     origins = match.origins if match else ()
     used: set[SourceId] = set(ROUTING_SOURCES) if match else set()
     if any(o.name for o in origins):
@@ -100,10 +107,22 @@ def address_card(
         origin_asns=[OriginOut(asn=o.asn, name=o.name, peers_seen=o.n_peers) for o in origins],
         visibility=_visibility(max((o.n_peers for o in origins), default=None), peers_total),
         rov=None,
-        ip_asn_source="rib" if match else None,
+        ip_asn_source=("ixf" if ixp and ixp.member_asn is not None else "rib" if match else None),
         geo=geo,
-        ixp=None,
+        ixp=(
+            IxpRef(
+                id=f"ixf_{ixp.ixf_id}",
+                name=ixp.name,
+                lan_prefix=ixp.lan_prefix,
+                member_asn=ixp.member_asn,
+                is_route_server=ixp.is_route_server,
+            )
+            if ixp
+            else None
+        ),
     )
+    if ixp:
+        used.add(SourceId.IXF)
     return card, used
 
 

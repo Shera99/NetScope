@@ -24,14 +24,17 @@ from netscope.sources._internal.catalog import (
     source_status,
 )
 from netscope.sources._internal.registry import (
+    IXF_ALLOWLIST,
     SOURCES,
     BgpCollector,
     DatasetStatus,
     DataSource,
+    IxfExport,
     SourceId,
     SourceKind,
     archive_version_label,
     get_collector,
+    get_ixf_export,
     split_archive_label,
 )
 from netscope.sources._internal.store import (
@@ -49,10 +52,12 @@ from netscope.sources._internal.store import (
 )
 
 __all__ = [
+    "IXF_ALLOWLIST",
     "SOURCES",
     "BgpCollector",
     "DataSource",
     "DatasetStatus",
+    "IxfExport",
     "PublishedVersion",
     "SourceId",
     "SourceKind",
@@ -60,6 +65,7 @@ __all__ = [
     "SourceStatus",
     "archive_version_label",
     "get_collector",
+    "get_ixf_export",
     "insert_data_release",
     "latest_graph_version",
     "latest_release",

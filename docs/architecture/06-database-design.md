@@ -807,6 +807,8 @@ CREATE INDEX ON catalog.osm_telecom_object USING gist (geom);
 
 ### 7.2. Позиция IXP в MVP (до grant PeeringDB; T-06-09)
 
+*Реализация (шаг 1, 2026-12-17), миграция 0010:* `catalog.ixp` с ключом `ixf_id` (глобальный ключ IX-F; суррогатного `ixp_id` нет), `export_key` (запись allowlist), `member_count`, `unmatched_cities`, `dataset_version_id` (версия экспорта) вместо `source_id`/`source_set`; `city_id` — geonameid без FK (каталог городов подменяется `TRUNCATE`). `ixp_lan_prefix` и `ixp_lan_member` — снимок последней загрузки экспорта: ключи `(prefix, ixf_id)` и `(address, ixf_id)`, без интервалов `valid` — история членства появится вместе с потребностью в ней (шаг 3: hop'ы). Сопоставление города: точное имя или `asciiname`, затем «имя начинается с названия площадки и пробела» («Frankfurt» → «Frankfurt am Main»), крупнее — выше; страна — у площадки, иначе у IXP.
+
 Цепочка позиции `catalog.ixp` в MVP: `ixp_list[].switch[].city` из IX-F → сопоставление с `catalog.city` (GeoNames `cities500`/`cities1000`, имя + страна) → `geom` = точки найденных городов, `geo_precision = 'metro'`, `geo_source` = GeoNames. IXP без сопоставления остаются **без геометрии** и попадают в отчёт ingest. `source_set` позиции IXP = {`ixf:<ixp>`, GeoNames}; то же правило для `facility`. Nominatim для позиций IXP, facility и любых публичных значений не используется (`search.geocode_cache`, 11.3). Значения `catalog.ixp` входят в тест реестра (раздел 20 п. 1).
 
 **VIEW `catalog.network_connection`.** Объединённое представление связей; слой — явная колонка, геометрии нет:

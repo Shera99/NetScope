@@ -18,6 +18,7 @@ from netscope.ingest._internal import download as _download
 from netscope.ingest._internal.basemap import BasemapReport, extract_basemap
 from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.geonames import GeonamesReport, load_geonames
+from netscope.ingest._internal.ixf import IxfReport, load_allowlist
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
 from netscope.ingest._internal.reference import ReferenceReport, load_reference, refresh_if_new
@@ -39,6 +40,7 @@ __all__ = [
     "BuildInProgressError",
     "DownloadError",
     "GeonamesReport",
+    "IxfReport",
     "PeerStats",
     "ReferenceReport",
     "RibBuildReport",
@@ -53,6 +55,7 @@ __all__ = [
     "fetch_latest_ribs",
     "latest_ribs",
     "load_geonames_data",
+    "load_ixf",
     "load_reference_data",
     "prune_mrt_cache",
     "refresh_geonames_if_new",
@@ -201,6 +204,15 @@ def refresh_geonames_if_new(conninfo: str, cache_dir: Path) -> GeonamesReport | 
     """
     with _client() as client:
         return load_geonames(conninfo, cache_dir, client, refresh=False, if_new=True)
+
+
+def load_ixf(conninfo: str) -> IxfReport:
+    """Загружает экспорты IX-F из allowlist в каталог; исключённые из списка IXP удаляет.
+
+    Недоступный экспорт не прерывает загрузку остальных: у его IXP остаётся прежний снимок.
+    """
+    with _client() as client:
+        return load_allowlist(conninfo, client)
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

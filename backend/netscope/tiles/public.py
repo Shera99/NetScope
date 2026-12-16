@@ -12,6 +12,7 @@
 from netscope.tiles._internal.classes import (
     BASE,
     CLASSES,
+    IXF,
     MANIFEST_FILE,
     OPEN,
     RETAINED_DAYS,
@@ -31,6 +32,7 @@ from netscope.tiles._internal.tippecanoe import (
 __all__ = [
     "BASE",
     "CLASSES",
+    "IXF",
     "MANIFEST_FILE",
     "OPEN",
     "RETAINED_DAYS",

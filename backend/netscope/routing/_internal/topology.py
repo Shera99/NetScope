@@ -82,7 +82,9 @@ class TopologyReport:
 class TopologyAccumulator:
     """Накопитель рёбер и позиций AS по строкам MRT всех сессий."""
 
-    def __init__(self) -> None:
+    def __init__(self, rs_asns: frozenset[int] = frozenset()) -> None:
+        # ASN route server'ов IXP (IX-F allowlist): удаляются из путей при санитизации (D-12).
+        self.rs_asns = rs_asns
         self._peer_bits: dict[tuple[str, str], int] = {}
         self._collector_masks: defaultdict[str, int] = defaultdict(int)
         self._seen: dict[int, int] = {}
@@ -146,7 +148,7 @@ class TopologyAccumulator:
         return bit
 
     def _observe(self, raw: str, bit: int) -> None:
-        sp = sanitize_path(raw)
+        sp = sanitize_path(raw, self.rs_asns)
         if sp is None or sp.flags & PathFlag.POISONING_SUSPECT:
             self.discarded += 1
             return

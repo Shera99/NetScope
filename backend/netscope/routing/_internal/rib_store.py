@@ -128,8 +128,11 @@ def build_rib_version(
     inputs: Sequence[RibInput],
     read_rows: Callable[[RibInput], Iterable[Sequence[RawRibRow]]],
     now: datetime,
+    rs_asns: frozenset[int] = frozenset(),
 ) -> RibBuildReport:
     """Собирает, проверяет и публикует новую версию RIB-вида.
+
+    ``rs_asns`` — ASN route server'ов IXP (IX-F allowlist): удаляются из путей (08 §5.3).
 
     Raises:
         BuildInProgressError: другая сборка RIB-вида ещё идёт (ничего не изменено).
@@ -166,7 +169,7 @@ def build_rib_version(
             _create_tables(conn, suffix)
         try:
             t_load = time.monotonic()
-            stats = _load(conn, suffix, peer_ids, inputs, read_rows)
+            stats = _load(conn, suffix, peer_ids, inputs, read_rows, rs_asns)
             seconds_load = time.monotonic() - t_load
             t_index = time.monotonic()
             _index_and_analyze(conn, suffix)
@@ -353,6 +356,7 @@ def _load(
     peer_ids: dict[tuple[str, str, int], int],
     inputs: Sequence[RibInput],
     read_rows: Callable[[RibInput], Iterable[Sequence[RawRibRow]]],
+    rs_asns: frozenset[int] = frozenset(),
 ) -> _LoadStats:
     """Потоковая загрузка строк RIB-вида и путей через COPY."""
     rib_view, as_path, rib_prefix = table_names(suffix)
@@ -380,7 +384,7 @@ def _load(
                             continue
                         hit = path_cache.get(raw_path, _MISSING) if raw_path else None
                         if hit is _MISSING:
-                            hit = _intern(raw_path or "", path_lines, edges)
+                            hit = _intern(raw_path or "", path_lines, edges, rs_asns)
                             path_cache[raw_path or ""] = hit
                         if hit is None:
                             stats.discarded += 1
@@ -409,14 +413,17 @@ def _load(
 
 
 def _intern(
-    raw_path: str, path_lines: list[str], edges: Counter[tuple[int, int]]
+    raw_path: str,
+    path_lines: list[str],
+    edges: Counter[tuple[int, int]],
+    rs_asns: frozenset[int] = frozenset(),
 ) -> tuple[int, int] | None:
     """Санитизирует новый сырой путь, добавляет его в as_path и его рёбра — в соседство.
 
     Returns:
         (path_id, flags) или None, если путь отброшен.
     """
-    sp = sanitize_path(raw_path)
+    sp = sanitize_path(raw_path, rs_asns)
     if sp is None:
         return None
     path_id = len(path_lines)

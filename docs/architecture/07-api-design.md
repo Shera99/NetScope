@@ -956,6 +956,8 @@ Hostname в поиске **не резолвится** (DNS только в `res
 }
 ```
 
+> **Дополнено 2026-12-17:** в карточке IP `ixp` — IXP из экспортов IX-F allowlist, чей LAN-префикс покрывает адрес: `id` (`ixf_<ixf_id>`), `name`, `lan_prefix`, `member_asn` (участник с этим адресом по экспорту; `null` — адреса нет), `is_route_server`. Если адрес — участник, `ip_asn_source = ixf` (IX-F точнее RIB для LAN IXP, 03 §6.2). ETag карточки IP — по выпуску и IXP: экспорты обновляются отдельно от RIB-вида. В карточке префикса `ixp` — `null`.
+
 > **Реализовано 2026-12-16:** `GET /v1/asns/{asn}`, `/neighbors`, `/prefixes` (курсор `c1.…`, `limit` ≤ 100; списки — по §3.3: `data` — массив, `meta.page`, `links.next`), `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}`. `org_group` — `null`, пока не подключены данные RIR; `rov` — `null`, пока нет RPKI; `ixp` — `null` до IX-F. `visibility.peers_seen` — наибольшее число сессий набора путей, видящих префикс (для AS — любой её префикс), `peers_total` — сессий в текущей версии RIB-вида. `upstream_candidate` — сосед хоть раз стоял ближе к точке наблюдения (то же правило, что у S2). `/org-group` пока не реализован.
 
 - `rel_type` в MVP не публикуется (`null`, поле зарезервировано): Phase 2 при согласии c2p ≥ ≈ 90% (C-03).

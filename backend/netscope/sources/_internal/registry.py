@@ -31,6 +31,7 @@ class SourceId(StrEnum):
     NATURAL_EARTH = "natural_earth"
     PROTOMAPS_BASEMAP = "protomaps_basemap"
     GEONAMES = "geonames"
+    IXF = "ixf"
 
 
 SourceKind = Literal["external", "derived"]
@@ -228,6 +229,28 @@ SOURCES: dict[SourceId, DataSource] = {
         update_cadence="1mo",
         stale_after=timedelta(days=45),
     ),
+    SourceId.IXF: DataSource(
+        id=SourceId.IXF,
+        license_code="PER-IXP",
+        home_url="https://ixpdb.euro-ix.net/en/ixpdb/ixp-member-list/",
+        attribution_text="IXP data: IX-F member exports",
+        kind="external",
+        # Условия у каждой IXP свои, полей лицензии в схеме IX-F нет (03 §6.2): берутся только
+        # экспорты из IXF_ALLOWLIST — IXP, чьи условия проверены и утверждены владельцем.
+        title="IX-F Member Export JSON 1.0 у IXP из allowlist: LAN-префиксы, участники, площадки",
+        public_name="IX-F member exports (allowlisted IXPs)",
+        license="Условия каждой IXP (allowlist, 03 §6.2)",
+        terms_url="https://docs.ix-f.net/",
+        attribution="Атрибуция каждой IXP из allowlist — в слое IXP и в «Источниках»",
+        allowed_use=(
+            "Слой IXP (ixf-*), IXP в карточке IP, ASN route server'ов для санитизации путей "
+            "(D-12) — только для IXP из allowlist"
+        ),
+        license_name="Per-IXP terms (allowlist)",
+        used_for="IXP layer, IXP in the IP card, route-server ASNs for path sanitization",
+        update_cadence="24h",
+        stale_after=timedelta(days=7),
+    ),
     SourceId.PROTOMAPS_BASEMAP: DataSource(
         id=SourceId.PROTOMAPS_BASEMAP,
         license_code="ODbL-1.0",
@@ -249,6 +272,42 @@ SOURCES: dict[SourceId, DataSource] = {
         share_alike=True,
     ),
 }
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IxfExport:
+    """Экспорт IX-F одной IXP из allowlist (03 §6.2): условия проверены, владелец утвердил.
+
+    Один файл может описывать несколько IXP оператора; ``ixf_ids`` ограничивает, какие из
+    них берутся (пусто — все из файла).
+    """
+
+    key: str  # короткий ключ: decix, amsix …
+    name: str  # оператор, как его называет атрибуция
+    url: str  # адрес экспорта — с сайта самой IXP, не из PeeringDB или IXPDB
+    terms_url: str  # где проверены условия
+    attribution_text: str  # английский текст атрибуции в слое
+    home_url: str  # ссылка атрибуции
+    ixf_ids: tuple[int, ...] = ()
+    checked: str  # дата проверки условий, ISO
+
+
+# Allowlist IX-F (03 §6.2, D-13 упрощённо): пусто, пока владелец не утвердит список по
+# research/ixf-allowlist.md. Без записи здесь экспорт IXP не загружается (fail-closed).
+IXF_ALLOWLIST: tuple[IxfExport, ...] = ()
+
+
+def get_ixf_export(key: str) -> IxfExport:
+    """Экспорт из allowlist по ключу.
+
+    Raises:
+        ValueError: ключа нет в allowlist.
+    """
+    for export in IXF_ALLOWLIST:
+        if export.key == key:
+            return export
+    raise ValueError(f"IX-F: экспорта «{key}» нет в allowlist")
+
 
 _RIS_NAME = re.compile(r"^rrc\d{2}$")
 _ROUTEVIEWS_NAME = re.compile(r"^route-views[a-z0-9.\-]*$")

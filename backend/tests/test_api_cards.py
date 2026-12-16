@@ -8,7 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 from test_api_routes import INPUTS, SESSIONS, T0, _client, _problem, _rows
+from test_catalog import COUNTRIES
+from test_ixf import DOC, EXPORT
 
+from netscope.catalog.public import replace_export_ixps, replace_geonames
+from netscope.ingest._internal.ixf import parse_export
 from netscope.routing.public import AsRecord, RawRibRow, build_rib_version, replace_as_registry
 
 
@@ -131,3 +135,23 @@ def test_ip_and_prefix_cards(api: TestClient) -> None:
     assert outside.status_code == 200
     assert outside.json()["data"]["matched_prefix"] is None
     _problem(api.get("/v1/ips/not-an-ip"), 422, "VALIDATION_ERROR")
+
+
+def test_ip_card_shows_ixp_and_ixf_member_asn(api: TestClient, migrated_db: str) -> None:
+    """Адрес из LAN IXP: IXP в карточке, ASN участника — из IX-F (ip_asn_source = ixf)."""
+    replace_geonames(migrated_db, COUNTRIES, [], "geonames@2026-12-16", T0)
+    replace_export_ixps(migrated_db, "testix", parse_export(DOC, EXPORT), "testix@1", T0)
+    member = api.get("/v1/ips/192.0.2.10").json()
+    assert member["data"]["ixp"] == {
+        "id": "ixf_101",
+        "name": "TEST-IX",
+        "lan_prefix": "192.0.2.0/24",
+        "member_asn": 6939,
+        "is_route_server": False,
+    }
+    assert member["data"]["ip_asn_source"] == "ixf"
+    assert "ixf" in {s["id"] for s in member["meta"]["sources"]}
+    plain = api.get("/v1/ips/8.8.8.8").json()["data"]
+    assert (plain["ixp"], plain["ip_asn_source"]) == (None, "rib")
+    prefix = api.get("/v1/prefixes/192.0.2.0/24").json()["data"]
+    assert prefix["ixp"] is None  # IXP — только в карточке IP

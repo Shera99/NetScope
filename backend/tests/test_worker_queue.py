@@ -98,6 +98,7 @@ async def test_catch_up_defers_missing_loads_once(worker_db: str) -> None:
             "refresh_ip_geo",
             "refresh_basemap",
             "refresh_geonames",
+            "refresh_ixf",
         ]
     )
     assert second == []

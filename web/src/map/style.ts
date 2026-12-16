@@ -13,6 +13,8 @@ export function baseStyle(projection: Projection): StyleSpecification {
   return {
     version: 8,
     projection: { type: projection },
+    // Свои глифы подписей (09 §5.2): Noto Sans Medium, web/public/fonts.
+    glyphs: '/fonts/{fontstack}/{range}.pbf',
     sky: {
       'sky-color': '#04070D',
       'horizon-color': '#1B6FB0',

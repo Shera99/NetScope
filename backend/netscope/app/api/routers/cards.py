@@ -14,13 +14,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response
 
-from netscope.app.api.caching import public_get, strong_etag
+from netscope.app.api.caching import content_etag, public_get, strong_etag
 from netscope.app.api.deps import DbConn
 from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, PageInfo, build_meta
 from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
 from netscope.app.api.presenters import cards as present
 from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
+from netscope.catalog.public import ixp_for_address
 from netscope.common.db import AsyncConn
 from netscope.geo.public import GeoReader
 from netscope.routing.public import (
@@ -225,15 +226,19 @@ async def get_ip_card(
 async def _address_card(
     request: Request, response: Response, conn: AsyncConn, query: str, *, is_ip: bool
 ) -> Any:
-    """Карточка префикса или IP: LPM и origin (``routing``) и место по geo-IP (``geo``)."""
+    """Карточка префикса или IP: LPM и origin (``routing``), место по geo-IP (``geo``) и IXP,
+    чей LAN покрывает IP (``catalog``, IX-F). Экспорты IX-F обновляются отдельно от выпуска
+    RIB-вида, поэтому ETag — по выпуску и IXP адреса.
+    """
     match = await lpm(conn, query)
     total = await path_set_size(conn)
     release = await current_release(conn)
-    etag = strong_etag(release, POLICY_EPOCH, request)
+    ixp = await ixp_for_address(conn, query) if is_ip else None
+    etag = content_etag(f"{release}|{ixp!r}", POLICY_EPOCH, request)
     if (hit := public_get(request, response, etag, ADDRESS_CDN_MAX_AGE)) is not None:
         return hit
     place = await GeoReader(conn).locate(query) if is_ip else None
-    card, used = present.address_card(query, match, total, place)
+    card, used = present.address_card(query, match, total, place, ixp)
     return Envelope[AddressCard](
         data=card,
         meta=build_meta(request, release=release, used=used),

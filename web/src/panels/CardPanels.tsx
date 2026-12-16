@@ -288,6 +288,28 @@ export function AddressCardPanel({ ip, len, hasRoute, onUseAsA, onRouteTo }: Com
             </span>
           </div>
         )}
+        {c.ixp && (
+          <>
+            <div className={styles.row}>
+              <span className={styles.muted}>
+                <Trans>Internet exchange</Trans>
+              </span>
+              <span className={styles.right}>
+                {c.ixp.name} · <span className={styles.mono}>{c.ixp.lan_prefix}</span>
+              </span>
+            </div>
+            {c.ixp.member_asn !== null && (
+              <div className={styles.row}>
+                <span className={styles.muted}>
+                  {c.ixp.is_route_server ? <Trans>Route server of</Trans> : <Trans>Member network</Trans>}
+                </span>
+                <span className={styles.right}>
+                  <AsLink asn={c.ixp.member_asn} /> · <Trans>from the IXP's IX-F export</Trans>
+                </span>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <div className={styles.actions}>

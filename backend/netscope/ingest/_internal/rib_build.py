@@ -9,8 +9,10 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
+import psycopg
 from pybgpkit_parser import Filter, Parser
 
+from netscope.catalog.public import route_server_asns
 from netscope.ingest._internal.download import RibFile, fetch_latest_rib, latest_cached_rib
 from netscope.ingest._internal.models import SessionSelection
 from netscope.routing.public import (
@@ -77,7 +79,7 @@ def build_from_selection(
     def read_rows(inp: RibInput) -> Iterable[Sequence[RawRibRow]]:
         return rib_rows(files[inp.collector], peer_ips[inp.collector])
 
-    return build_rib_version(conninfo, sessions, inputs, read_rows, now)
+    return build_rib_version(conninfo, sessions, inputs, read_rows, now, _rs_asns(conninfo))
 
 
 def build_topology_from_cache(
@@ -92,7 +94,7 @@ def build_topology_from_cache(
 
     Дампы — из MRT-кеша (``refresh`` или пустой кеш — из архива). Сутки набора — дата ``now``.
     """
-    acc = TopologyAccumulator()
+    acc = TopologyAccumulator(_rs_asns(conninfo))
     ribs = [_latest_rib(c, cache_dir, client, now, refresh) for c in collectors]
     for rib in ribs:
         acc.add_rows(rib.collector, topology_rows(rib.path))
@@ -123,3 +125,9 @@ def _latest_rib(
     collector = get_collector(name)
     cached = None if refresh else latest_cached_rib(collector, cache_dir)
     return cached or fetch_latest_rib(collector, cache_dir, client, now)
+
+
+def _rs_asns(conninfo: str) -> frozenset[int]:
+    """ASN route server'ов IXP из каталога (IX-F allowlist) для санитизации путей (D-12)."""
+    with psycopg.connect(conninfo) as conn:
+        return route_server_asns(conn)

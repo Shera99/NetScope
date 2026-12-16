@@ -6,9 +6,11 @@
 |---|---|---|---|---|
 | [globalping.md](globalping.md) | `legal@globalping.io` | Шаг 3 — измерения (G0-2) | — | — |
 | [peeringdb.md](peeringdb.md) | `support@peeringdb.com` | Слой IXP и площадок, подписи IXP-hop'ов (G0-9) | — | — |
+| [ixf.md](ixf.md) | IXP: первая очередь — INEX, BCIX, LONAP, Frys-IX, NL-ix, Netnod; ограничивающие условия — MSK-IX, NAPAfrica, Megaport | Allowlist IX-F: слой IXP, «адрес в LAN IXP», ASN route server'ов | — | — |
 
 **Если ответа нет через 3 недели** — короткое напоминание в той же ветке переписки.
 
 **Если отказ или молчание:**
 - **Globalping.** Продукт остаётся атласом без измерений («BGP-атлас», 17 §7).
 - **PeeringDB.** Слой IXP строится только из IX-F, без площадок PeeringDB.
+- **IXP (IX-F).** IXP без разрешения в allowlist не попадает; без единого разрешения слой IXP выключен (код готов).

@@ -46,7 +46,17 @@ OPEN = TileClass(
 )
 """Открытые справочные слои (D-08 open-*): города GeoNames ``c5000`` — source-layer ``cities``."""
 
-CLASSES: tuple[TileClass, ...] = (BASE, OPEN)
+IXF = TileClass(
+    layer_id="ixp",
+    class_name="ixf",
+    source=SourceId.IXF,
+    kind="vector",
+    revision="i1",
+    incomplete=True,
+)
+"""IXP из экспортов IX-F allowlist (D-08 ixf-*): source-layer ``ixp``, «неполные данные»."""
+
+CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF)
 
 MANIFEST_FILE = "current.json"
 RETAINED_DAYS = 7  # прежние версии файлов и манифеста живут ≥ 7 суток (D-08)

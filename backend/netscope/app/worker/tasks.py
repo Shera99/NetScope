@@ -8,6 +8,7 @@
 | ``refresh_ip_geo`` | ingest | 04:00 | DB-IP Lite, если вышел новый месяц |
 | ``refresh_basemap`` | ingest | 1-е число, 05:00 | подложка Protomaps и манифест слоёв (D-08) |
 | ``refresh_geonames`` | ingest | 2-е число, 05:00 | GeoNames, если выгрузка новее; слой городов |
+| ``refresh_ixf`` | ingest | 05:30 | экспорты IX-F allowlist; слой IXP |
 | ``reconcile_rib`` | default | каждые 10 мин | сверка версий RIB-вида; потеря данных → пересборка |
 | ``requeue_stalled`` | default | каждые 10 мин | задачи упавшего воркера — снова в очередь |
 | ``prune_mrt_cache`` | default | каждый час, :40 | дампы старше ``mrt_cache_max_age_hours`` |
@@ -41,6 +42,7 @@ from netscope.ingest.public import (
     build_rib,
     build_topology,
     fetch_basemap,
+    load_ixf,
     refresh_geonames_if_new,
     refresh_reference_if_new,
 )
@@ -220,6 +222,37 @@ def refresh_geonames(timestamp: int | None = None) -> None:
             "countries": report.catalog.countries,
             "cities": report.catalog.cities,
             "seconds": round(report.seconds),
+            "manifest_version": manifest.manifest_version,
+        },
+    )
+
+
+@app.periodic(cron="30 5 * * *", periodic_id="refresh_ixf")
+@app.task(
+    name="refresh_ixf",
+    queue=QUEUE_INGEST,
+    lock=HEAVY_LOCK,
+    queueing_lock="refresh_ixf",
+    retry=_NETWORK_RETRY,
+)
+def refresh_ixf(timestamp: int | None = None) -> None:
+    """Экспорты IX-F из allowlist (раз в сутки, 10 §6.2), затем слой IXP и манифест.
+
+    IXP, исключённые из allowlist, удаляются из каталога и слоя (fail-closed). Недоступный
+    экспорт не валит задачу: у его IXP остаётся прежний снимок, причина — в логе.
+    """
+    settings = get_settings()
+    conninfo = psycopg_conninfo(settings)
+    report = load_ixf(conninfo)
+    manifest = publish_manifest(conninfo, settings.tiles_dir, settings.tiles_url_prefix)
+    logger.info(
+        "IX-F загружен",
+        extra={
+            "action": "ixf_loaded",
+            "exports": [x.export_key for x in report.loaded],
+            "ixps": sum(x.ixps for x in report.loaded),
+            "failed": [key for key, _ in report.failed],
+            "removed": report.removed,
             "manifest_version": manifest.manifest_version,
         },
     )

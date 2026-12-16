@@ -14,12 +14,14 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
+import { plural } from '@lingui/core/macro';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 import type { LngLat } from '../routes/geometry';
 import { pmtilesUrl, syncBasemap } from './basemap';
 import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
 import { CITIES_HIT, CITIES_SOURCE_LAYER, cityLabel, citySource, syncCities } from './cities';
+import { IXP_POINTS, IXP_SOURCE_LAYER, ixpLabel, ixpSource, syncIxp } from './ixp';
 import type { MapLayer } from './manifest';
 import styles from './MapView.module.css';
 import { baseStyle, ROUTE_LAYERS_START } from './style';
@@ -43,6 +45,50 @@ export interface MapHandle {
 }
 
 const absoluteTiles = (path: string) => pmtilesUrl(path, window.location.origin);
+const networks = (n: number) => plural(n, { one: '# network', other: '# networks' });
+
+/**
+ * Подсказка при наведении на слой: подсветка объекта (feature-state hover, если у слоя
+ * есть стиль для неё) и текст. ``skip`` — пропустить событие (под курсором слой важнее).
+ */
+function hoverLayer(
+  map: MapLibreMap,
+  popup: Popup,
+  layerId: string,
+  sourceOf: () => string | null,
+  sourceLayer: string,
+  labelOf: (properties: Record<string, unknown> | null | undefined) => string | null,
+  skip?: (event: MapLayerMouseEvent) => boolean,
+): void {
+  let hovered: { source: string; id: string | number } | null = null;
+  // Своя подсветка снимается всегда; общая подсказка — только когда курсор ушёл со слоя:
+  // при пропуске её уже показывает более важный слой.
+  const unmark = () => {
+    if (hovered) map.setFeatureState({ ...hovered, sourceLayer }, { hover: false });
+    hovered = null;
+  };
+  const clear = () => {
+    unmark();
+    popup.remove();
+  };
+  map.on('mousemove', layerId, (event: MapLayerMouseEvent) => {
+    if (skip?.(event)) {
+      unmark();
+      return;
+    }
+    const feature = event.features?.[0];
+    const source = sourceOf();
+    const label = labelOf(feature?.properties);
+    if (!feature || feature.id === undefined || !source || !label) return;
+    if (hovered?.id !== feature.id) {
+      clear();
+      hovered = { source, id: feature.id };
+      map.setFeatureState({ ...hovered, sourceLayer }, { hover: true });
+    }
+    popup.setLngLat(event.lngLat).setText(label).addTo(map);
+  });
+  map.on('mouseleave', layerId, clear);
+}
 
 interface Props {
   drawing: MapDrawing;
@@ -51,6 +97,8 @@ interface Props {
   basemap?: MapLayer;
   /** Слой open (города) из манифеста; нет — наведения на города нет. */
   cities?: MapLayer;
+  /** Слой ixp (IXP из IX-F allowlist); нет — точек IXP нет. */
+  ixp?: MapLayer;
 }
 
 function markerElement(marker: DrawnMarker): HTMLElement {
@@ -93,13 +141,14 @@ function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   return bounds;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities, ixp }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const drawingRef = useRef(drawing);
   const basemapRef = useRef(basemap);
   const citiesRef = useRef(cities);
+  const ixpRef = useRef(ixp);
   const pickedRef = useRef<number | null>(null);
   const readyRef = useRef(false);
   const projectionRef = useRef(projection);
@@ -159,30 +208,16 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
       readyRef.current = true;
       syncBasemap(map, basemapRef.current, ROUTE_LAYERS_START);
       syncCities(map, citiesRef.current, ROUTE_LAYERS_START, absoluteTiles);
+      syncIxp(map, ixpRef.current, ROUTE_LAYERS_START, absoluteTiles);
       render(map, drawingRef.current);
     });
-    // Наведение на город: точка (feature-state hover) и подсказка с названием (09 §5.3).
+    // Наведение (09 §5.3): город — точка (feature-state hover) и название; IXP — название и
+    // число участников. Одна подсказка на карту; IXP поверх городов.
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: styles.cityPopup });
-    let hovered: { source: string; id: string | number } | null = null;
-    const clearHover = () => {
-      if (hovered) map.setFeatureState({ ...hovered, sourceLayer: CITIES_SOURCE_LAYER }, { hover: false });
-      hovered = null;
-      popup.remove();
-      map.getCanvas().style.cursor = '';
-    };
-    map.on('mousemove', CITIES_HIT, (event: MapLayerMouseEvent) => {
-      const feature = event.features?.[0];
-      const source = citySource(map);
-      const label = cityLabel(feature?.properties);
-      if (!feature || feature.id === undefined || !source || !label) return;
-      if (hovered?.id !== feature.id) {
-        clearHover();
-        hovered = { source, id: feature.id };
-        map.setFeatureState({ ...hovered, sourceLayer: CITIES_SOURCE_LAYER }, { hover: true });
-      }
-      popup.setLngLat(event.lngLat).setText(label).addTo(map);
-    });
-    map.on('mouseleave', CITIES_HIT, clearHover);
+    hoverLayer(map, popup, IXP_POINTS, () => ixpSource(map), IXP_SOURCE_LAYER, (p) => ixpLabel(p, networks));
+    hoverLayer(map, popup, CITIES_HIT, () => citySource(map), CITIES_SOURCE_LAYER, cityLabel, (event) =>
+      Boolean(map.getLayer(IXP_POINTS)) && map.queryRenderedFeatures(event.point, { layers: [IXP_POINTS] }).length > 0,
+    );
     return () => {
       readyRef.current = false;
       markersRef.current.forEach((m) => m.remove());
@@ -211,6 +246,13 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     if (map && readyRef.current) syncCities(map, cities, ROUTE_LAYERS_START, absoluteTiles);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
   }, [cities?.version, cities?.url]);
+
+  useEffect(() => {
+    ixpRef.current = ixp;
+    const map = mapRef.current;
+    if (map && readyRef.current) syncIxp(map, ixp, ROUTE_LAYERS_START, absoluteTiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
+  }, [ixp?.version, ixp?.url]);
 
   useEffect(() => {
     drawingRef.current = drawing;

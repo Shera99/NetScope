@@ -326,13 +326,13 @@ export interface components {
             rov: components["schemas"]["RovOut"] | null;
             /**
              * Ip Asn Source
-             * @description Откуда IP→AS: по RIB-виду (prefix_origin).
+             * @description Откуда IP→AS (03 §6.2): `ixf` — адрес участника в LAN IXP по экспорту IX-F (тогда ASN — `ixp.member_asn`), `rib` — по RIB-виду (prefix_origin).
              * @example rib
              */
-            ip_asn_source: "rib" | null;
+            ip_asn_source: ("ixf" | "rib") | null;
             /** @description Место IP по geo-IP (только для IP). */
             geo: components["schemas"]["GeoOut"] | null;
-            /** @description IXP по LAN-префиксу (после загрузки IX-F). */
+            /** @description IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP. */
             ixp: components["schemas"]["IxpRef"] | null;
         };
         /**
@@ -1111,12 +1111,12 @@ export interface components {
         };
         /**
          * IxpRef
-         * @description IXP, в LAN которого попадает адрес (после загрузки IX-F).
+         * @description IXP, в LAN которого попадает адрес (экспорт IX-F из allowlist, 03 §6.2).
          */
         IxpRef: {
             /**
              * Id
-             * @description Идентификатор IXP.
+             * @description Идентификатор IXP: ixf_<ixf_id> (IX-F).
              * @example ixf_26
              */
             id: string;
@@ -1126,6 +1126,24 @@ export interface components {
              * @example AMS-IX
              */
             name: string;
+            /**
+             * Lan Prefix
+             * @description LAN-префикс IXP, покрывающий адрес.
+             * @example 80.249.208.0/21
+             */
+            lan_prefix: string;
+            /**
+             * Member Asn
+             * @description ASN участника с этим адресом по экспорту IX-F; null — адреса нет в экспорте.
+             * @example 6939
+             */
+            member_asn: number | null;
+            /**
+             * Is Route Server
+             * @description Адрес — route server IXP (services[].type = ixrouteserver).
+             * @example false
+             */
+            is_route_server: boolean;
         };
         /**
          * LayerAttribution

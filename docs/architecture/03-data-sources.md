@@ -487,6 +487,8 @@ flowchart LR
 
 ### 6.2. IX-F Member Export и Euro-IX IXPDB
 
+> **Проверка условий 2026-12-17** ([research/ixf-allowlist.md](research/ixf-allowlist.md)): из 37 крупных IXP экспорт IX-F есть у 27; явно разрешено публичное повторное использование — у **0**, условия не указаны — у 21, ограничивают — у 5 (MSK-IX, NAPAfrica, VIX, Megaport, SGIX). Ожидание «≤ 35% IXP» ниже до ответов на письма фактически **0%**: allowlist пуст, слой IXP выключен (fail-closed), письма — [docs/letters/ixf.md](../letters/ixf.md). Условия DE-CIX API адресованы клиентам («API Partners»), а не публичному экспорту `[V]`. Записи route server'ов есть лишь у 7 экспортов, городов площадок нет у 9. **Отступление:** кандидатов искали по `api.ixpdb.net/v1/provider/list` (один запрос, только как указатель) — до письма Euro-IX; в allowlist адрес экспорта берётся только с сайта самой IXP.
+
 | Вопрос | Ответ |
 |---|---|
 | 1. Данные | **IX-F Member Export JSON 1.0:** LAN-префиксы `ixp_list[].vlan[].ipv4/ipv6.prefix`; адреса участников `member_list[].connection_list[].vlan_list[].ipv4/ipv6.address` с `member_list[].asnum`; признак route server `services[].type = ixrouteserver`; площадки `ixp_list[].switch[].city/colo` `[V]`. **IXPDB** — «live public source» данных IXP из IX-F (архитектура, участники, ёмкость) `[V]`; записи содержат `pdb_id` `[V]` |

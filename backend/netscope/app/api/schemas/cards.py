@@ -149,10 +149,21 @@ class GeoOut(BaseModel):
 
 
 class IxpRef(BaseModel):
-    """IXP, в LAN которого попадает адрес (после загрузки IX-F)."""
+    """IXP, в LAN которого попадает адрес (экспорт IX-F из allowlist, 03 §6.2)."""
 
-    id: str = Field(description="Идентификатор IXP.", examples=["ixf_26"])
+    id: str = Field(description="Идентификатор IXP: ixf_<ixf_id> (IX-F).", examples=["ixf_26"])
     name: str = Field(description="Имя IXP.", examples=["AMS-IX"])
+    lan_prefix: str = Field(
+        description="LAN-префикс IXP, покрывающий адрес.", examples=["80.249.208.0/21"]
+    )
+    member_asn: int | None = Field(
+        description="ASN участника с этим адресом по экспорту IX-F; null — адреса нет в экспорте.",
+        examples=[6939],
+    )
+    is_route_server: bool = Field(
+        description="Адрес — route server IXP (services[].type = ixrouteserver).",
+        examples=[False],
+    )
 
 
 class AddressCard(BaseModel):
@@ -170,8 +181,14 @@ class AddressCard(BaseModel):
     origin_asns: list[OriginOut] = Field(description="Origin AS префикса.")
     visibility: Visibility = Field(description="Видимость префикса.")
     rov: RovOut | None = Field(description="ROV-статус (RPKI пока не подключён — null).")
-    ip_asn_source: Literal["rib"] | None = Field(
-        description="Откуда IP→AS: по RIB-виду (prefix_origin).", examples=["rib"]
+    ip_asn_source: Literal["ixf", "rib"] | None = Field(
+        description=(
+            "Откуда IP→AS (03 §6.2): `ixf` — адрес участника в LAN IXP по экспорту IX-F "
+            "(тогда ASN — `ixp.member_asn`), `rib` — по RIB-виду (prefix_origin)."
+        ),
+        examples=["rib"],
     )
     geo: GeoOut | None = Field(description="Место IP по geo-IP (только для IP).")
-    ixp: IxpRef | None = Field(description="IXP по LAN-префиксу (после загрузки IX-F).")
+    ixp: IxpRef | None = Field(
+        description="IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP."
+    )

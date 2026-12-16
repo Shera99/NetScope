@@ -41,15 +41,19 @@ export function availableLayer(manifest: MapLayers | undefined, id: string): Map
   return layer?.available && layer.url && layer.version ? layer : undefined;
 }
 
-/** Атрибуция видимых слоёв без повторов: показывается всегда, пока слой на карте (09 §14). */
+/**
+ * Атрибуция видимых слоёв без повторов: показывается всегда, пока слой на карте (09 §14).
+ * Повтор — та же пара «источник, текст»: у слоя IXP поставщики различаются текстом.
+ */
 export function layerAttribution(manifest: MapLayers | undefined): LayerAttribution[] {
   const seen = new Set<string>();
   const out: LayerAttribution[] = [];
   for (const layer of manifest?.layers ?? []) {
     if (!layer.available) continue;
     for (const a of layer.attribution ?? []) {
-      if (seen.has(a.source_id)) continue;
-      seen.add(a.source_id);
+      const key = `${a.source_id}|${a.text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push(a);
     }
   }

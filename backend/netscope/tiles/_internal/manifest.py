@@ -28,6 +28,7 @@ import psycopg
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from netscope.catalog.public import ixp_dataset_versions, ixp_fingerprint
 from netscope.common.db import AsyncConn, fetch_one, required_row
 from netscope.sources.public import SOURCES, published_version, register_artifact, sync_registry
 from netscope.tiles._internal.classes import (
@@ -40,6 +41,7 @@ from netscope.tiles._internal.classes import (
     layer_version,
     public_dir,
 )
+from netscope.tiles._internal.ixf_class import build_ixf_class, ixf_attribution
 from netscope.tiles._internal.open_class import build_open_class
 from netscope.tiles._internal.pmtiles import read_header
 
@@ -49,6 +51,14 @@ _HIDDEN_STATUSES = frozenset({"planned", "suspended", "withdrawn"})
 # Сборщики векторных классов: читают БД в транзакции публикации, пишут файл Tippecanoe.
 _VECTOR_BUILDERS: dict[str, Callable[[Connection[Any], Path], Path]] = {
     "open": build_open_class,
+    "ixf": build_ixf_class,
+}
+# Классы, чья версия — отпечаток содержимого (снятие источника тоже меняет слой), их lineage
+# и атрибуция (несколько поставщиков в одном классе); остальным — версия и атрибуция набора.
+_CONTENT_VERSIONS: dict[str, Callable[[Connection[Any]], str | None]] = {"ixf": ixp_fingerprint}
+_LINEAGE: dict[str, Callable[[Connection[Any]], list[int]]] = {"ixf": ixp_dataset_versions}
+_ATTRIBUTION: dict[str, Callable[[Connection[Any]], list[dict[str, str]]]] = {
+    "ixf": ixf_attribution
 }
 
 
@@ -118,7 +128,14 @@ def _build_layer(
         return _unavailable(cls, "SOURCE_NOT_DISPLAYABLE"), None
     if version is None:
         return _unavailable(cls, "DATA_REBUILDING"), None
-    layer_ver = layer_version(cls, version.version_label)
+    content = _CONTENT_VERSIONS.get(cls.class_name)
+    if content is not None:
+        fingerprint = content(conn)
+        if fingerprint is None:
+            return _unavailable(cls, "DATA_REBUILDING"), None
+        layer_ver = layer_version(cls, fingerprint)
+    else:
+        layer_ver = layer_version(cls, version.version_label)
     name = class_file_name(cls, layer_ver)
     target = public_dir(tiles_dir) / name
     if not target.exists():
@@ -130,9 +147,10 @@ def _build_layer(
                 return _unavailable(cls, "DATA_REBUILDING"), None
             _link_or_copy(origin, target)
     header = read_header(target)
-    artifact_id = register_artifact(
-        conn, "pmtiles", name, "bulk", now, [version.dataset_version_id]
-    )
+    lineage = _LINEAGE.get(cls.class_name)
+    inputs = lineage(conn) if lineage is not None else [version.dataset_version_id]
+    artifact_id = register_artifact(conn, "pmtiles", name, "bulk", now, inputs)
+    attribution_of = _ATTRIBUTION.get(cls.class_name)
     layer: dict[str, Any] = {
         "id": cls.layer_id,
         "class": cls.class_name,
@@ -145,13 +163,17 @@ def _build_layer(
         "tile_distribution": "static",
         "min_zoom": header.min_zoom,
         "max_zoom": header.max_zoom,
-        "attribution": [
-            {
-                "source_id": source.id.value,
-                "text": source.attribution_text,
-                "url": source.home_url,
-            }
-        ],
+        "attribution": (
+            attribution_of(conn)
+            if attribution_of is not None
+            else [
+                {
+                    "source_id": source.id.value,
+                    "text": source.attribution_text,
+                    "url": source.home_url,
+                }
+            ]
+        ),
     }
     return layer, artifact_id
 
