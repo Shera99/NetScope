@@ -28,15 +28,21 @@ class SourceId(StrEnum):
     NETSCOPE_TOPOLOGY = "netscope_topology"
     IPTOASN = "iptoasn"
     DBIP_LITE = "dbip_lite"
+    NATURAL_EARTH = "natural_earth"
 
 
 SourceKind = Literal["external", "derived"]
 DatasetStatus = Literal["building", "validating", "published", "retired", "failed"]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class DataSource:
-    """Набор данных и условия его использования."""
+    """Набор данных и условия его использования.
+
+    Русские поля (``title``, ``license``, ``attribution``, ``allowed_use``) — для реестра в БД
+    и документации. Английские (``public_name``, ``license_name``, ``attribution_text``,
+    ``used_for``) уходят в API: тексты API английские (07 §3.1).
+    """
 
     id: SourceId
     kind: SourceKind
@@ -46,10 +52,24 @@ class DataSource:
     attribution: str
     allowed_use: str
     license_code: str = "UNSPECIFIED"  # машинный код лицензии в API (provenance, meta.sources)
+    license_name: str = ""  # название лицензии или условий в API, на английском
     home_url: str = ""  # ссылка атрибуции
     attribution_text: str = ""  # короткая атрибуция на английском (локализует клиент, 07 §3.1)
     public_name: str = ""  # имя источника в API (meta.sources[].name), на английском
+    used_for: str = ""  # для чего NetScope использует набор, на английском (/v1/sources)
+    share_alike: bool = False  # лицензия требует распространять производные на тех же условиях
+    cite_required: bool = True  # атрибуция обязательна рядом с данными
+    # Частота обновления у NetScope (07 §11.14): «8h», «24h», «1mo»; None — набор статичен.
+    update_cadence: str | None = None
+    # Порог свежести: данные старше — статус ``degraded``; None — не устаревает.
+    stale_after: timedelta | None = None
+    derived_from: tuple[SourceId, ...] = ()  # предки производного набора
+    # False — источник с display_scope none/internal: в API только id и статус (R2-6).
+    displayed: bool = True  # имя источника в API (meta.sources[].name), на английском
 
+
+# Порог свежести BGP: RIB-вид не реже раза в 8 ч, staleness ≤ 10 ч (03 §2, 08 §5.1).
+_BGP_STALE = timedelta(hours=10)
 
 SOURCES: dict[SourceId, DataSource] = {
     SourceId.RIPE_RIS: DataSource(
@@ -67,6 +87,10 @@ SOURCES: dict[SourceId, DataSource] = {
         ),
         attribution="Логотип RIPE NCC, ссылка на https://www.ripe.net/ris и текст условий RIS",
         allowed_use="Набор путей и топология; сырые MRT хранятся не дольше 72 ч (03, 08 §5.1)",
+        license_name="RIPE NCC Terms of Service; RIS data: revocable permission with attribution",
+        used_for="AS paths (RIB view) and AS adjacency from RIS route collectors",
+        update_cadence="8h",
+        stale_after=_BGP_STALE,
     ),
     SourceId.ROUTEVIEWS: DataSource(
         id=SourceId.ROUTEVIEWS,
@@ -83,6 +107,10 @@ SOURCES: dict[SourceId, DataSource] = {
             "www.routeviews.org, «Use of this data is subject to the CC BY 4.0 license»"
         ),
         allowed_use="Набор путей и топология; второй независимый источник (08 §5.1)",
+        license_name="CC BY 4.0",
+        used_for="AS paths (RIB view) and AS adjacency from RouteViews collectors",
+        update_cadence="8h",
+        stale_after=_BGP_STALE,
     ),
     SourceId.NETSCOPE_RIB: DataSource(
         id=SourceId.NETSCOPE_RIB,
@@ -96,6 +124,11 @@ SOURCES: dict[SourceId, DataSource] = {
         terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
         attribution="Атрибуция предков: RIPE NCC RIS и RouteViews",
         allowed_use="Логические маршруты A→B; в source_set значений — только листовые источники",
+        license_name="Derived dataset; terms of RIPE NCC RIS and RouteViews apply",
+        used_for="Logical routes A→B: observed AS paths and substitution steps S0–S4",
+        update_cadence="8h",
+        stale_after=_BGP_STALE,
+        derived_from=(SourceId.RIPE_RIS, SourceId.ROUTEVIEWS),
     ),
     SourceId.NETSCOPE_TOPOLOGY: DataSource(
         id=SourceId.NETSCOPE_TOPOLOGY,
@@ -109,6 +142,11 @@ SOURCES: dict[SourceId, DataSource] = {
         terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
         attribution="Атрибуция предков: RIPE NCC RIS и RouteViews",
         allowed_use="Соседство AS, stub и upstream-кандидаты для S2, transit degree (08 §5.5)",
+        license_name="Derived dataset; terms of RIPE NCC RIS and RouteViews apply",
+        used_for="AS adjacency, stub networks and upstream candidates (S2), transit degree",
+        update_cadence="24h",
+        stale_after=timedelta(hours=30),
+        derived_from=(SourceId.RIPE_RIS, SourceId.ROUTEVIEWS),
     ),
     SourceId.IPTOASN: DataSource(
         id=SourceId.IPTOASN,
@@ -124,6 +162,11 @@ SOURCES: dict[SourceId, DataSource] = {
         allowed_use=(
             "Имена AS, страна регистрации AS (справочно, не якорь на карте), IP→AS fallback"
         ),
+        license_name="PDDL 1.0 (public domain)",
+        used_for="AS names and AS registration country; IP to AS fallback",
+        cite_required=False,
+        update_cadence="24h",
+        stale_after=timedelta(hours=48),
     ),
     SourceId.DBIP_LITE: DataSource(
         id=SourceId.DBIP_LITE,
@@ -140,6 +183,26 @@ SOURCES: dict[SourceId, DataSource] = {
             "Страна и город по IP: конечные точки, страна peer'а для S3; "
             "для hop'ов — только страна текстом (03 §8.1)"
         ),
+        license_name="CC BY 4.0",
+        used_for="City and country of IP addresses: endpoints A and B, vantage point country (S3)",
+        update_cadence="1mo",
+        stale_after=timedelta(days=45),
+    ),
+    SourceId.NATURAL_EARTH: DataSource(
+        id=SourceId.NATURAL_EARTH,
+        license_code="PUBLIC-DOMAIN",
+        home_url="https://www.naturalearthdata.com/",
+        attribution_text="Borders: Natural Earth",
+        kind="external",
+        title="Natural Earth 1:50m Admin 0 — Countries",
+        public_name="Natural Earth",
+        license="Общественное достояние",
+        terms_url="https://www.naturalearthdata.com/about/terms-of-use/",
+        attribution="Не требуется (общественное достояние); указываем на карте и в «Источниках»",
+        allowed_use="Подложка карты (границы стран) до конвейера тайлов Protomaps",
+        license_name="Public domain",
+        used_for="Basemap: country borders (1:50m) until the vector tile pipeline",
+        cite_required=False,
     ),
 }
 
@@ -185,3 +248,20 @@ def get_collector(name: str) -> BgpCollector:
     if _ROUTEVIEWS_NAME.fullmatch(name):
         return BgpCollector(name=name, source=SourceId.ROUTEVIEWS, rib_interval_hours=2)
     raise ValueError(f"Неизвестный коллектор BGP: {name!r} (ожидается rrcNN или route-views*)")
+
+
+def archive_version_label(collector: str, file_name: str) -> str:
+    """Метка версии набора для файла архива коллектора: ``<коллектор>/<файл>``.
+
+    Один дамп коллектора — одна версия источника RIS или RouteViews (06 §5.2).
+    """
+    return f"{collector}/{file_name}"
+
+
+def split_archive_label(label: str) -> tuple[str | None, str]:
+    """Разбирает метку ``archive_version_label`` на (коллектор, файл).
+
+    Метка без коллектора (версия набора не из архива) — (None, метка).
+    """
+    collector, sep, file_name = label.partition("/")
+    return (collector, file_name) if sep else (None, label)

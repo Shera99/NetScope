@@ -35,6 +35,7 @@ from netscope.routing._internal.prefix_origin import OriginReport, refresh_prefi
 from netscope.routing._internal.sanitize import PathFlag, sanitize_path
 from netscope.sources.public import (
     SourceId,
+    archive_version_label,
     insert_data_release,
     link_inputs,
     set_dataset_status,
@@ -143,7 +144,11 @@ def build_rib_version(
             )
             input_ids = [
                 upsert_dataset_version(
-                    conn, i.source.value, f"{i.collector}/{i.file_name}", i.dump_time, "published"
+                    conn,
+                    i.source.value,
+                    archive_version_label(i.collector, i.file_name),
+                    i.dump_time,
+                    "published",
                 )
                 for i in inputs
             ]

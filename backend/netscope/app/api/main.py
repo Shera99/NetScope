@@ -26,6 +26,7 @@ from netscope.app.api.envelope import new_request_id
 from netscope.app.api.problems import install_problem_handlers
 from netscope.app.api.routes_v1 import router as routes_router
 from netscope.app.api.search_v1 import router as search_router
+from netscope.app.api.sources_v1 import router as sources_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import create_engine, probe_database
 
@@ -43,7 +44,9 @@ API NetScope показывает, как трафик идёт из A в B, п�
 - `dataset_version` — выпуск данных, сравнивается только на равенство;
 - `policy_epoch`, `data_as_of` по источникам;
 - `sources[]` и `attribution[]` — только источники значений этого ответа;
-  атрибуцию клиент обязан показать.
+  атрибуцию клиент обязан показать. Полный список источников с лицензиями —
+  `GET /v1/sources`;
+- `page` — у списков: `{limit, has_more}`; следующая страница — `links.next` (курсор).
 
 ### Ошибки
 Ошибки — **RFC 9457**, `application/problem+json`: `type`, `title`, `status`, `detail`,
@@ -91,6 +94,17 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
         "description": "Маршруты A→B (`RouteSet`), `route_id`, сравнение",
         "externalDocs": {
             "description": "Контракт API, разделы 9 и 11.7",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+    {
+        "name": "sources",
+        "description": (
+            "Источники и атрибуция: лицензии, обязательная атрибуция, версии в работе, "
+            "свежесть и статус каждого набора данных"
+        ),
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.14",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
         },
     },
@@ -181,6 +195,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(cards_router)
     app.include_router(routes_router)
+    app.include_router(sources_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> ServiceStatus:

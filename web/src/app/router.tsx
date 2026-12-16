@@ -44,8 +44,10 @@ const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' });
 export const asRoute = createRoute({ getParentRoute: () => rootRoute, path: '/as/$asn' });
 export const ipRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ip/$ip' });
 export const prefixRoute = createRoute({ getParentRoute: () => rootRoute, path: '/prefix/$ip/$len' });
+// «Источники и атрибуция» (09 §3.3): панель поверх той же карты.
+export const sourcesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sources' });
 
-const routeTree = rootRoute.addChildren([indexRoute, asRoute, ipRoute, prefixRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, asRoute, ipRoute, prefixRoute, sourcesRoute]);
 
 export const router = createRouter({
   routeTree,

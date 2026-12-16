@@ -1,0 +1,140 @@
+"""Каталог источников для страницы «Источники и атрибуция» (07 §11.14).
+
+Для каждого набора из реестра в коде — версии, которые сейчас в работе, их свежесть и
+статус. Версии в работе:
+
+- у набора, вошедшего в выпуск данных (RIB-вид, топологический набор, их входные дампы
+  RIS и RouteViews), — версии этого выпуска;
+- у остальных (iptoasn, DB-IP Lite, подменяются на месте) — последняя опубликованная.
+
+Момент данных производной версии — самый старый из её входов: RIB-вид, собранный в 20:00
+из дампов 16:00, описывает сеть на 16:00. У набора из нескольких файлов (дампы разных
+коллекторов) свежесть определяет самый старый файл.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal
+
+from psycopg import Connection
+
+from netscope.sources._internal.registry import SOURCES, DataSource, split_archive_label
+
+SourceStatus = Literal["active", "degraded", "revoked", "not_displayed"]
+
+# Версии выпуска: RIB-вид, топологический набор и их входы. Момент данных версии —
+# у производной самый старый вход, у листовой — свой (так же в _LATEST_PUBLISHED).
+_RELEASE_VERSIONS = """
+WITH rel AS (
+  SELECT rib_version, graph_version FROM sources.data_release
+  WHERE release_id = COALESCE(%s, (SELECT max(release_id) FROM sources.data_release))
+), roots AS (
+  SELECT rib_version AS id FROM rel
+  UNION SELECT graph_version FROM rel WHERE graph_version IS NOT NULL
+), used AS (
+  SELECT id FROM roots
+  UNION SELECT i.input_dataset_version_id FROM sources.dataset_version_input i
+  JOIN roots r ON r.id = i.dataset_version_id
+)
+SELECT ds.code, dv.version_label,
+  COALESCE(
+    (SELECT min(x.data_as_of) FROM sources.dataset_version_input i
+     JOIN sources.dataset_version x ON x.dataset_version_id = i.input_dataset_version_id
+     WHERE i.dataset_version_id = dv.dataset_version_id),
+    dv.data_as_of)
+FROM sources.dataset_version dv JOIN sources.data_source ds USING (source_id)
+WHERE dv.dataset_version_id IN (SELECT id FROM used)
+"""
+
+# Последняя опубликованная версия каждого набора — для наборов вне выпуска.
+_LATEST_PUBLISHED = """
+SELECT DISTINCT ON (ds.code) ds.code, dv.version_label,
+  COALESCE(
+    (SELECT min(x.data_as_of) FROM sources.dataset_version_input i
+     JOIN sources.dataset_version x ON x.dataset_version_id = i.input_dataset_version_id
+     WHERE i.dataset_version_id = dv.dataset_version_id),
+    dv.data_as_of)
+FROM sources.dataset_version dv JOIN sources.data_source ds USING (source_id)
+WHERE dv.status = 'published'
+ORDER BY ds.code, dv.data_as_of DESC, dv.dataset_version_id DESC
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class SourceState:
+    """Набор данных из реестра и его текущее состояние."""
+
+    source: DataSource
+    status: SourceStatus
+    dataset_version: str | None  # метка версии; у дампов коллекторов — файл самого старого
+    data_as_of: datetime | None
+    collectors: tuple[str, ...]  # коллекторы, чьи дампы в работе (RIS, RouteViews)
+
+
+def source_status(
+    source: DataSource, registry_status: str, data_as_of: datetime | None, now: datetime
+) -> SourceStatus:
+    """Статус источника в API (07 §11.14).
+
+    ``not_displayed`` — источник с display_scope none/internal (R2-6); ``revoked`` —
+    разрешение приостановлено или отозвано; ``degraded`` — данные старше порога свежести
+    или их ещё нет; иначе ``active``.
+    """
+    if not source.displayed:
+        return "not_displayed"
+    if registry_status in ("suspended", "withdrawn"):
+        return "revoked"
+    if source.stale_after is not None and (
+        data_as_of is None or now - data_as_of > source.stale_after
+    ):
+        return "degraded"
+    return "active"
+
+
+def source_catalog(
+    conn: Connection[Any], release_id: int | None, now: datetime
+) -> list[SourceState]:
+    """Состояние всех наборов реестра в порядке реестра.
+
+    ``release_id`` — текущий выпуск данных; ``None`` (RIB-вид пересобирается) — последний
+    выпуск. Набор, ещё не записанный в ``sources.data_source``, считается действующим:
+    реестр в коде — источник истины. Плановые (``planned``) наборы не показываются.
+    """
+    statuses = dict(conn.execute("SELECT code, status FROM sources.data_source").fetchall())
+    in_release: dict[str, list[tuple[str, datetime]]] = defaultdict(list)
+    for code, label, as_of in conn.execute(_RELEASE_VERSIONS, (release_id,)).fetchall():
+        in_release[code].append((label, as_of))
+    latest = {
+        code: [(label, as_of)] for code, label, as_of in conn.execute(_LATEST_PUBLISHED).fetchall()
+    }
+    out: list[SourceState] = []
+    for source in SOURCES.values():
+        registry_status = statuses.get(source.id.value, "active")
+        if registry_status == "planned":
+            continue
+        versions = in_release.get(source.id.value) or latest.get(source.id.value, [])
+        out.append(_state(source, registry_status, versions, now))
+    return out
+
+
+def _state(
+    source: DataSource, registry_status: str, versions: list[tuple[str, datetime]], now: datetime
+) -> SourceState:
+    if not versions:
+        return SourceState(
+            source=source,
+            status=source_status(source, registry_status, None, now),
+            dataset_version=None,
+            data_as_of=None,
+            collectors=(),
+        )
+    label, as_of = min(versions, key=lambda v: (v[1], v[0]))
+    collectors = sorted({c for c, _ in map(split_archive_label, (v[0] for v in versions)) if c})
+    return SourceState(
+        source=source,
+        status=source_status(source, registry_status, as_of, now),
+        dataset_version=split_archive_label(label)[1],
+        data_as_of=as_of,
+        collectors=tuple(collectors),
+    )

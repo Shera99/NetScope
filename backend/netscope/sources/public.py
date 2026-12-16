@@ -6,9 +6,16 @@
 
 Реестр живёт в коде (``SOURCES``) и синхронизируется в ``sources.data_source``
 функцией ``sync_registry``. Версии наборов и выпуски данных пишутся только через
-этот модуль: схемой ``sources`` владеет он (05 §4.2).
+этот модуль: схемой ``sources`` владеет он (05 §4.2). Каталог для страницы
+«Источники и атрибуция» (версии в работе, свежесть, статус) — ``source_catalog``.
 """
 
+from netscope.sources._internal.catalog import (
+    SourceState,
+    SourceStatus,
+    source_catalog,
+    source_status,
+)
 from netscope.sources._internal.registry import (
     SOURCES,
     BgpCollector,
@@ -16,7 +23,9 @@ from netscope.sources._internal.registry import (
     DataSource,
     SourceId,
     SourceKind,
+    archive_version_label,
     get_collector,
+    split_archive_label,
 )
 from netscope.sources._internal.store import (
     insert_data_release,
@@ -34,11 +43,17 @@ __all__ = [
     "DatasetStatus",
     "SourceId",
     "SourceKind",
+    "SourceState",
+    "SourceStatus",
+    "archive_version_label",
     "get_collector",
     "insert_data_release",
     "latest_release",
     "link_inputs",
     "set_dataset_status",
+    "source_catalog",
+    "source_status",
+    "split_archive_label",
     "sync_registry",
     "upsert_dataset_version",
 ]

@@ -18,15 +18,17 @@ msgstr "{0} · geo-IP, not verified"
 msgid "{0} → {1}, DB-IP geo-IP, not verified"
 msgstr "{0} → {1}, DB-IP geo-IP, not verified"
 
-#: src/app/App.tsx:117
+#: src/app/App.tsx:119
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 
 #: src/panels/CardPanels.tsx:21
+#: src/panels/SourcesPanel.tsx:17
 msgid "← Back to the route"
 msgstr "← Back to the route"
 
 #: src/panels/CardPanels.tsx:21
+#: src/panels/SourcesPanel.tsx:17
 msgid "← Close"
 msgstr "← Close"
 
@@ -38,7 +40,7 @@ msgstr "A and B are in the same network: there is no path between networks."
 msgid "A and B places"
 msgstr "A and B places"
 
-#: src/app/App.tsx:160
+#: src/app/App.tsx:162
 msgid "A and B, placed by IP geolocation (not verified)"
 msgstr "A and B, placed by IP geolocation (not verified)"
 
@@ -51,9 +53,13 @@ msgid "A speculative hypothesis is hidden"
 msgstr "A speculative hypothesis is hidden"
 
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:116
+#: src/app/App.tsx:118
 msgid "All {0} routes shown"
 msgstr "All {0} routes shown"
+
+#: src/app/App.tsx:177
+msgid "All sources and licenses"
+msgstr "All sources and licenses"
 
 #: src/panels/CardPanels.tsx:155
 msgid "Announced prefixes"
@@ -69,6 +75,10 @@ msgstr "another network"
 msgid "AS{0} is not observed in our data."
 msgstr "AS{0} is not observed in our data."
 
+#: src/panels/SourcesPanel.tsx:65
+msgid "Attribution"
+msgstr "Attribution"
+
 #: src/panels/CardPanels.tsx:73
 msgid "Autonomous system"
 msgstr "Autonomous system"
@@ -81,13 +91,21 @@ msgstr "B is in the routing table, but no session gave a path we could show. Try
 msgid "B's prefix is announced by several networks (MOAS)."
 msgstr "B's prefix is announced by several networks (MOAS)."
 
-#: src/app/App.tsx:172
+#: src/app/App.tsx:174
 msgid "Borders: Natural Earth"
 msgstr "Borders: Natural Earth"
 
 #: src/panels/RoutePanel.tsx:84
 msgid "Building the route…"
 msgstr "Building the route…"
+
+#: src/panels/SourcesPanel.tsx:169
+msgid "Built by NetScope"
+msgstr "Built by NetScope"
+
+#: src/panels/SourcesPanel.tsx:78
+msgid "Built from"
+msgstr "Built from"
 
 #: src/routes/format.ts:50
 msgid "Check the input: {fields}"
@@ -96,6 +114,10 @@ msgstr "Check the input: {fields}"
 #: src/panels/RoutePanel.tsx:98
 msgid "Choose a network"
 msgstr "Choose a network"
+
+#: src/panels/SourcesPanel.tsx:98
+msgid "Collectors"
+msgstr "Collectors"
 
 #: src/panels/RoutePanel.tsx:154
 msgid "common tail"
@@ -122,13 +144,23 @@ msgstr "Copy route ID"
 msgid "Country: where the network is registered, not where traffic went."
 msgstr "Country: where the network is registered, not where traffic went."
 
+#: src/sources/format.ts:14
+msgid "Daily"
+msgstr "Daily"
+
+#: src/panels/SourcesPanel.tsx:141
+msgid "Data"
+msgstr "Data"
+
 #: src/panels/RouteCard.tsx:194
+#: src/panels/SourcesPanel.tsx:88
 msgid "Data as of"
 msgstr "Data as of"
 
 #: src/panels/CardPanels.tsx:184
 #: src/panels/CardPanels.tsx:308
 #: src/panels/RouteCard.tsx:202
+#: src/panels/SourcesPanel.tsx:181
 msgid "Dataset"
 msgstr "Dataset"
 
@@ -136,7 +168,7 @@ msgstr "Dataset"
 msgid "Destination endpoint B"
 msgstr "Destination endpoint B"
 
-#: src/app/App.tsx:178
+#: src/app/App.tsx:185
 msgid "Details"
 msgstr "Details"
 
@@ -144,15 +176,29 @@ msgstr "Details"
 msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 msgstr "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 
-#: src/app/App.tsx:137
+#. placeholder {0}: String(n)
+#: src/sources/format.ts:15
+msgid "Every {0} h"
+msgstr "Every {0} h"
+
+#. placeholder {0}: String(n)
+#: src/sources/format.ts:13
+msgid "Every {0} months"
+msgstr "Every {0} months"
+
+#: src/panels/SourcesPanel.tsx:157
+msgid "External datasets"
+msgstr "External datasets"
+
+#: src/app/App.tsx:139
 msgid "Fit route"
 msgstr "Fit route"
 
-#: src/app/App.tsx:120
+#: src/app/App.tsx:122
 msgid "Focus"
 msgstr "Focus"
 
-#: src/app/App.tsx:128
+#: src/app/App.tsx:130
 msgid "Globe"
 msgstr "Globe"
 
@@ -180,16 +226,21 @@ msgstr "IP or prefix"
 msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
-#: src/app/App.tsx:146
+#: src/app/App.tsx:148
 msgid "Legend"
 msgstr "Legend"
 
-#: src/app/App.tsx:108
+#: src/panels/SourcesPanel.tsx:54
+msgid "License"
+msgstr "License"
+
+#: src/app/App.tsx:110
 msgid "Loading map…"
 msgstr "Loading map…"
 
 #: src/panels/CardPanels.tsx:49
 #: src/panels/CardPanels.tsx:204
+#: src/panels/SourcesPanel.tsx:116
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -197,7 +248,7 @@ msgstr "Loading…"
 msgid "Logical path · AS level"
 msgstr "Logical path · AS level"
 
-#: src/app/App.tsx:149
+#: src/app/App.tsx:151
 msgid "Logical path (AS path) — schematic, not geography"
 msgstr "Logical path (AS path) — schematic, not geography"
 
@@ -205,13 +256,21 @@ msgstr "Logical path (AS path) — schematic, not geography"
 msgid "Low"
 msgstr "Low"
 
-#: src/app/App.tsx:126
+#: src/panels/SourcesPanel.tsx:187
+msgid "Map"
+msgstr "Map"
+
+#: src/app/App.tsx:128
 msgid "Map projection"
 msgstr "Map projection"
 
 #: src/routes/format.ts:18
 msgid "Medium"
 msgstr "Medium"
+
+#: src/sources/format.ts:13
+msgid "Monthly"
+msgstr "Monthly"
 
 #: src/panels/CardPanels.tsx:128
 msgid "Neighbors"
@@ -221,7 +280,11 @@ msgstr "Neighbors"
 msgid "Neighbors · prefixes"
 msgstr "Neighbors · prefixes"
 
-#: src/app/App.tsx:156
+#: src/panels/SourcesPanel.tsx:148
+msgid "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
+msgstr "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
+
+#: src/app/App.tsx:158
 msgid "Networks on the path, in order; their place on the line is schematic"
 msgstr "Networks on the path, in order; their place on the line is schematic"
 
@@ -254,6 +317,14 @@ msgstr "None of the BGP sessions in this dataset sees a prefix for this address.
 msgid "Not covered by our routing table"
 msgstr "Not covered by our routing table"
 
+#: src/sources/format.ts:36
+msgid "Not displayed"
+msgstr "Not displayed"
+
+#: src/panels/SourcesPanel.tsx:70
+msgid "not required"
+msgstr "not required"
+
 #: src/panels/RouteCard.tsx:123
 msgid "Observation"
 msgstr "Observation"
@@ -276,6 +347,10 @@ msgstr "Only the common tail of paths to B is shown; the path from A is not clai
 #: src/panels/CardPanels.tsx:253
 msgid "Origin"
 msgstr "Origin"
+
+#: src/sources/format.ts:32
+msgid "Out of date"
+msgstr "Out of date"
 
 #: src/panels/RouteCard.tsx:25
 msgid "Partly — via A's neighbour; A's choice not seen (S2)"
@@ -323,6 +398,7 @@ msgstr "Prefixes seen by up to {0} of {1} sessions"
 #: src/panels/CardPanels.tsx:187
 #: src/panels/CardPanels.tsx:311
 #: src/panels/RouteCard.tsx:205
+#: src/panels/SourcesPanel.tsx:184
 msgid "release {0}"
 msgstr "release {0}"
 
@@ -335,7 +411,7 @@ msgid "Role in paths"
 msgstr "Role in paths"
 
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:117
+#: src/app/App.tsx:119
 msgid "Route {0} in focus"
 msgstr "Route {0} in focus"
 
@@ -343,7 +419,7 @@ msgstr "Route {0} in focus"
 msgid "Route to here (B)"
 msgstr "Route to here (B)"
 
-#: src/app/App.tsx:178
+#: src/app/App.tsx:185
 msgid "Routes"
 msgstr "Routes"
 
@@ -370,7 +446,11 @@ msgstr "Seen closer to the vantage point at least once"
 msgid "Several networks announce this prefix (MOAS)."
 msgstr "Several networks announce this prefix (MOAS)."
 
-#: src/app/App.tsx:120
+#: src/panels/SourcesPanel.tsx:58
+msgid "share-alike"
+msgstr "share-alike"
+
+#: src/app/App.tsx:122
 msgid "Show all"
 msgstr "Show all"
 
@@ -404,13 +484,19 @@ msgstr "Source endpoint A"
 msgid "Sources"
 msgstr "Sources"
 
-#: src/app/App.tsx:165
+#: src/app/App.tsx:167
+#: src/app/App.tsx:185
+#: src/panels/SourcesPanel.tsx:145
 msgid "Sources and attribution"
 msgstr "Sources and attribution"
 
 #: src/routes/format.ts:22
 msgid "Speculative"
 msgstr "Speculative"
+
+#: src/sources/format.ts:9
+msgid "Static"
+msgstr "Static"
 
 #: src/panels/CardPanels.tsx:89
 msgid "Stub: never seen as transit"
@@ -468,6 +554,14 @@ msgstr "Unknown name"
 msgid "Unknown place"
 msgstr "Unknown place"
 
+#: src/sources/format.ts:30
+msgid "Up to date"
+msgstr "Up to date"
+
+#: src/panels/SourcesPanel.tsx:92
+msgid "Updates"
+msgstr "Updates"
+
 #: src/panels/CardPanels.tsx:135
 msgid "upstream?"
 msgstr "upstream?"
@@ -480,6 +574,10 @@ msgstr "Use as A"
 #: src/panels/RouteCard.tsx:59
 msgid "vantage"
 msgstr "vantage"
+
+#: src/panels/SourcesPanel.tsx:84
+msgid "Version"
+msgstr "Version"
 
 #: src/panels/RoutePanel.tsx:167
 msgid "via AS{peer} · {collector}"
@@ -495,6 +593,10 @@ msgstr "Visibility"
 msgid "Why this level ({0})"
 msgstr "Why this level ({0})"
 
+#: src/sources/format.ts:34
+msgid "Withdrawn"
+msgstr "Withdrawn"
+
 #: src/panels/RouteCard.tsx:23
 msgid "Yes — A's own BGP session (S0)"
 msgstr "Yes — A's own BGP session (S0)"
@@ -503,10 +605,10 @@ msgstr "Yes — A's own BGP session (S0)"
 msgid "Yes — observed from A's network (S1)"
 msgstr "Yes — observed from A's network (S1)"
 
-#: src/app/App.tsx:135
+#: src/app/App.tsx:137
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/app/App.tsx:136
+#: src/app/App.tsx:138
 msgid "Zoom out"
 msgstr "Zoom out"

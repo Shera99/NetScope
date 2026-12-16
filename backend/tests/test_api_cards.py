@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 from test_api_routes import INPUTS, SESSIONS, T0, _client, _problem, _rows
 
-from netscope.routing.public import AsRecord, build_rib_version, replace_as_registry
+from netscope.routing.public import AsRecord, RawRibRow, build_rib_version, replace_as_registry
 
 
 @pytest.fixture
@@ -68,11 +68,10 @@ def test_as_card_not_observed(api: TestClient) -> None:
     _problem(api.get("/v1/asns/0"), 422, "VALIDATION_ERROR")
 
 
-@pytest.mark.integration
 def test_as_neighbors_and_prefixes(api: TestClient) -> None:
-    """Соседи с position_stats (сосед справа — не upstream); префиксы AS."""
-    neighbors = api.get("/v1/asns/15169/neighbors").json()["data"]
-    item = neighbors["items"][0]
+    """Соседи с position_stats (сосед справа — не upstream); префиксы AS. Списки — 07 §3.3."""
+    neighbors = api.get("/v1/asns/15169/neighbors").json()
+    item = neighbors["data"][0]
     assert item["asn"] == 3356
     assert item["upstream_candidate"] is True  # 3356 стоял левее 15169
     assert item["position_stats"] == {
@@ -81,17 +80,37 @@ def test_as_neighbors_and_prefixes(api: TestClient) -> None:
         "n_peers": 5,
         "n_collectors": 2,
     }
-    assert (
-        api.get("/v1/asns/3356/neighbors").json()["data"]["items"][0]["upstream_candidate"] is False
-    )
-    prefixes = api.get("/v1/asns/15169/prefixes").json()["data"]
-    assert [p["prefix"] for p in prefixes["items"]] == ["8.8.8.0/24"]
-    assert prefixes["next_cursor"] is None
-    page = api.get("/v1/asns/15169/prefixes", params={"limit": 1}).json()["data"]
-    assert page["next_cursor"] is not None
-    second = api.get("/v1/asns/15169/prefixes", params={"limit": 1, "cursor": page["next_cursor"]})
-    assert second.json()["data"]["items"] == []
+    assert neighbors["meta"]["page"] == {"limit": 50, "has_more": False}
+    assert api.get("/v1/asns/3356/neighbors").json()["data"][0]["upstream_candidate"] is False
+    prefixes = api.get("/v1/asns/15169/prefixes").json()
+    assert [p["prefix"] for p in prefixes["data"]] == ["8.8.8.0/24"]
+    assert prefixes["links"]["next"] is None
+    # Последняя страница известна точно: при limit=1 и одном префиксе следующей нет.
+    page = api.get("/v1/asns/15169/prefixes", params={"limit": 1}).json()
+    assert (page["meta"]["page"], page["links"]["next"]) == ({"limit": 1, "has_more": False}, None)
     _problem(api.get("/v1/asns/15169/prefixes", params={"cursor": "junk"}), 422, "VALIDATION_ERROR")
+
+
+def test_as_prefixes_follow_next_link(migrated_db: str) -> None:
+    """links.next ведёт на следующую страницу и сохраняет limit; страницы не пересекаются."""
+    prefixes = ("8.8.8.0/24", "8.8.4.0/24", "8.34.208.0/20")
+    rows: dict[str, list[RawRibRow]] = {
+        "rrc00": [("10.0.0.1", p, "100 3356 15169", T0.timestamp()) for p in prefixes],
+        "route-views2": [("10.0.0.2", "8.8.8.0/24", "200 3356 15169", T0.timestamp())],
+    }
+    build_rib_version(migrated_db, SESSIONS, INPUTS, lambda inp: [rows[inp.collector]], T0)
+    with _client(migrated_db) as api:
+        first = api.get("/v1/asns/15169/prefixes", params={"limit": 2}).json()
+        assert first["meta"]["page"] == {"limit": 2, "has_more": True}
+        seen = [p["prefix"] for p in first["data"]]
+        link = first["links"]["next"]
+        assert "limit=2" in link
+        second = api.get(link).json()
+        assert second["links"]["next"] is None
+        seen += [p["prefix"] for p in second["data"]]
+        everything = [p["prefix"] for p in api.get("/v1/asns/15169/prefixes").json()["data"]]
+    assert sorted(everything) == sorted(prefixes)
+    assert seen == everything
 
 
 @pytest.mark.integration

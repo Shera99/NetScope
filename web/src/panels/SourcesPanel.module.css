@@ -1,0 +1,66 @@
+/* Страница «Источники и атрибуция»: список наборов в правой панели. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* Статус источника: свежие — спокойно, устаревшие и отозванные — цветом предупреждения. */
+.ok {
+  flex: none;
+  font-family: var(--font);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.warn {
+  flex: none;
+  font-family: var(--font);
+  font-size: 11px;
+  border-color: transparent;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}

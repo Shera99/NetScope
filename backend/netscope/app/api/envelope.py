@@ -38,6 +38,13 @@ class AttributionRef(BaseModel):
     url: str = Field(description="Ссылка атрибуции.", examples=["https://db-ip.com"])
 
 
+class PageInfo(BaseModel):
+    """Страница списка (07 §3.3): общее число не отдаётся."""
+
+    limit: int = Field(description="Размер страницы.", examples=[50])
+    has_more: bool = Field(description="Есть ли следующая страница (links.next).", examples=[False])
+
+
 class Meta(BaseModel):
     """Метаданные ответа: версия данных, политика, свежесть, источники и атрибуция."""
 
@@ -80,6 +87,10 @@ class Meta(BaseModel):
         ),
         examples=[None],
     )
+    page: PageInfo | None = Field(
+        default=None,
+        description="Только у списков с курсорной пагинацией (07 §3.3); иначе null.",
+    )
     attribution: list[AttributionRef] = Field(
         description="Обязательная атрибуция для показа.",
         examples=[
@@ -103,6 +114,11 @@ class Links(BaseModel):
         alias="self",
         description="Канонический адрес этого ответа.",
         examples=["/v1/routes?a=AS3356&b=8.8.8.8"],
+    )
+    next: str | None = Field(
+        default=None,
+        description="Только у списков: адрес следующей страницы; на последней — null (07 §3.3).",
+        examples=[None],
     )
 
 

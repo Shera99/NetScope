@@ -137,7 +137,7 @@ export function AsCardPanel({ asn, hasRoute, onUseAsA }: Common & { asn: number 
             </li>
           ))}
         </ol>
-        {neighbors.data?.next_cursor && (
+        {neighbors.data?.hasMore && (
           <button type="button" className={styles.more} onClick={() => { setNeighborLimit((l) => Math.min(100, l + 20)); }} disabled={neighborLimit >= 100}>
             <Trans>Show more</Trans>
           </button>
@@ -168,7 +168,7 @@ export function AsCardPanel({ asn, hasRoute, onUseAsA }: Common & { asn: number 
             );
           })}
         </ol>
-        {prefixes.data?.next_cursor && (
+        {prefixes.data?.hasMore && (
           <button type="button" className={styles.more} onClick={() => { setPrefixLimit((l) => Math.min(100, l + 20)); }} disabled={prefixLimit >= 100}>
             <Trans>Show more</Trans>
           </button>

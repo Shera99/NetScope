@@ -4,7 +4,7 @@
 
 NetScope — веб-сервис для desktop и mobile. Он показывает на карте, как трафик идёт из точки A в точку B, почему именно так и насколько этому можно доверять. Наблюдаемые BGP-пути, измерения traceroute и инфраструктура интернета (IXP, ЦОД, страны и города) собраны на одной карте. У каждого маршрута указано, откуда взяты данные и насколько он достоверен.
 
-> **Статус:** идёт шаг 1 плана — атлас локально. Шаг 0 (прототип BGP-таблицы) завершён. Готовы данные (RIB-вид по 60 сессиям 11 коллекторов, топология AS, справочники iptoasn и DB-IP Lite) и первый публичный эндпоинт `GET /v1/routes`. Фронтенда пока нет.
+> **Статус:** идёт шаг 1 плана — атлас локально. Шаг 0 (прототип BGP-таблицы) завершён. Готовы данные (RIB-вид по 60 сессиям 11 коллекторов, топология AS, справочники iptoasn и DB-IP Lite), API `/v1` (маршрут A→B, поиск, карточки AS, префикса и IP, источники) и frontend: карта-глобус с маршрутом, карточки и страница «Источники и атрибуция» (`/sources`).
 
 ## Возможности (план)
 
@@ -119,6 +119,8 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `GET /v1/asns/{asn}` | Карточка AS: имя и страна регистрации, роль в путях, видимость, число соседей и префиксов | 1a |
 | `GET /v1/asns/{asn}/neighbors`, `/prefixes` | Соседи с `position_stats` и префиксы AS (курсор, `limit` ≤ 100) | 1a |
 | `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}` | Карточки префикса и IP: LPM, origin (MOAS), видимость, место по geo-IP | 1a |
+| `GET /v1/sources` | Источники и атрибуция: лицензия, атрибуция, версия в работе, момент данных, частота обновления, статус свежести (курсор, `limit` ≤ 100) | 1a |
+| `GET /v1/sources/{source_id}` | Один источник из списка; неизвестный — `404` | 1a |
 | `GET /healthz` | Процесс жив; зависимости не проверяются. Вне публичной схемы | — |
 | `GET /readyz` | Готовность: доступна ли БД (`200` или `503`). Вне публичной схемы | — |
 
@@ -149,6 +151,7 @@ curl -s 'http://127.0.0.1:8000/v1/routes?a=AS17117&b=8.8.8.8'
   - `representativeness` (уровень S0–S4 и потолок);
   - `route_id` — `r1.<base64url(запрос)>.<release_id>`.
 - `meta` — `request_id` (и заголовок `X-Request-ID`), `dataset_version`, `policy_epoch`, `data_as_of` по источникам, `sources[]` и `attribution[]`. Атрибуцию нужно показывать рядом с данными.
+- Списки (`/v1/sources`, `/v1/asns/{asn}/neighbors`, `/prefixes`) — по 07 §3.3: `data` — массив, `meta.page = {limit, has_more}`, следующая страница — `links.next` с курсором.
 
 Ошибки — RFC 9457, `application/problem+json`:
 
@@ -237,4 +240,4 @@ scripts/check-mermaid.sh
 
 ## Источники данных
 
-RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Гео по IP — [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).
+RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Подложка карты до конвейера тайлов — границы стран Natural Earth (общественное достояние). Используемые сейчас наборы с лицензиями, версиями и свежестью — на странице «Источники и атрибуция» (`/sources`) и в `GET /v1/sources`. Гео по IP — [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).

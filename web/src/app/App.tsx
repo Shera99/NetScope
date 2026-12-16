@@ -3,13 +3,14 @@
 // Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useParams } from '@tanstack/react-router';
+import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
+import { SourcesPanel } from '../panels/SourcesPanel';
 import { shortAsName } from '../routes/format';
 import { useRouteDrawing, type VisibleRoute } from '../routes/useRouteDrawing';
 import { useRouteById, useRouteSet } from '../routes/useRouteSet';
@@ -31,6 +32,7 @@ export function App() {
   const query = useRouteSet(spec);
   const byId = useRouteById(url.r || null);
   const params = useParams({ strict: false });
+  const onSources = useLocation({ select: (location) => location.pathname === '/sources' });
   const mapRef = useRef<MapHandle>(null);
   // На телефоне атрибуция свёрнута в кнопку «©» (09 §10.1, доступна в одно касание).
   const [compact] = useState(() => window.matchMedia('(width < 768px)').matches);
@@ -171,12 +173,20 @@ export function App() {
               ))}
               <span><Trans>Borders: Natural Earth</Trans></span>
               <a href="https://maplibre.org" target="_blank" rel="noreferrer">MapLibre</a>
+              <Link to="/sources" search={(prev) => prev}>
+                <Trans>All sources and licenses</Trans>
+              </Link>
             </div>
           </details>
         </main>
 
-        <section className={styles.panel} aria-label={params.asn || params.ip ? t`Details` : t`Routes`}>
-          {params.asn ? (
+        <section
+          className={styles.panel}
+          aria-label={onSources ? t`Sources and attribution` : params.asn || params.ip ? t`Details` : t`Routes`}
+        >
+          {onSources ? (
+            <SourcesPanel hasRoute={Boolean(spec ?? url.r)} />
+          ) : params.asn ? (
             <AsCardPanel
               key={params.asn}
               asn={Number(params.asn)}

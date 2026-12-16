@@ -5,12 +5,18 @@ import { api, toProblemError, type Meta, type ProblemError, type Schemas } from 
 
 export type AsCard = Schemas['AsCard'];
 export type AddressCard = Schemas['AddressCard'];
-export type NeighborsPage = Schemas['NeighborsPage'];
-export type PrefixesPage = Schemas['PrefixesPage'];
+export type Neighbor = Schemas['NeighborOut'];
+export type OriginPrefix = Schemas['OriginPrefixOut'];
 
 export interface CardResult<T> {
   data: T;
   meta: Meta;
+}
+
+/** Страница списка (07 §3.3): элементы и признак следующей страницы (meta.page.has_more). */
+export interface ListPage<T> {
+  items: T[];
+  hasMore: boolean;
 }
 
 export function useAsCard(asn: number) {
@@ -24,8 +30,9 @@ export function useAsCard(asn: number) {
   });
 }
 
+// Панель растит limit («Show more»), а не листает курсором: первая страница нужного размера.
 export function useAsNeighbors(asn: number, limit: number) {
-  return useQuery<NeighborsPage, ProblemError>({
+  return useQuery<ListPage<Neighbor>, ProblemError>({
     queryKey: ['as', asn, 'neighbors', limit],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
@@ -34,13 +41,13 @@ export function useAsNeighbors(asn: number, limit: number) {
         signal,
       });
       if (!data) throw toProblemError(error, response);
-      return data.data;
+      return { items: data.data, hasMore: data.meta.page?.has_more ?? false };
     },
   });
 }
 
 export function useAsPrefixes(asn: number, limit: number) {
-  return useQuery<PrefixesPage, ProblemError>({
+  return useQuery<ListPage<OriginPrefix>, ProblemError>({
     queryKey: ['as', asn, 'prefixes', limit],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
@@ -49,7 +56,7 @@ export function useAsPrefixes(asn: number, limit: number) {
         signal,
       });
       if (!data) throw toProblemError(error, response);
-      return data.data;
+      return { items: data.data, hasMore: data.meta.page?.has_more ?? false };
     },
   });
 }

@@ -29,6 +29,16 @@ def strong_etag(release_id: int | None, policy_epoch: int, request: Request) -> 
     return '"' + hashlib.sha256(key.encode()).hexdigest()[:32] + '"'
 
 
+def content_etag(fingerprint: str, policy_epoch: int, request: Request) -> str:
+    """Сильный ETag по отпечатку содержимого, а не по выпуску данных.
+
+    Для ответов, которые меняются без нового выпуска: «Источники» зависят от версий
+    справочников, подменяемых на месте, и от времени (статус свежести).
+    """
+    key = f"{fingerprint}|{policy_epoch}|{request.url.path}?{normalized_query(request)}"
+    return '"' + hashlib.sha256(key.encode()).hexdigest()[:32] + '"'
+
+
 def is_not_modified(request: Request, etag: str) -> bool:
     """``If-None-Match`` совпадает с текущим ETag — можно отдать ``304``."""
     header = request.headers.get("if-none-match")
@@ -46,3 +56,12 @@ def apply_public_get(response: Response, etag: str, cdn_max_age: int) -> None:
         f"stale-if-error={STALE_IF_ERROR_S}"
     )
     response.headers["Vary"] = "Accept-Encoding"
+
+
+def not_modified_response(response: Response) -> Response:
+    """Ответ ``304`` с кеш-заголовками, уже выставленными на ``response``."""
+    out = Response(status_code=304)
+    for key in ("ETag", "Cache-Control", "Cloudflare-CDN-Cache-Control", "Vary"):
+        if key in response.headers:
+            out.headers[key] = response.headers[key]
+    return out

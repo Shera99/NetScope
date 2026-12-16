@@ -110,28 +110,12 @@ class NeighborOut(BaseModel):
     seen_at_peers: int = Field(description="Сессий, видевших ребро.", examples=[222])
 
 
-class NeighborsPage(BaseModel):
-    """Страница соседей AS, по ``seen_at_peers`` убыв."""
-
-    asn: int = Field(description="Номер AS карточки.", examples=[174])
-    items: list[NeighborOut] = Field(description="Соседи.")
-    next_cursor: str | None = Field(description="Курсор следующей страницы.", examples=["c1.NTA"])
-
-
 class OriginPrefixOut(BaseModel):
     """Префикс, который AS анонсирует."""
 
     prefix: str = Field(description="Префикс.", examples=["2.58.4.0/22"])
     peers_seen: int = Field(description="Сессий набора путей видят префикс.", examples=[40])
     collectors_seen: int = Field(description="Коллекторов видят префикс.", examples=[10])
-
-
-class PrefixesPage(BaseModel):
-    """Страница префиксов AS: сначала IPv4, затем IPv6."""
-
-    asn: int = Field(description="Номер AS карточки.", examples=[174])
-    items: list[OriginPrefixOut] = Field(description="Префиксы.")
-    next_cursor: str | None = Field(description="Курсор следующей страницы.", examples=[None])
 
 
 class OriginOut(BaseModel):

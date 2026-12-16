@@ -956,7 +956,7 @@ Hostname в поиске **не резолвится** (DNS только в `res
 }
 ```
 
-> **Реализовано 2026-12-16:** `GET /v1/asns/{asn}`, `/neighbors`, `/prefixes` (курсор `c1.…`, `limit` ≤ 100), `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}`. `org_group` — `null`, пока не подключены данные RIR; `rov` — `null`, пока нет RPKI; `ixp` — `null` до IX-F. `visibility.peers_seen` — наибольшее число сессий набора путей, видящих префикс (для AS — любой её префикс), `peers_total` — сессий в текущей версии RIB-вида. `upstream_candidate` — сосед хоть раз стоял ближе к точке наблюдения (то же правило, что у S2). `/org-group` пока не реализован.
+> **Реализовано 2026-12-16:** `GET /v1/asns/{asn}`, `/neighbors`, `/prefixes` (курсор `c1.…`, `limit` ≤ 100; списки — по §3.3: `data` — массив, `meta.page`, `links.next`), `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}`. `org_group` — `null`, пока не подключены данные RIR; `rov` — `null`, пока нет RPKI; `ixp` — `null` до IX-F. `visibility.peers_seen` — наибольшее число сессий набора путей, видящих префикс (для AS — любой её префикс), `peers_total` — сессий в текущей версии RIB-вида. `upstream_candidate` — сосед хоть раз стоял ближе к точке наблюдения (то же правило, что у S2). `/org-group` пока не реализован.
 
 - `rel_type` в MVP не публикуется (`null`, поле зарезервировано): Phase 2 при согласии c2p ≥ ≈ 90% (C-03).
 - `neighbors[]` — `{asn, name, position_stats, upstream_candidate: bool, seen_at_peers}`; состав `position_stats` — нормативный, [08](08-network-routing-engine.md) §3.5 (S5-58); сортировка по умолчанию — по `seen_at_peers` убыв.
@@ -1348,6 +1348,15 @@ Snapshot с `measured` **некурируемой цели** создаёт то
 ```
 
 Источник `none`/`internal` отдаётся **только** со статусом `not_displayed` без деталей (R2-6). `status` ∈ `active`, `degraded` (свежесть хуже порога), `revoked`, `not_displayed`. Значения `update_cadence` в примере — частоты NetScope (RIB-вид не реже 8 ч).
+
+**Реализация (шаг 1.2, срез 4, 2026-12-16).** Отличия от примера выше — уточнения, контракт не сужается:
+
+- `id` — коды реестра `sources.data_source`: `ripe_ris`, `routeviews`, `iptoasn`, `dbip_lite`, `natural_earth` (подложка до конвейера тайлов), производные `netscope_rib` и `netscope_topology`. Порядок — порядок реестра в коде.
+- Дополнительные поля: `kind` (`external` | `derived`), `used_for` (для чего набор используется, английский), `collectors[]` (коллекторы, чьи дампы входят в текущий выпуск), `derived_from[]` (предки производного набора), `license.name`.
+- `dataset_version` — метка версии набора в работе (строка, не `release_id`): у дампов коллекторов — файл самого старого дампа текущего выпуска (`bview.20261215.1600.gz`), у справочников — последняя опубликованная версия; `null` — версии нет или набор статичен. `data_as_of` производного набора — самый старый из его входов, а не время сборки.
+- `update_cadence` — `<число>h` или `<число>mo`; `null` — набор статичен. Пороги `degraded` `[E]`: RIS, RouteViews, RIB-вид — 10 ч (staleness ≤ 10 ч, 08 §5.1); топология — 30 ч при цикле 24 ч; iptoasn — 48 ч при цикле 24 ч; DB-IP Lite — 45 сут при ежемесячном выпуске. Набор без загруженной версии — `degraded`. `revoked` — `data_source.status` ∈ {`suspended`, `withdrawn`}. Частоты справочников — целевые: пока worker обновлений не включён (шаг 1), они честно показываются как `degraded`.
+- Список — по §3.3: `data` — массив, `meta.page`, `links.next`. `meta.sources[]` и `meta.attribution[]` пусты: атрибуция — в самих элементах.
+- `ETag` считается по содержимому ответа, а не по `release_id` (§6.1): справочники подменяются без нового выпуска данных, статус свежести зависит от времени.
 
 ### 11.15. `POST /v1/opt-out-requests`
 

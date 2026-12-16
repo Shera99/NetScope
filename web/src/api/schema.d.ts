@@ -59,6 +59,7 @@ export interface paths {
          * Соседи AS
          * @description Соседи AS по топологическому набору: ``position_stats`` ребра и признак кандидата в
          *     upstream (сосед хоть раз стоял ближе к точке наблюдения). Типов отношений нет (C-03).
+         *     Пагинация курсорная (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница.
          *     Фаза 1a.
          */
         get: operations["asn_list_neighbors"];
@@ -80,7 +81,8 @@ export interface paths {
         /**
          * Префиксы AS
          * @description Префиксы, у которых AS — текущий origin (``prefix_origin``), с числом сессий и
-         *     коллекторов, которые их видят. Сначала IPv4, затем IPv6. Фаза 1a.
+         *     коллекторов, которые их видят. Сначала IPv4, затем IPv6. Пагинация курсорная
+         *     (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница. Фаза 1a.
          */
         get: operations["asn_list_prefixes"];
         put?: never;
@@ -178,6 +180,51 @@ export interface paths {
          *     ``404 NOT_FOUND``. Фаза 1a.
          */
         get: operations["routes_get_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Источники и атрибуция
+         * @description Все источники из таблицы лицензий (17 §4, D-29) в порядке реестра: лицензия и
+         *     атрибуция, для чего используется набор, версия в работе, момент данных и частота
+         *     обновления. ``status``: ``active``, ``degraded`` (данные старше порога свежести:
+         *     BGP — 10 ч), ``revoked``, ``not_displayed`` (без деталей, R2-6). Пагинация курсорная
+         *     (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница. Фаза 1a.
+         */
+        get: operations["sources_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Источник данных
+         * @description Один источник по идентификатору из ``GET /v1/sources``; неизвестный — ``404``.
+         *     Фаза 1a.
+         */
+        get: operations["sources_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -571,24 +618,6 @@ export interface components {
             /** @description Ссылки. */
             links: components["schemas"]["Links"];
         };
-        /** Envelope[NeighborsPage] */
-        Envelope_NeighborsPage_: {
-            /** @description Полезная нагрузка. */
-            data: components["schemas"]["NeighborsPage"];
-            /** @description Метаданные ответа. */
-            meta: components["schemas"]["Meta"];
-            /** @description Ссылки. */
-            links: components["schemas"]["Links"];
-        };
-        /** Envelope[PrefixesPage] */
-        Envelope_PrefixesPage_: {
-            /** @description Полезная нагрузка. */
-            data: components["schemas"]["PrefixesPage"];
-            /** @description Метаданные ответа. */
-            meta: components["schemas"]["Meta"];
-            /** @description Ссылки. */
-            links: components["schemas"]["Links"];
-        };
         /** Envelope[RouteSet] */
         Envelope_RouteSet_: {
             /** @description Полезная нагрузка. */
@@ -602,6 +631,51 @@ export interface components {
         Envelope_SearchResults_: {
             /** @description Полезная нагрузка. */
             data: components["schemas"]["SearchResults"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[SourceInfo] */
+        Envelope_SourceInfo_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["SourceInfo"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[list[NeighborOut]] */
+        Envelope_list_NeighborOut__: {
+            /**
+             * Data
+             * @description Полезная нагрузка.
+             */
+            data: components["schemas"]["NeighborOut"][];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[list[OriginPrefixOut]] */
+        Envelope_list_OriginPrefixOut__: {
+            /**
+             * Data
+             * @description Полезная нагрузка.
+             */
+            data: components["schemas"]["OriginPrefixOut"][];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[list[SourceInfo]] */
+        Envelope_list_SourceInfo__: {
+            /**
+             * Data
+             * @description Полезная нагрузка.
+             */
+            data: components["schemas"]["SourceInfo"][];
             /** @description Метаданные ответа. */
             meta: components["schemas"]["Meta"];
             /** @description Ссылки. */
@@ -689,6 +763,42 @@ export interface components {
             name: string;
         };
         /**
+         * LicenseOut
+         * @description Лицензия или условия использования источника.
+         */
+        LicenseOut: {
+            /**
+             * Code
+             * @description Машинный код лицензии.
+             * @example CC-BY-4.0
+             */
+            code: string;
+            /**
+             * Name
+             * @description Название лицензии или условий (английский).
+             * @example CC BY 4.0
+             */
+            name: string;
+            /**
+             * Url
+             * @description Текст лицензии или условий источника.
+             * @example https://www.routeviews.org/routeviews/index.php/licenses/
+             */
+            url: string;
+            /**
+             * Share Alike
+             * @description Требует ли лицензия распространять производные на тех же условиях.
+             * @example false
+             */
+            share_alike: boolean;
+            /**
+             * Cite Required
+             * @description Обязательна ли атрибуция рядом с данными источника.
+             * @example true
+             */
+            cite_required: boolean;
+        };
+        /**
          * Links
          * @description Ссылки ответа: абсолютные пути без хоста.
          */
@@ -699,6 +809,12 @@ export interface components {
              * @example /v1/routes?a=AS3356&b=8.8.8.8
              */
             self: string;
+            /**
+             * Next
+             * @description Только у списков: адрес следующей страницы; на последней — null (07 §3.3).
+             * @example null
+             */
+            next?: string | null;
         };
         /**
          * LogicalObserved
@@ -837,6 +953,8 @@ export interface components {
              * @example null
              */
             superseded_route_id?: string | null;
+            /** @description Только у списков с курсорной пагинацией (07 §3.3); иначе null. */
+            page?: components["schemas"]["PageInfo"] | null;
             /**
              * Attribution
              * @description Обязательная атрибуция для показа.
@@ -905,29 +1023,6 @@ export interface components {
              * @example 222
              */
             seen_at_peers: number;
-        };
-        /**
-         * NeighborsPage
-         * @description Страница соседей AS, по ``seen_at_peers`` убыв.
-         */
-        NeighborsPage: {
-            /**
-             * Asn
-             * @description Номер AS карточки.
-             * @example 174
-             */
-            asn: number;
-            /**
-             * Items
-             * @description Соседи.
-             */
-            items: components["schemas"]["NeighborOut"][];
-            /**
-             * Next Cursor
-             * @description Курсор следующей страницы.
-             * @example c1.NTA
-             */
-            next_cursor: string | null;
         };
         /**
          * ObservedRole
@@ -1030,6 +1125,24 @@ export interface components {
              * @example 10
              */
             collectors_seen: number;
+        };
+        /**
+         * PageInfo
+         * @description Страница списка (07 §3.3): общее число не отдаётся.
+         */
+        PageInfo: {
+            /**
+             * Limit
+             * @description Размер страницы.
+             * @example 50
+             */
+            limit: number;
+            /**
+             * Has More
+             * @description Есть ли следующая страница (links.next).
+             * @example false
+             */
+            has_more: boolean;
         };
         /**
          * PathNode
@@ -1156,29 +1269,6 @@ export interface components {
              * @example 52.37
              */
             lat: number;
-        };
-        /**
-         * PrefixesPage
-         * @description Страница префиксов AS: сначала IPv4, затем IPv6.
-         */
-        PrefixesPage: {
-            /**
-             * Asn
-             * @description Номер AS карточки.
-             * @example 174
-             */
-            asn: number;
-            /**
-             * Items
-             * @description Префиксы.
-             */
-            items: components["schemas"]["OriginPrefixOut"][];
-            /**
-             * Next Cursor
-             * @description Курсор следующей страницы.
-             * @example null
-             */
-            next_cursor: string | null;
         };
         /**
          * Problem
@@ -1494,6 +1584,127 @@ export interface components {
             results: components["schemas"]["SearchResultOut"][];
         };
         /**
+         * SourceAttributionOut
+         * @description Атрибуция источника: текст со ссылкой, не HTML (07 §8.3).
+         */
+        SourceAttributionOut: {
+            /**
+             * Text
+             * @description Текст атрибуции (английский).
+             * @example This product utilizes data provided by RouteViews
+             */
+            text: string;
+            /**
+             * Url
+             * @description Ссылка атрибуции.
+             * @example https://www.routeviews.org/
+             */
+            url: string;
+        };
+        /**
+         * SourceInfo
+         * @description Источник данных: лицензия, атрибуция, версия в работе и свежесть.
+         * @example {
+         *       "attribution": {
+         *         "text": "This product utilizes data provided by RouteViews",
+         *         "url": "https://www.routeviews.org/"
+         *       },
+         *       "collectors": [
+         *         "route-views2",
+         *         "route-views6"
+         *       ],
+         *       "data_as_of": "2026-12-15T16:00:00Z",
+         *       "dataset_version": "rib.20261215.1600.bz2",
+         *       "derived_from": [],
+         *       "id": "routeviews",
+         *       "kind": "external",
+         *       "license": {
+         *         "cite_required": true,
+         *         "code": "CC-BY-4.0",
+         *         "name": "CC BY 4.0",
+         *         "share_alike": false,
+         *         "url": "https://www.routeviews.org/routeviews/index.php/licenses/"
+         *       },
+         *       "name": "University of Oregon RouteViews",
+         *       "status": "active",
+         *       "update_cadence": "8h",
+         *       "used_for": "AS paths (RIB view) and AS adjacency from RouteViews collectors"
+         *     }
+         */
+        SourceInfo: {
+            /**
+             * Id
+             * @description Идентификатор источника.
+             * @example routeviews
+             */
+            id: string;
+            /**
+             * Status
+             * @description `active` — данные свежие; `degraded` — старше порога свежести источника или ещё не загружены; `revoked` — разрешение приостановлено или отозвано; `not_displayed` — источник не публикуется, детали не отдаются.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "degraded" | "revoked" | "not_displayed";
+            /**
+             * Name
+             * @description Название источника (английский).
+             * @example University of Oregon RouteViews
+             */
+            name: string | null;
+            /**
+             * Kind
+             * @description `external` — внешний набор; `derived` — производный набор NetScope.
+             * @example external
+             */
+            kind: ("external" | "derived") | null;
+            /**
+             * Used For
+             * @description Для чего NetScope использует набор (английский).
+             * @example AS paths (RIB view) and AS adjacency from RouteViews collectors
+             */
+            used_for: string | null;
+            /**
+             * Dataset Version
+             * @description Версия набора в работе. У дампов коллекторов — файл самого старого дампа текущего выпуска данных; null — версии ещё нет или набор статичен.
+             * @example rib.20261215.1600.bz2
+             */
+            dataset_version: string | null;
+            /**
+             * Data As Of
+             * @description Момент данных этой версии (RFC 3339, UTC). У производного набора — самый старый из его входов.
+             * @example 2026-12-15T16:00:00Z
+             */
+            data_as_of: string | null;
+            /**
+             * Update Cadence
+             * @description Как часто NetScope обновляет набор: `<число><единица>`, единица — `h` (часы) или `mo` (месяцы); null — набор статичен.
+             * @example 8h
+             */
+            update_cadence: string | null;
+            /**
+             * Collectors
+             * @description Коллекторы BGP, чьи дампы входят в текущий выпуск данных.
+             * @example [
+             *       "route-views2",
+             *       "route-views6"
+             *     ]
+             */
+            collectors: string[];
+            /**
+             * Derived From
+             * @description Источники, из которых собран производный набор.
+             * @example [
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            derived_from: string[];
+            /** @description Лицензия или условия использования. */
+            license: components["schemas"]["LicenseOut"] | null;
+            /** @description Атрибуция, которую клиент показывает рядом с данными источника. */
+            attribution: components["schemas"]["SourceAttributionOut"] | null;
+        };
+        /**
          * SourceRef
          * @description Источник, вошедший в значения ответа.
          */
@@ -1776,7 +1987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_NeighborsPage_"];
+                    "application/json": components["schemas"]["Envelope_list_NeighborOut__"];
                 };
             };
             /** @description Не изменилось. */
@@ -1821,7 +2032,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Envelope_PrefixesPage_"];
+                    "application/json": components["schemas"]["Envelope_list_OriginPrefixOut__"];
                 };
             };
             /** @description Не изменилось. */
@@ -2033,6 +2244,98 @@ export interface operations {
             };
             /** @description Routing data is being rebuilt */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sources_list: {
+        parameters: {
+            query?: {
+                /** @description Размер страницы. */
+                limit?: number;
+                /** @description Курсор из links.next предыдущей страницы. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Источники данных: лицензия, атрибуция, версия в работе и свежесть. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_SourceInfo__"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор источника из `GET /v1/sources`. */
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Лицензия, атрибуция, версия в работе и свежесть источника. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_SourceInfo_"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

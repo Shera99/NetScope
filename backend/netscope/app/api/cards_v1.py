@@ -6,7 +6,6 @@
 из текущей версии и при её отсутствии равен null с ``DATA_REBUILDING``.
 """
 
-import base64
 import ipaddress
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -16,7 +15,8 @@ import psycopg
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from netscope.app.api.caching import apply_public_get, is_not_modified, strong_etag
-from netscope.app.api.envelope import AttributionRef, Envelope, Links, Meta, SourceRef
+from netscope.app.api.envelope import AttributionRef, Envelope, Links, Meta, PageInfo, SourceRef
+from netscope.app.api.paging import cursor_offset, page_links
 from netscope.app.api.problems import (
     ApiError,
     ProblemError,
@@ -32,11 +32,9 @@ from netscope.app.api.schemas_cards import (
     GeoOut,
     NameRef,
     NeighborOut,
-    NeighborsPage,
     ObservedRole,
     OriginOut,
     OriginPrefixOut,
-    PrefixesPage,
     Visibility,
 )
 from netscope.common.db import psycopg_conninfo
@@ -81,13 +79,20 @@ def _connect(request: Request) -> Iterator[psycopg.Connection[Any]]:
         yield conn
 
 
-def _meta(request: Request, release: int | None, used: Iterable[SourceId]) -> Meta:
+def _meta(
+    request: Request,
+    release: int | None,
+    used: Iterable[SourceId],
+    *,
+    page: PageInfo | None = None,
+) -> Meta:
     ordered = sorted(set(used))
     return Meta(
         request_id=str(getattr(request.state, "request_id", "")),
         dataset_version=release,
         policy_epoch=POLICY_EPOCH,
         data_as_of={},
+        page=page,
         sources=[
             SourceRef(
                 id=s.value,
@@ -119,32 +124,6 @@ def _not_modified(response: Response) -> Response:
         if key in response.headers:
             out.headers[key] = response.headers[key]
     return out
-
-
-def _cursor_offset(cursor: str | None) -> int:
-    """Курсор ``c1.<base64url(offset)>``; испорченный — 422."""
-    if not cursor:
-        return 0
-    try:
-        prefix, token = cursor.split(".", 1)
-        offset = int(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode())
-        if prefix != "c1" or offset < 0:
-            raise ValueError(cursor)
-    except ValueError as exc:
-        raise ApiError(
-            422,
-            TransportCode.VALIDATION_ERROR,
-            "Invalid request",
-            errors=[ProblemError(pointer="cursor", message="Invalid cursor", code="value_error")],
-        ) from exc
-    return offset
-
-
-def _next_cursor(offset: int, limit: int, got: int) -> str | None:
-    if got < limit:
-        return None
-    token = base64.urlsafe_b64encode(str(offset + limit).encode()).rstrip(b"=").decode()
-    return f"c1.{token}"
 
 
 @router.get(
@@ -207,7 +186,7 @@ def get_as_card(request: Request, response: Response, asn: AsnPath) -> Any:
     tags=["asn"],
     operation_id="asn_list_neighbors",
     summary="Соседи AS",
-    response_model=Envelope[NeighborsPage],
+    response_model=Envelope[list[NeighborOut]],
     response_description="Соседи с position_stats, по числу сессий убыв.",
     responses={304: {"description": "Не изменилось."}, **_ERRORS_ADDRESS},
     openapi_extra=_EXTRA_AS,
@@ -221,11 +200,13 @@ def get_as_neighbors(
 ) -> Any:
     """Соседи AS по топологическому набору: ``position_stats`` ребра и признак кандидата в
     upstream (сосед хоть раз стоял ближе к точке наблюдения). Типов отношений нет (C-03).
+    Пагинация курсорная (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница.
     Фаза 1a.
     """
-    offset = _cursor_offset(cursor)
+    offset = cursor_offset(cursor)
     with _connect(request) as conn:
-        rows = as_neighbors(conn, asn, limit, offset)
+        rows = as_neighbors(conn, asn, limit + 1, offset)
+        has_more, rows = len(rows) > limit, rows[:limit]
         names = {m.asn: m for m in lookup_as(conn, [r.asn for r in rows])}
         release = current_release(conn)
     if _cached(request, response, release, AS_CDN_MAX_AGE):
@@ -246,11 +227,15 @@ def get_as_neighbors(
         )
         for r in rows
     ]
-    page = NeighborsPage(asn=asn, items=items, next_cursor=_next_cursor(offset, limit, len(rows)))
-    return Envelope[NeighborsPage](
-        data=page,
-        meta=_meta(request, release, (SourceId.IPTOASN, *_ROUTING_SOURCES)),
-        links=Links(self_=f"{request.url.path}?{request.url.query}"),
+    return Envelope[list[NeighborOut]](
+        data=items,
+        meta=_meta(
+            request,
+            release,
+            (SourceId.IPTOASN, *_ROUTING_SOURCES),
+            page=PageInfo(limit=limit, has_more=has_more),
+        ),
+        links=page_links(request, offset, limit, has_more),
     )
 
 
@@ -259,7 +244,7 @@ def get_as_neighbors(
     tags=["asn"],
     operation_id="asn_list_prefixes",
     summary="Префиксы AS",
-    response_model=Envelope[PrefixesPage],
+    response_model=Envelope[list[OriginPrefixOut]],
     response_description="Префиксы, которые AS сейчас анонсирует.",
     responses={304: {"description": "Не изменилось."}, **_ERRORS_ADDRESS},
     openapi_extra=_EXTRA_AS,
@@ -272,23 +257,22 @@ def get_as_prefixes(
     cursor: CursorQuery = None,
 ) -> Any:
     """Префиксы, у которых AS — текущий origin (``prefix_origin``), с числом сессий и
-    коллекторов, которые их видят. Сначала IPv4, затем IPv6. Фаза 1a.
+    коллекторов, которые их видят. Сначала IPv4, затем IPv6. Пагинация курсорная
+    (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница. Фаза 1a.
     """
-    offset = _cursor_offset(cursor)
+    offset = cursor_offset(cursor)
     with _connect(request) as conn:
-        rows = as_prefixes(conn, asn, limit, offset)
+        rows = as_prefixes(conn, asn, limit + 1, offset)
+        has_more, rows = len(rows) > limit, rows[:limit]
         release = current_release(conn)
     if _cached(request, response, release, AS_CDN_MAX_AGE):
         return _not_modified(response)
-    page = PrefixesPage(
-        asn=asn,
-        items=[OriginPrefixOut(prefix=p, peers_seen=n, collectors_seen=c) for p, n, c in rows],
-        next_cursor=_next_cursor(offset, limit, len(rows)),
-    )
-    return Envelope[PrefixesPage](
-        data=page,
-        meta=_meta(request, release, _ROUTING_SOURCES),
-        links=Links(self_=f"{request.url.path}?{request.url.query}"),
+    return Envelope[list[OriginPrefixOut]](
+        data=[OriginPrefixOut(prefix=p, peers_seen=n, collectors_seen=c) for p, n, c in rows],
+        meta=_meta(
+            request, release, _ROUTING_SOURCES, page=PageInfo(limit=limit, has_more=has_more)
+        ),
+        links=page_links(request, offset, limit, has_more),
     )
 
 
