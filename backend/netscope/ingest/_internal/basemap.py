@@ -12,6 +12,7 @@
 """
 
 import json
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ import psycopg
 from netscope.ingest._internal.download import DownloadError, _with_retries
 from netscope.sources.public import SourceId, sync_registry, upsert_dataset_version
 from netscope.tiles.public import basemap_source_path
+
+_BUILD_KEY = re.compile(r"\d{8}\.pmtiles")
 
 BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
 BUILD_URL = "https://build.protomaps.com/{key}"
@@ -68,7 +71,8 @@ def latest_build(client: httpx.Client) -> ProtomapsBuild:
             schema_version=str(item.get("version", "")),
         )
         for item in response.json()
-        if str(item.get("key", "")).endswith(".pmtiles")
+        # Ключ идёт в имя файла: только вид «YYYYMMDD.pmtiles», без путей и иного.
+        if _BUILD_KEY.fullmatch(str(item.get("key", "")))
     ]
     fitting = [b for b in builds if b.schema_version.split(".")[0] == SCHEMA_MAJOR]
     if not fitting:

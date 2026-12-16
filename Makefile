@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -58,6 +58,12 @@ web-budget: ## Бюджеты JS по продакшен-сборке (FF-10): �
 
 web-preview: ## Продакшен-сборка для замера G0-4 на http://127.0.0.1:4173/?perf=1 (телефон: PREVIEW_BIND=0.0.0.0)
 	$(COMPOSE) --profile perf up web-preview
+
+web-e2e: ## Визуальная регрессия карты (Playwright): антимеридиан на глобусе и в Mercator
+	$(COMPOSE) --profile e2e run --rm web-e2e
+
+web-e2e-update: ## Пересоздать эталонные снимки e2e (затем просмотреть web/e2e/__screenshots__)
+	$(COMPOSE) --profile e2e run --rm web-e2e sh -c "npm install -g pnpm@12.29.0 >/dev/null && pnpm install --frozen-lockfile && pnpm e2e --update-snapshots"
 
 lock: ## Обновить uv.lock по pyproject.toml
 	$(RUN) uv lock

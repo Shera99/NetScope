@@ -146,12 +146,14 @@ def build_meta(
     data_as_of: dict[str, datetime] | None = None,
     page: PageInfo | None = None,
     superseded_route_id: str | None = None,
+    withheld: frozenset[SourceId] = frozenset(),
 ) -> Meta:
     """``meta`` ответа: выпуск данных, политика, источники значений и их атрибуция.
 
     ``used`` — источники, вошедшие в значения ответа; их атрибуцию клиент обязан показать.
+    Отозванные наборы (``withheld``) значений не дают — их в ``sources`` и атрибуции нет.
     """
-    ordered = sorted(set(used))
+    ordered = sorted(set(used) - withheld)
     return Meta(
         request_id=str(getattr(request.state, "request_id", "")),
         dataset_version=release,

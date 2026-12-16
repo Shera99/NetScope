@@ -10,8 +10,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from netscope.app.api.caching import public_get, strong_etag
-from netscope.app.api.deps import DbConn
-from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links
+from netscope.app.api.deps import DbConn, Withheld
+from netscope.app.api.envelope import Envelope, Links
 from netscope.app.api.errors import (
     ApiError,
     ProblemError,
@@ -19,6 +19,7 @@ from netscope.app.api.errors import (
     TransportCode,
     problem_examples,
 )
+from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters import routes as present
 from netscope.app.api.schemas.routes import LogicalObserved, RouteSet
 from netscope.routes.public import route_by_id, route_set
@@ -50,6 +51,7 @@ async def get_route_set(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     a: Annotated[
         str,
         Query(
@@ -85,10 +87,10 @@ async def get_route_set(
     """
     _validate_params(kinds, at, vantage)
     result = await route_set(conn, a, b)
-    etag = strong_etag(result.release_id, POLICY_EPOCH, request)
+    etag = strong_etag(result.release_id, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
-    data, used = present.route_set(result, a, b)
+    data, used = present.route_set(result, a, b, withheld)
     return Envelope[RouteSet](
         data=data,
         meta=present.route_meta(request, result, used),
@@ -116,6 +118,7 @@ async def get_route(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     route_id: Annotated[
         str,
         Path(
@@ -133,10 +136,10 @@ async def get_route(
     ``404 NOT_FOUND``. Фаза 1a.
     """
     found = await route_by_id(conn, route_id)
-    etag = strong_etag(found.result.release_id, POLICY_EPOCH, request)
+    etag = strong_etag(found.result.release_id, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
-    route, used = present.single_route(found.result, found.variant, found.a, found.b)
+    route, used = present.single_route(found.result, found.variant, found.a, found.b, withheld)
     meta = present.route_meta(
         request, found.result, used, superseded_route_id=found.superseded_route_id
     )

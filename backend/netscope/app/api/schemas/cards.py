@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from netscope.app.api.errors import ReasonCode
+from netscope.app.api.schemas.routes import WithheldReason
 
 
 class NameRef(BaseModel):
@@ -83,6 +84,11 @@ class AsCard(BaseModel):
     rel_type: str | None = Field(
         description="Тип отношения — Phase 2 (C-03); в MVP всегда null.", examples=[None]
     )
+    name_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.",
+        examples=[None],
+    )
 
 
 class EdgePositionStats(BaseModel):
@@ -108,6 +114,11 @@ class NeighborOut(BaseModel):
         examples=[True],
     )
     seen_at_peers: int = Field(description="Сессий, видевших ребро.", examples=[222])
+    name_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.",
+        examples=[None],
+    )
 
 
 class OriginPrefixOut(BaseModel):
@@ -124,6 +135,11 @@ class OriginOut(BaseModel):
     asn: int = Field(description="Номер AS.", examples=[15169])
     name: str | None = Field(description="Имя AS (iptoasn).", examples=["GOOGLE - Google LLC"])
     peers_seen: int = Field(description="Сессий видят префикс с этим origin.", examples=[40])
+    name_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — имя не отдано: разрешение iptoasn отозвано.",
+        examples=[None],
+    )
 
 
 class RovOut(BaseModel):
@@ -191,4 +207,14 @@ class AddressCard(BaseModel):
     geo: GeoOut | None = Field(description="Место IP по geo-IP (только для IP).")
     ixp: IxpRef | None = Field(
         description="IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP."
+    )
+    geo_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.",
+        examples=[None],
+    )
+    ixp_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — IXP не отдан: разрешение IX-F отозвано.",
+        examples=[None],
     )

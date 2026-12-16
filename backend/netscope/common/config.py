@@ -52,7 +52,7 @@ class Settings(BaseSettings):
         description="Сколько ждать свободное соединение пула, секунды; дольше — 503.",
     )
     app_origins: str = Field(
-        default="http://127.0.0.1:5173,http://localhost:5173",
+        default="http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173",
         description=(
             "Origin приложения через запятую. Анонимный POST (compare) с заголовком Origin "
             "не из списка отклоняется — 403 CSRF_FAILED (07 §5.3). В dev — адрес Vite."

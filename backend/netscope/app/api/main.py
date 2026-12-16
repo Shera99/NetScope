@@ -9,6 +9,8 @@
 - ``GET /readyz`` — готовность: доступна ли БД (RIB-вид не проверяется).
 """
 
+import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Literal
@@ -31,6 +33,9 @@ from netscope.app.api.routers.search import router as search_router
 from netscope.app.api.routers.sources import router as sources_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import ConnectionPool, create_pool, probe_database
+from netscope.common.logging import configure_logging
+
+_ACCESS = logging.getLogger("netscope.access")
 
 # Сколько /readyz ждёт соединение пула, секунды: проба не должна висеть дольше пробника.
 READY_TIMEOUT_S = 2.0
@@ -200,16 +205,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = cfg
+    # Процесс сервера uvicorn с --reload — дочерний: логирование CLI туда не доходит. Если
+    # обработчиков нет, логи — JSON; в тестах корневой логгер уже настроен pytest.
+    if not logging.getLogger().handlers:
+        configure_logging()
     install_problem_handlers(app)
 
     @app.middleware("http")
     async def request_id(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """Идентификатор запроса: в ``request.state`` и в заголовке ``X-Request-ID``."""
+        """Идентификатор запроса (``request.state``, ``X-Request-ID``) и строка access-лога.
+
+        В лог идут метод, шаблон пути (``/v1/ips/{ip}``, а не сам адрес), статус и время —
+        без IP клиента и строки запроса: в ``?a=``/``?b=`` бывает адрес самого пользователя
+        (CLAUDE.md: IP пользователей в логи не пишутся).
+        """
         request.state.request_id = new_request_id()
+        started = time.perf_counter()
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
+        route = request.scope.get("route")
+        _ACCESS.info(
+            "request",
+            extra={
+                "method": request.method,
+                "route": getattr(route, "path", "unmatched"),
+                "status": response.status_code,
+                "ms": round((time.perf_counter() - started) * 1000, 1),
+                "request_id": request.state.request_id,
+            },
+        )
         return response
 
     app.include_router(search_router)

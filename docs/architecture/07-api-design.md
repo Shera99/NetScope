@@ -466,6 +466,8 @@ GCRA считает не запросы, а единицы стоимости. �
 - В MVP до `license_grant` PeeringDB (C-07′) в публичных значениях не участвует: IXP, facility и IP→AS для IXP-hop'ов — из IX-F allowlist. `ip_asn_source` ∈ {`ixf`, `rib`, `iptoasn`}; `pdb` — только после grant.
 - Тест реестра на уровне значений и тест невмешательства (ADF §2.6) — критерий выхода; `/v1/*` входит в эталонный набор запросов.
 
+*Реализация (шаг 1, 2026-12-17, ревью шага):* политика читается на каждом запросе по статусу набора (`sources.data_source.status` ∈ {`suspended`, `withdrawn`}; `app/api/policy.py`, зависимость `Withheld`). Объект, который держится на отозванном наборе, — `404 NOT_FOUND` (карточки AS, префикса и IP — на RIB-виде, то есть RIS и RouteViews вместе; сравнение — на путях и местах конечных точек). Вариант пути, среди коллекторов которого есть отозванный проект, в RouteSet не выдаётся; не осталось ни одного — элемент `unavailable` с `reason_code: SOURCE_NOT_DISPLAYABLE`. Поля — `name_reason_code` (имя и страна AS, iptoasn), `place_reason_code` и `geo_reason_code` (DB-IP), `ixp_reason_code` (IX-F); результаты поиска отозванного набора не выдаются. Отозванные наборы входят в ETag (`policy_token`), атрибуции у них в `meta` нет. `source_set` на значениях и `audit_event` пока не ведутся — шаг 2 (17 §5).
+
 ### 8.2. Как это выглядит в ответе
 
 Поле:
@@ -701,9 +703,9 @@ GCRA считает не запросы, а единицы стоимости. �
     "disclaimer": "traversal_order_not_a_trace"
   },
   "confidence": {"level": "medium", "observation_level": "high",
-                 "weakest": {"position": "hop:5", "level": "low"},
+                 "weakest": {"position": "hop:5", "level": "low", "code": "UNCONFIRMED_HOP_AS"},
                  "coverage": 0.5,
-                 "basis": [{"code": "UNCONFIRMED_HOP_AS", "position": "hop:5", "effect": "downgrade_M"}]},
+                 "basis": [{"code": "UNCONFIRMED_HOP_AS", "position": "hop:5", "effect": "element_low"}]},
   "representativeness": {"level": "L2", "substituted_from": {"type": "asn", "asn": 64496}, "cap": "medium"},
   "final_level": "medium",
   "evidence_class": "measured_from",
@@ -726,7 +728,7 @@ GCRA считает не запросы, а единицы стоимости. �
 - Ключ hop'а — (`measurement_id`, `result_index`, `hop_idx`) (S5-61); `result_index` присутствует в hop'ах и в `route_id` (`m.<measurement_id>.<result_index>`).
 - Радиус диска у hop 1 в примере: 100 км × 0,4 мс + 100 км = 140 км; у hop 6 `distance_bound_km` = 100 км × 11,8 мс ≈ 1180. Hop 5: RTT_min = 3,1 мс → 100 × 3,1 + 100 = 410 км > 300 км — `GEO_RADIUS_TOO_LARGE`, `distance_bound_km` = 310.
 - У каждого значения (`geo`, `ip_asn_source`, `ixp`, `node`) есть `source_set`; для краткости в примерах опущен — в реальных ответах поле не публикуется (оно внутреннее), публичен лишь результат проверки: либо значение, либо `null` + `SOURCE_NOT_DISPLAYABLE`.
-- **`UNCONFIRMED_HOP_AS` (S5-05, S5-09).** Флаг в `confidence.basis[]` и пониженный M получают **все** неподтверждённые hop'ы по правилу [08](08-network-routing-engine.md) §8.5 (R2-2, R3-6; ADF §5.5 R3-6); эффект флага — `downgrade_M` (08 §3.5). Из AS-выравнивания в `compare` исключаются только hop'ы шаблона A–X–B (`exclude_from_alignment`). Граничные случаи решены консервативно: если хотя бы с одной стороны нет hop'а с известной AS (начало или конец трассы), правило к hop'у не применяется; соседство и непрерывность отрезка считаются по ответившим hop'ам с известной AS — `*` и hop'ы без AS пропускаются и отрезок не разрывают. AS probe и origin AS цели не помечаются.
+- **`UNCONFIRMED_HOP_AS` (S5-05, S5-09).** Флаг в `confidence.basis[]` и уровень элемента `low` получают **все** неподтверждённые hop'ы по правилу [08](08-network-routing-engine.md) §8.5 (R2-2, R3-6; ADF §5.5 R3-6); эффект флага — `element_low` (08 §3.5; условие У-7 п. 5). Из AS-выравнивания в `compare` исключаются только hop'ы шаблона A–X–B (`exclude_from_alignment`). Граничные случаи решены консервативно: если хотя бы с одной стороны нет hop'а с известной AS (начало или конец трассы), правило к hop'у не применяется; соседство и непрерывность отрезка считаются по ответившим hop'ам с известной AS — `*` и hop'ы без AS пропускаются и отрезок не разрывают. AS probe и origin AS цели не помечаются.
 - Флаг понижает **элемент**, не маршрут (S6-41); `weakest` указывает позицию и уровень элемента ≤ Low.
 
 ### 9.5. `RouteSet` (1a)

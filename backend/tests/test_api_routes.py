@@ -149,7 +149,10 @@ def test_place_needs_network_choice(api: TestClient) -> None:
 @pytest.mark.integration
 @pytest.mark.parametrize(
     ("params", "pointer"),
-    [({"a": "AS100"}, "b"), ({"a": "AS100", "b": "8.8.8.8", "at": "2026-01-01"}, "at")],
+    [
+        ({"a": "AS100"}, "b"),
+        ({"a": "AS100", "b": "8.8.8.8", "at": "2026-01-01"}, "at"),
+    ],
 )
 def test_validation_errors_are_problems(
     api: TestClient, params: dict[str, str], pointer: str
@@ -158,6 +161,16 @@ def test_validation_errors_are_problems(
     body = _problem(api.get("/v1/routes", params=params), 422, "VALIDATION_ERROR")
     assert body["errors"][0]["pointer"] == pointer
     assert "detail" not in body or isinstance(body["detail"], str)
+
+
+@pytest.mark.integration
+def test_asn_out_of_range_is_validation_error(api: TestClient) -> None:
+    """Номер AS длиннее 32 бит — 422 VALIDATION_ERROR, а не «это место» (NEEDS_NETWORK_CHOICE)."""
+    _problem(
+        api.get("/v1/routes", params={"a": "AS99999999999", "b": "8.8.8.8"}),
+        422,
+        "VALIDATION_ERROR",
+    )
 
 
 @pytest.mark.integration

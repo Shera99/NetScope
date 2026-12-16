@@ -100,7 +100,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DB_POOL_MIN_SIZE` | backend | `2` | Пул соединений API: сколько держать открытыми |
 | `NETSCOPE_DB_POOL_MAX_SIZE` | backend | `20` | Пул соединений API: потолок на процесс (ADF §1 — не больше 20) |
 | `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
-| `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
+| `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` | backend, worker | `72` | Воркер удаляет из MRT-кеша дампы старше этого срока, часы (08 §5.1: ≤ 72 ч). Набор дампов 11 коллекторов — около 1,6 ГБ каждые 8 ч, за 72 ч — до ~15 ГБ |
 | `NETSCOPE_BASEMAP_MAX_ZOOM` | backend, worker | `7` | Верхний zoom выборки подложки Protomaps: z6 — 45 МБ, z7 — 191 МБ, z8 — 566 МБ, z10 — 3,8 ГБ (сборка 2026-12-16); выше — овер-зум |
@@ -111,6 +111,8 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `API_PORT` | compose | `8000` | Порт API на localhost |
 | `MRT_CACHE_MAX_AGE_HOURS` | compose | `72` | Передаётся воркеру как `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` |
 | `WEB_PORT` | compose | `5173` | Порт dev-сервера frontend на localhost |
+| `PREVIEW_BIND` | compose | `127.0.0.1` | Адрес продакшен-сборки `make web-preview`; `0.0.0.0` — доступ с телефона в локальной сети (только на время замера) |
+| `PREVIEW_PORT` | compose | `4173` | Порт продакшен-сборки `make web-preview` |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 | `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
 
@@ -273,6 +275,8 @@ make test-unit   # только тесты без БД
 make web-check   # frontend: ESLint, tsc --noEmit, Vitest, бюджеты JS
 make web-budget  # бюджеты JS по продакшен-сборке: критический ≤ 180, до первого кадра карты ≤ 700 КБ gz
 make web-preview # продакшен-сборка на http://127.0.0.1:4173 для замера карты (?perf=1)
+make web-e2e     # визуальная регрессия (Playwright): антимеридиан на глобусе и в Mercator
+make web-e2e-update # пересоздать эталонные снимки web/e2e/__screenshots__ (затем просмотреть)
 make web-types   # обновить типы API frontend из /v1/openapi.json (нужен запущенный API)
 make help        # все команды
 ```

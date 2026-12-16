@@ -2,8 +2,12 @@
 
 Отображение результата ``routes.compare``: маршруты с номерами, проекции, метрики, общее,
 пары. Поля фазы 1b (hop'ы, RTT, доступность, IXP, город) — ``null`` с ``KIND_NOT_APPLICABLE``.
+
+Сравнение держится на путях и местах конечных точек (нижняя граница RTT): если среди его
+источников есть отозванный набор, ответ ``404`` (``app/api/policy.py``).
 """
 
+from netscope.app.api.policy import NO_WITHHELD, require_displayable
 from netscope.app.api.schemas.compare import (
     AlignmentOut,
     CompareData,
@@ -19,10 +23,18 @@ from netscope.app.api.schemas.compare import (
     SimilarityOut,
 )
 from netscope.routes.public import CompareOutcome, PairComparison
+from netscope.sources.public import SourceId
 
 
-def compare_data(outcome: CompareOutcome) -> CompareData:
-    """Результат сравнения → ``CompareData``; ``alignment`` и ``similarity`` — пара 1 и 2."""
+def compare_data(
+    outcome: CompareOutcome, withheld: frozenset[SourceId] = NO_WITHHELD
+) -> CompareData:
+    """Результат сравнения → ``CompareData``; ``alignment`` и ``similarity`` — пара 1 и 2.
+
+    Raises:
+        ApiError: среди источников сравнения есть отозванный набор (``404``).
+    """
+    require_displayable(withheld, outcome.sources)
     result = outcome.compared
     first = _pair_out(result.pairs[0])
     return CompareData(

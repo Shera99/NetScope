@@ -6,7 +6,27 @@ import { useState } from 'react';
 
 import { useAddressCard, useAsCard, useAsNeighbors, useAsPrefixes } from '../cards/useCards';
 import { cityLabel, problemMessage, shortAsName } from '../routes/format';
+import { type AttributionItem, attributionKey, uniqueAttribution } from './attribution';
 import styles from './RoutePanel.module.css';
+
+/** Источники значений карточки — ссылками: атрибуция обязательна рядом с результатом
+ *  (DB-IP — ссылка на db-ip.com, RIS и RouteViews — на карточках AS и префикса; 03 §9). */
+function SourceLinks({ items }: { items: readonly AttributionItem[] }) {
+  const list = uniqueAttribution(items);
+  if (list.length === 0) return <>—</>;
+  return (
+    <>
+      {list.map((a, i) => (
+        <span key={attributionKey(a)}>
+          {i > 0 && ', '}
+          <a href={a.url} target="_blank" rel="noopener noreferrer">
+            {a.text}
+          </a>
+        </span>
+      ))}
+    </>
+  );
+}
 
 interface Common {
   /** Открыт ли маршрут (есть A и B или ссылка на маршрут) — тогда «назад к маршруту». */
@@ -179,7 +199,9 @@ export function AsCardPanel({ asn, hasRoute, onUseAsA }: Common & { asn: number 
         <dt>
           <Trans>Sources</Trans>
         </dt>
-        <dd>{card.data.meta.sources.map((s) => s.name).join(', ')}</dd>
+        <dd>
+          <SourceLinks items={card.data.meta.attribution} />
+        </dd>
         <dt>
           <Trans>Dataset</Trans>
         </dt>
@@ -325,7 +347,9 @@ export function AddressCardPanel({ ip, len, hasRoute, onUseAsA, onRouteTo }: Com
         <dt>
           <Trans>Sources</Trans>
         </dt>
-        <dd>{card.data.meta.sources.map((s) => s.name).join(', ') || '—'}</dd>
+        <dd>
+          <SourceLinks items={card.data.meta.attribution} />
+        </dd>
         <dt>
           <Trans>Dataset</Trans>
         </dt>

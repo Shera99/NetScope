@@ -1,5 +1,6 @@
 """Контракт карточек AS, префикса и IP (07 §11.3–11.4)."""
 
+import base64
 from collections.abc import Iterator
 from datetime import date
 
@@ -93,6 +94,9 @@ def test_as_neighbors_and_prefixes(api: TestClient) -> None:
     page = api.get("/v1/asns/15169/prefixes", params={"limit": 1}).json()
     assert (page["meta"]["page"], page["links"]["next"]) == ({"limit": 1, "has_more": False}, None)
     _problem(api.get("/v1/asns/15169/prefixes", params={"cursor": "junk"}), 422, "VALIDATION_ERROR")
+    # Смещение больше bigint не доходит до SQL (было 500).
+    huge = "c1." + base64.urlsafe_b64encode(b"99999999999999999999").decode().rstrip("=")
+    _problem(api.get("/v1/asns/15169/neighbors", params={"cursor": huge}), 422, "VALIDATION_ERROR")
 
 
 def test_as_prefixes_follow_next_link(migrated_db: str) -> None:

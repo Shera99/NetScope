@@ -15,6 +15,8 @@ LevelLabel = Literal["high", "medium", "low", "speculative"]
 SLevel = Literal["S0", "S1", "S2", "S3", "S4"]
 SMethod = Literal["BGP_SELF", "OBSERVED_SUFFIX", "NEIGHBOR_VIEW", "NEAREST_PEER", "COMMON_TAIL"]
 Effect = Literal["info", "cap", "step_down", "element_low", "exclude_from_alignment"]
+# Значение не отдано: разрешение набора приостановлено или отозвано (fail-closed, 07 §2 п. 14).
+WithheldReason = Literal["SOURCE_NOT_DISPLAYABLE"]
 
 
 class AsnRef(BaseModel):
@@ -87,6 +89,11 @@ class EndpointOut(BaseModel):
         ),
         examples=[None],
     )
+    place_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.",
+        examples=[None],
+    )
 
 
 class VantagePoint(BaseModel):
@@ -139,6 +146,16 @@ class PathNode(BaseModel):
     )
     note: Literal["geo_ip_not_verified"] | None = Field(
         description="Подпись «по geo-IP, не проверено».", examples=[None]
+    )
+    name_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — имя и страна регистрации не отданы (iptoasn).",
+        examples=[None],
+    )
+    geo_reason_code: WithheldReason | None = Field(
+        default=None,
+        description="`SOURCE_NOT_DISPLAYABLE` — позиция не отдана: разрешение DB-IP отозвано.",
+        examples=[None],
     )
 
 

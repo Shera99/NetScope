@@ -21,6 +21,7 @@ from netscope.app.cli.routing import routing_app
 from netscope.app.cli.tiles import tiles_app
 from netscope.common.config import get_settings
 from netscope.common.db import DatabaseInfo, connect, probe_database
+from netscope.common.logging import configure_logging
 
 # backend/alembic.ini — рядом с пакетом netscope (netscope/app/cli/main.py → backend/).
 _ALEMBIC_INI = Path(__file__).resolve().parents[3] / "alembic.ini"
@@ -47,13 +48,20 @@ def api(
     port: int = typer.Option(8000, help="Порт API."),
     reload: bool = typer.Option(False, help="Перезапуск при изменении кода (только dev)."),
 ) -> None:
-    """Запускает HTTP API (runtime-роль ``api``)."""
+    """Запускает HTTP API (runtime-роль ``api``).
+
+    Логи — JSON (``common/logging.py``); access-лог uvicorn выключен: он пишет IP клиента и
+    строку запроса. Свою строку на запрос пишет middleware приложения (без IP и query).
+    """
+    configure_logging()
     uvicorn.run(
         "netscope.app.api.main:create_app",
         factory=True,
         host=host,
         port=port,
         reload=reload,
+        access_log=False,
+        log_config=None,
     )
 
 

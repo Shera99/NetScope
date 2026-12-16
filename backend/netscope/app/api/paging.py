@@ -1,6 +1,7 @@
 """Курсорная пагинация списков API (07 §3.3).
 
-Курсор непрозрачен для клиента: ``c1.<base64url(offset)>``. Испорченный курсор — ``422``.
+Курсор непрозрачен для клиента: ``c1.<base64url(offset)>``. Испорченный курсор или смещение
+больше ``MAX_OFFSET`` — ``422`` (огромное смещение не доходит до SQL).
 """
 
 import base64
@@ -10,6 +11,8 @@ from fastapi import Request
 
 from netscope.app.api.envelope import Links
 from netscope.app.api.errors import ApiError, ProblemError, TransportCode
+
+MAX_OFFSET = 1_000_000  # списки карточек короче; больше — испорченный курсор
 
 
 def cursor_offset(cursor: str | None) -> int:
@@ -23,7 +26,7 @@ def cursor_offset(cursor: str | None) -> int:
     try:
         prefix, token = cursor.split(".", 1)
         offset = int(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode())
-        if prefix != "c1" or offset < 0:
+        if prefix != "c1" or not 0 <= offset <= MAX_OFFSET:
             raise ValueError(cursor)
     except ValueError as exc:
         raise ApiError(

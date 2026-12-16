@@ -2,6 +2,8 @@
 
 - ``DbConn`` — соединение из пула процесса (``app.state.pool``) на время запроса; модули
   получают его от роутера и сами соединений не открывают (ADF R5);
+- ``Withheld`` — наборы с приостановленным или отозванным разрешением на этот запрос
+  (fail-closed, ``app/api/policy.py``);
 - ``require_app_origin`` — защита анонимного POST от запросов с чужих страниц (07 §5.3).
 """
 
@@ -12,6 +14,7 @@ from fastapi import Depends, Request
 
 from netscope.app.api.errors import ApiError, TransportCode
 from netscope.common.db import AsyncConn, ConnectionPool
+from netscope.sources.public import SourceId, withheld_sources
 
 
 async def db_connection(request: Request) -> AsyncIterator[AsyncConn]:
@@ -22,6 +25,14 @@ async def db_connection(request: Request) -> AsyncIterator[AsyncConn]:
 
 
 DbConn = Annotated[AsyncConn, Depends(db_connection)]
+
+
+async def withheld(conn: DbConn) -> frozenset[SourceId]:
+    """Отозванные наборы — на каждом запросе: политика применяется при чтении (07 §14)."""
+    return await withheld_sources(conn)
+
+
+Withheld = Annotated[frozenset[SourceId], Depends(withheld)]
 
 
 def require_app_origin(request: Request) -> None:

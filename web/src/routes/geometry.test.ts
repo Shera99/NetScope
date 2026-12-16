@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { angularDistance, bowedArc, pointAt, slice, unwrap, type LngLat } from './geometry';
+import { ANTIMERIDIAN_CASES } from './antimeridian';
+import { MAX_LAT, angularDistance, bowedArc, pointAt, slice, unwrap, type LngLat } from './geometry';
 
 const COLOGNE: LngLat = [6.909, 50.949];
 const TOKYO: LngLat = [139.754, 35.694];
@@ -34,6 +35,43 @@ describe('bowedArc', () => {
 
   it('degenerates to the two points when A equals B', () => {
     expect(bowedArc(COLOGNE, COLOGNE)).toEqual([COLOGNE, COLOGNE]);
+  });
+});
+
+describe('antimeridian set (09 §8.3)', () => {
+  it.each(ANTIMERIDIAN_CASES)('$id: continuous, short way, 65 vertices, within Mercator latitude', ({ a, b }) => {
+    const arc = bowedArc(a, b, 64);
+    expect(arc).toHaveLength(65);
+    for (let i = 1; i < arc.length; i++) {
+      const prev = arc[i - 1];
+      const cur = arc[i];
+      if (!prev || !cur) throw new Error('missing point');
+      // Непрерывность: соседние вершины близки, скачка через карту нет.
+      expect(Math.abs(cur[0] - prev[0])).toBeLessThan(20);
+      expect(Math.abs(cur[1])).toBeLessThanOrEqual(MAX_LAT);
+    }
+    const first = arc[0];
+    const last = arc.at(-1);
+    if (!first || !last) throw new Error('empty arc');
+    // Конец совпадает с B с точностью до развёртки на 360°.
+    expect(((last[0] - b[0]) % 360 + 360) % 360).toBeCloseTo(0, 6);
+  });
+
+  it('Pacific pairs cross ±180° the short way', () => {
+    for (const { id, a, b } of ANTIMERIDIAN_CASES.filter((c) => c.id !== 'polar')) {
+      const lons = bowedArc(a, b, 64).map(([lon]) => lon);
+      expect(Math.max(...lons), id).toBeGreaterThan(180);
+      // Короткий путь через Тихий океан: размах долгот меньше 180°, «обратного» перехода
+      // через всю карту нет (у полярной пары путь идёт через Арктику, размах там больше).
+      expect(Math.max(...lons) - Math.min(...lons), id).toBeLessThan(180);
+    }
+  });
+
+  it('clamps the polar arc to the Mercator limit', () => {
+    const polar = ANTIMERIDIAN_CASES.find((c) => c.id === 'polar');
+    if (!polar) throw new Error('no polar case');
+    const lats = bowedArc(polar.a, polar.b, 64).map(([, lat]) => lat);
+    expect(Math.max(...lats)).toBe(MAX_LAT);
   });
 });
 

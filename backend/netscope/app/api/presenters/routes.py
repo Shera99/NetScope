@@ -3,12 +3,17 @@
 Только отображение готового результата модуля ``routes``: узлы и сегменты пути, конечные
 точки с местом по geo-IP, provenance, confidence, репрезентативность, ``meta``. Решения о
 данных (какой вариант, его ``route_id`` и время наблюдения) принимает модуль ``routes``.
+
+Лицензионная политика (``app/api/policy.py``): вариант с отозванным источником пути не
+выдаётся, имена AS (iptoasn) и места (DB-IP) отозванного набора — ``null`` с
+``*_reason_code``.
 """
 
 from fastapi import Request
 
 from netscope.app.api.envelope import Meta, build_meta
 from netscope.app.api.errors import ReasonCode
+from netscope.app.api.policy import NO_WITHHELD, reason, require_displayable
 from netscope.app.api.schemas.routes import (
     AsnRef,
     BasisOut,
@@ -51,17 +56,37 @@ _BANNER = {
 }
 
 
-def route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[SourceId]]:
-    """RouteSet по результату модуля ``routes`` и источники его значений."""
-    src = endpoint_out(result.source, result, is_source=True) if result.source else None
-    dst = endpoint_out(result.destination, result, is_source=False) if result.destination else None
-    if result.status == "unavailable":
+def route_set(
+    result: RouteResult, a: str, b: str, withheld: frozenset[SourceId] = NO_WITHHELD
+) -> tuple[RouteSet, set[SourceId]]:
+    """RouteSet по результату модуля ``routes`` и источники его значений.
+
+    Варианты, среди источников которых есть отозванный набор, не выдаются; не осталось ни
+    одного — элемент ``unavailable`` с ``SOURCE_NOT_DISPLAYABLE``.
+    """
+    src = (
+        endpoint_out(result.source, result, is_source=True, withheld=withheld)
+        if result.source
+        else None
+    )
+    dst = (
+        endpoint_out(result.destination, result, is_source=False, withheld=withheld)
+        if result.destination
+        else None
+    )
+    shown = [v for v in result.variants if not variant_sources(v) & withheld]
+    result_reason: ReasonCode | None
+    if result.status != "unavailable" and not shown:
+        result_reason = ReasonCode.SOURCE_NOT_DISPLAYABLE
+    else:
+        result_reason = ReasonCode(result.reason_code) if result.reason_code else None
+    if result.status == "unavailable" or not shown:
         item = RouteSetItem(
             route_id=None,
             kind="logical_observed",
             status="unavailable",
             rank=None,
-            reason_code=ReasonCode(result.reason_code) if result.reason_code else None,
+            reason_code=result_reason,
             route=None,
         )
         placed = (src is not None and src.place) or (dst is not None and dst.place)
@@ -77,8 +102,8 @@ def route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[Source
         raise RuntimeError("Готовый маршрут без конечных точек или достоверности")
     used: set[SourceId] = set()
     items = []
-    for rank, variant in enumerate(result.variants, start=1):
-        route, sources = logical(result, variant, a, b, src, dst)
+    for rank, variant in enumerate(shown, start=1):
+        route, sources = logical(result, variant, a, b, src, dst, withheld)
         used |= sources
         items.append(
             RouteSetItem(
@@ -100,14 +125,23 @@ def route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[Source
 
 
 def single_route(
-    result: RouteResult, variant: PathVariant, a: str, b: str
+    result: RouteResult,
+    variant: PathVariant,
+    a: str,
+    b: str,
+    withheld: frozenset[SourceId] = NO_WITHHELD,
 ) -> tuple[LogicalObserved, set[SourceId]]:
-    """Один вариант пути с конечными точками — ответ ``GET /v1/routes/{route_id}``."""
+    """Один вариант пути с конечными точками — ответ ``GET /v1/routes/{route_id}``.
+
+    Raises:
+        ApiError: путь получен из отозванного набора (``404``, 07 §8.2).
+    """
     if result.source is None or result.destination is None:
         raise RuntimeError("Готовый маршрут без конечных точек")
-    src = endpoint_out(result.source, result, is_source=True)
-    dst = endpoint_out(result.destination, result, is_source=False)
-    return logical(result, variant, a, b, src, dst)
+    require_displayable(withheld, variant_sources(variant))
+    src = endpoint_out(result.source, result, is_source=True, withheld=withheld)
+    dst = endpoint_out(result.destination, result, is_source=False, withheld=withheld)
+    return logical(result, variant, a, b, src, dst, withheld)
 
 
 def route_meta(
@@ -127,7 +161,13 @@ def route_meta(
     )
 
 
-def endpoint_out(endpoint: Endpoint, result: RouteResult, *, is_source: bool) -> EndpointOut:
+def endpoint_out(
+    endpoint: Endpoint,
+    result: RouteResult,
+    *,
+    is_source: bool,
+    withheld: frozenset[SourceId] = NO_WITHHELD,
+) -> EndpointOut:
     """Конечная точка: запрошенное, во что разрешено, подстановка (для A), место по geo-IP."""
     c = classify(endpoint.requested)
     if is_source:
@@ -160,8 +200,9 @@ def endpoint_out(endpoint: Endpoint, result: RouteResult, *, is_source: bool) ->
             banner=_BANNER.get(s.level),
         )
     point = result.source_position if is_source else result.destination_position
+    place_reason = reason(withheld, SourceId.DBIP_LITE) if point is not None else None
     place = None
-    if point is not None:
+    if point is not None and place_reason is None:
         place = EndpointPlace(
             lon=point.lon,
             lat=point.lat,
@@ -176,6 +217,7 @@ def endpoint_out(endpoint: Endpoint, result: RouteResult, *, is_source: bool) ->
         resolution_method=method,
         substitution=substitution,
         place=place,
+        place_reason_code=place_reason,
     )
 
 
@@ -186,13 +228,14 @@ def logical(
     b: str,
     src: EndpointOut,
     dst: EndpointOut,
+    withheld: frozenset[SourceId] = NO_WITHHELD,
 ) -> tuple[LogicalObserved, set[SourceId]]:
     """Один путь RouteSet: узлы, provenance, confidence, репрезентативность."""
     if result.confidence is None or result.representativeness is None:
         raise RuntimeError("Готовый маршрут без достоверности")
     level = result.representativeness.level
     sources = variant_sources(v)
-    nodes, segments = _path(result, v, level)
+    nodes, segments = _path(result, v, level, withheld)
     if any(n.name or n.registration_cc for n in nodes):
         sources.add(SourceId.IPTOASN)
     if any(n.pos for n in nodes) or src.place or dst.place:
@@ -256,7 +299,7 @@ def logical(
 
 
 def _path(
-    result: RouteResult, v: PathVariant, level: SubstitutionLevel
+    result: RouteResult, v: PathVariant, level: SubstitutionLevel, withheld: frozenset[SourceId]
 ) -> tuple[list[PathNode], list[PathSegment]]:
     """Узлы и сегменты: S2 начинается с A и присоединения A→U, S3/S4 — с точки наблюдения."""
     chain = list(v.as_chain)
@@ -274,8 +317,16 @@ def _path(
             pos = result.source_position if starts_at_a else None
         else:
             role, pos = "transit", None
+        name, cc = result.as_names.get(asn), result.as_countries.get(asn)
+        name_reason = reason(withheld, SourceId.IPTOASN) if name or cc else None
+        geo_reason = reason(withheld, SourceId.DBIP_LITE) if pos else None
+        if name_reason:
+            name, cc = None, None
+        if geo_reason:
+            pos = None
+        node = _node(i, asn, role, pos, name, cc)
         nodes.append(
-            _node(i, asn, role, pos, result.as_names.get(asn), result.as_countries.get(asn))
+            node.model_copy(update={"name_reason_code": name_reason, "geo_reason_code": geo_reason})
         )
     segments = [
         PathSegment(

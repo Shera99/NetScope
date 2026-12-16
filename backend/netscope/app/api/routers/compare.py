@@ -11,8 +11,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from netscope.app.api.caching import public_get, strong_etag
-from netscope.app.api.deps import DbConn, require_app_origin
-from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, build_meta
+from netscope.app.api.deps import DbConn, Withheld, require_app_origin
+from netscope.app.api.envelope import Envelope, Links, build_meta
 from netscope.app.api.errors import (
     ApiError,
     ReasonCode,
@@ -20,6 +20,7 @@ from netscope.app.api.errors import (
     invalid,
     problem_examples,
 )
+from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters.compare import compare_data
 from netscope.app.api.schemas.compare import CompareData, CompareRequest, RouteIdIn
 from netscope.routes.public import (
@@ -31,6 +32,7 @@ from netscope.routes.public import (
     RouteRef,
     compare,
 )
+from netscope.sources.public import SourceId
 
 router = APIRouter(prefix="/v1", tags=["routes"])
 
@@ -63,6 +65,7 @@ async def get_compare(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     ids: Annotated[
         str,
         Query(
@@ -88,10 +91,10 @@ async def get_compare(
     raw = [x.strip() for x in ids.split(",") if x.strip()]
     _check_count(len(raw), "ids")
     outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
-    etag = strong_etag(outcome.release_id, POLICY_EPOCH, request)
+    etag = strong_etag(outcome.release_id, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, COMPARE_CDN_MAX_AGE)) is not None:
         return hit
-    return _envelope(request, outcome, f"{request.url.path}?{request.url.query}")
+    return _envelope(request, outcome, f"{request.url.path}?{request.url.query}", withheld)
 
 
 @router.post(
@@ -105,7 +108,11 @@ async def get_compare(
     dependencies=[Depends(require_app_origin)],
 )
 async def post_compare(
-    request: Request, response: Response, conn: DbConn, body: CompareRequest
+    request: Request,
+    response: Response,
+    conn: DbConn,
+    withheld: Withheld,
+    body: CompareRequest,
 ) -> Any:
     """Сравнивает 2–8 маршрутов, заданных спецификацией ``{a, b}`` (берётся первый по rank
     путь, как в ``GET /v1/routes``) или идентификатором ``{route_id}``. Для длинных списков,
@@ -120,7 +127,7 @@ async def post_compare(
     ]
     outcome = await compare(conn, refs)
     response.headers["Cache-Control"] = "no-store"
-    return _envelope(request, outcome, request.url.path)
+    return _envelope(request, outcome, request.url.path, withheld)
 
 
 def _check_count(count: int, pointer: str) -> None:
@@ -128,14 +135,17 @@ def _check_count(count: int, pointer: str) -> None:
         raise invalid(pointer, f"Compare needs {MIN_ROUTES} to {MAX_ROUTES} routes, got {count}")
 
 
-def _envelope(request: Request, outcome: CompareOutcome, self_link: str) -> Envelope[CompareData]:
+def _envelope(
+    request: Request, outcome: CompareOutcome, self_link: str, withheld: frozenset[SourceId]
+) -> Envelope[CompareData]:
     return Envelope[CompareData](
-        data=compare_data(outcome),
+        data=compare_data(outcome, withheld),
         meta=build_meta(
             request,
             release=outcome.release_id,
             used=outcome.sources,
             data_as_of=outcome.data_as_of,
+            withheld=withheld,
         ),
         links=Links(self_=self_link),
     )

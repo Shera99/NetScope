@@ -15,10 +15,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from netscope.app.api.caching import content_etag, public_get, strong_etag
-from netscope.app.api.deps import DbConn
-from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, PageInfo, build_meta
+from netscope.app.api.deps import DbConn, Withheld
+from netscope.app.api.envelope import Envelope, Links, PageInfo, build_meta
 from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
+from netscope.app.api.policy import ROUTING_SOURCES, policy_token
 from netscope.app.api.presenters import cards as present
 from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
 from netscope.catalog.public import ixp_for_address
@@ -63,7 +64,9 @@ CursorQuery = Annotated[
     responses={304: {"description": "Не изменилось (If-None-Match совпал с ETag)."}, **_ERRORS_AS},
     openapi_extra={**_EXTRA_AS, "x-netscope-cost": 2},
 )
-async def get_as_card(request: Request, response: Response, conn: DbConn, asn: AsnPath) -> Any:
+async def get_as_card(
+    request: Request, response: Response, conn: DbConn, withheld: Withheld, asn: AsnPath
+) -> Any:
     """Карточка AS: имя и страна регистрации (iptoasn), роль в путях топологического
     набора (транзит, stub, transit degree), видимость её префиксов, число соседей и
     префиксов. Отношения AS и cone — Phase 2 (``rel_type`` всегда null). ``404`` — AS нет ни в
@@ -73,13 +76,16 @@ async def get_as_card(request: Request, response: Response, conn: DbConn, asn: A
     if profile is None:
         raise ApiError(404, TransportCode.NOT_FOUND, "AS not observed", f"AS{asn} is not observed.")
     release = await current_release(conn)
-    etag = strong_etag(release, POLICY_EPOCH, request)
+    etag = strong_etag(release, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
     return Envelope[AsCard](
-        data=present.as_card(profile),
+        data=present.as_card(profile, withheld),
         meta=build_meta(
-            request, release=release, used=(SourceId.IPTOASN, *present.ROUTING_SOURCES)
+            request,
+            release=release,
+            used=(SourceId.IPTOASN, *ROUTING_SOURCES),
+            withheld=withheld,
         ),
         links=Links(self_=request.url.path),
     )
@@ -99,6 +105,7 @@ async def get_as_neighbors(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     asn: AsnPath,
     limit: LimitQuery = 50,
     cursor: CursorQuery = None,
@@ -112,16 +119,17 @@ async def get_as_neighbors(
     rows = await as_neighbors(conn, asn, limit + 1, offset)
     has_more, rows = len(rows) > limit, rows[:limit]
     release = await current_release(conn)
-    etag = strong_etag(release, POLICY_EPOCH, request)
+    etag = strong_etag(release, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
     return Envelope[list[NeighborOut]](
-        data=[present.neighbor_out(n) for n in rows],
+        data=[present.neighbor_out(n, withheld) for n in present.routing_rows(rows, withheld)],
         meta=build_meta(
             request,
             release=release,
-            used=(SourceId.IPTOASN, *present.ROUTING_SOURCES),
+            used=(SourceId.IPTOASN, *ROUTING_SOURCES),
             page=PageInfo(limit=limit, has_more=has_more),
+            withheld=withheld,
         ),
         links=page_links(request, offset, limit, has_more),
     )
@@ -141,6 +149,7 @@ async def get_as_prefixes(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     asn: AsnPath,
     limit: LimitQuery = 50,
     cursor: CursorQuery = None,
@@ -153,16 +162,17 @@ async def get_as_prefixes(
     rows = await as_prefixes(conn, asn, limit + 1, offset)
     has_more, rows = len(rows) > limit, rows[:limit]
     release = await current_release(conn)
-    etag = strong_etag(release, POLICY_EPOCH, request)
+    etag = strong_etag(release, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
         return hit
     return Envelope[list[OriginPrefixOut]](
-        data=[present.prefix_out(r) for r in rows],
+        data=[present.prefix_out(r) for r in present.routing_rows(rows, withheld)],
         meta=build_meta(
             request,
             release=release,
-            used=present.ROUTING_SOURCES,
+            used=ROUTING_SOURCES,
             page=PageInfo(limit=limit, has_more=has_more),
+            withheld=withheld,
         ),
         links=page_links(request, offset, limit, has_more),
     )
@@ -182,6 +192,7 @@ async def get_prefix_card(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     network: Annotated[str, Path(description="Адрес сети.", examples=["8.8.8.0"])],
     length: Annotated[int, Path(ge=0, le=128, description="Длина префикса.", examples=[24])],
 ) -> Any:
@@ -194,7 +205,7 @@ async def get_prefix_card(
         query = str(ipaddress.ip_network(f"{network}/{length}", strict=False))
     except ValueError as exc:
         raise invalid("network", "Not an IP prefix") from exc
-    return await _address_card(request, response, conn, query, is_ip=False)
+    return await _address_card(request, response, conn, withheld, query, is_ip=False)
 
 
 @router.get(
@@ -211,6 +222,7 @@ async def get_ip_card(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     ip: Annotated[str, Path(description="IPv4 или IPv6 адрес.", examples=["8.8.8.8"])],
 ) -> Any:
     """IP: покрывающий префикс и origin по RIB-виду (IP→AS по ``prefix_origin``) и место по
@@ -220,11 +232,17 @@ async def get_ip_card(
         query = str(ipaddress.ip_address(ip))
     except ValueError as exc:
         raise invalid("ip", "Not an IP address") from exc
-    return await _address_card(request, response, conn, query, is_ip=True)
+    return await _address_card(request, response, conn, withheld, query, is_ip=True)
 
 
 async def _address_card(
-    request: Request, response: Response, conn: AsyncConn, query: str, *, is_ip: bool
+    request: Request,
+    response: Response,
+    conn: AsyncConn,
+    withheld: frozenset[SourceId],
+    query: str,
+    *,
+    is_ip: bool,
 ) -> Any:
     """Карточка префикса или IP: LPM и origin (``routing``), место по geo-IP (``geo``) и IXP,
     чей LAN покрывает IP (``catalog``, IX-F). Экспорты IX-F обновляются отдельно от выпуска
@@ -234,13 +252,13 @@ async def _address_card(
     total = await path_set_size(conn)
     release = await current_release(conn)
     ixp = await ixp_for_address(conn, query) if is_ip else None
-    etag = content_etag(f"{release}|{ixp!r}", POLICY_EPOCH, request)
+    etag = content_etag(f"{release}|{ixp!r}", policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ADDRESS_CDN_MAX_AGE)) is not None:
         return hit
     place = await GeoReader(conn).locate(query) if is_ip else None
-    card, used = present.address_card(query, match, total, place, ixp)
+    card, used = present.address_card(query, match, total, place, ixp, withheld)
     return Envelope[AddressCard](
         data=card,
-        meta=build_meta(request, release=release, used=used),
+        meta=build_meta(request, release=release, used=used, withheld=withheld),
         links=Links(self_=request.url.path),
     )

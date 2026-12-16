@@ -334,6 +334,18 @@ export interface components {
             geo: components["schemas"]["GeoOut"] | null;
             /** @description IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP. */
             ixp: components["schemas"]["IxpRef"] | null;
+            /**
+             * Geo Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.
+             * @example null
+             */
+            geo_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
+            /**
+             * Ixp Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — IXP не отдан: разрешение IX-F отозвано.
+             * @example null
+             */
+            ixp_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * AlignmentOut
@@ -437,6 +449,12 @@ export interface components {
              * @example null
              */
             rel_type: string | null;
+            /**
+             * Name Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.
+             * @example null
+             */
+            name_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * AsCounts
@@ -893,6 +911,12 @@ export interface components {
              * @example null
              */
             place: components["schemas"]["EndpointPlace"] | null;
+            /**
+             * Place Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.
+             * @example null
+             */
+            place_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * EndpointPlace
@@ -1569,6 +1593,12 @@ export interface components {
              * @example 222
              */
             seen_at_peers: number;
+            /**
+             * Name Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.
+             * @example null
+             */
+            name_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * ObservedRole
@@ -1665,6 +1695,12 @@ export interface components {
              * @example 40
              */
             peers_seen: number;
+            /**
+             * Name Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — имя не отдано: разрешение iptoasn отозвано.
+             * @example null
+             */
+            name_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * OriginPrefixOut
@@ -1796,6 +1832,18 @@ export interface components {
              * @example null
              */
             note: "geo_ip_not_verified" | null;
+            /**
+             * Name Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна регистрации не отданы (iptoasn).
+             * @example null
+             */
+            name_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
+            /**
+             * Geo Reason Code
+             * @description `SOURCE_NOT_DISPLAYABLE` — позиция не отдана: разрешение DB-IP отозвано.
+             * @example null
+             */
+            geo_reason_code?: "SOURCE_NOT_DISPLAYABLE" | null;
         };
         /**
          * PathOut

@@ -5,9 +5,10 @@ from typing import Annotated, Any, get_args
 from fastapi import APIRouter, Query, Request, Response
 
 from netscope.app.api.caching import public_get, strong_etag
-from netscope.app.api.deps import DbConn
-from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, build_meta
+from netscope.app.api.deps import DbConn, Withheld
+from netscope.app.api.envelope import Envelope, Links, build_meta
 from netscope.app.api.errors import TransportCode, invalid, problem_examples
+from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters.search import search_results
 from netscope.app.api.schemas.search import SearchResults
 from netscope.search.public import SearchType, search
@@ -38,6 +39,7 @@ async def get_search(
     request: Request,
     response: Response,
     conn: DbConn,
+    withheld: Withheld,
     q: Annotated[
         str,
         Query(
@@ -66,14 +68,14 @@ async def get_search(
     """
     wanted = _parse_types(types)
     result = await search(conn, q, wanted, limit)
-    etag = strong_etag(result.release_id, POLICY_EPOCH, request)
+    etag = strong_etag(result.release_id, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, SEARCH_CDN_MAX_AGE)) is not None:
         return hit
 
-    data, used = search_results(result)
+    data, used = search_results(result, withheld)
     return Envelope[SearchResults](
         data=data,
-        meta=build_meta(request, release=result.release_id, used=used),
+        meta=build_meta(request, release=result.release_id, used=used, withheld=withheld),
         links=Links(self_=f"{request.url.path}?{request.url.query}"),
     )
 

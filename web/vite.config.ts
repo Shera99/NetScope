@@ -28,6 +28,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // e2e/*.spec.ts — Playwright (make web-e2e), не Vitest.
+    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/i18n/test-setup.ts'],
   },
 });

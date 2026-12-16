@@ -13,7 +13,9 @@
   ``latest_graph_version``, ``source_db_id``, ``published_version_label``,
   ``published_version``; артефакты (PMTiles) и их lineage — ``register_artifact`` (06 §6.2).
 - Чтение в пути API (``AsyncConnection``): ``latest_release``, ``source_catalog`` — каталог
-  для страницы «Источники и атрибуция» (версии в работе, свежесть, статус).
+  для страницы «Источники и атрибуция» (версии в работе, свежесть, статус);
+  ``withheld_sources`` — наборы с приостановленным или отозванным разрешением: их значения
+  API не отдаёт (fail-closed, D-29).
 """
 
 from netscope.sources._internal.catalog import (
@@ -22,6 +24,7 @@ from netscope.sources._internal.catalog import (
     latest_release,
     source_catalog,
     source_status,
+    withheld_sources,
 )
 from netscope.sources._internal.registry import (
     IXF_ALLOWLIST,
@@ -80,4 +83,5 @@ __all__ = [
     "split_archive_label",
     "sync_registry",
     "upsert_dataset_version",
+    "withheld_sources",
 ]

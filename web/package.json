@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "budget": "vite build && node scripts/bundle-budget.ts",
+    "e2e": "playwright test",
     "gen:api": "openapi-typescript http://backend:8000/v1/openapi.json -o src/api/schema.d.ts",
     "i18n:extract": "lingui extract --clean"
   },
@@ -36,6 +37,7 @@
     "@eslint/js": "10.0.1",
     "@lingui/cli": "6.13.0",
     "@lingui/vite-plugin": "6.13.0",
+    "@playwright/test": "1.66.0",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",

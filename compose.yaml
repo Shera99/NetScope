@@ -108,8 +108,25 @@ services:
       - "${PREVIEW_BIND:-127.0.0.1}:${PREVIEW_PORT:-4173}:4173"
     command: ["sh", "-c", "pnpm budget && pnpm exec vite preview --host 0.0.0.0 --port 4173 --strictPort"]
 
+  # Визуальная регрессия карты (make web-e2e): Playwright в официальном образе той же версии,
+  # что @playwright/test в web/package.json. Свой том node_modules: образ на glibc, а у
+  # сервиса web — Alpine (musl), нативные пакеты сборки у них разные. Сеть не нужна —
+  # стенд без тайлов и API.
+  web-e2e:
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
+    profiles: ["e2e"]
+    working_dir: /app/web
+    environment:
+      CI: "1"
+      pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
+    volumes:
+      - ./web:/app/web
+      - web-e2e-node-modules:/app/web/node_modules
+    command: ["sh", "-c", "npm install -g pnpm@12.29.0 >/dev/null && pnpm install --frozen-lockfile && pnpm e2e"]
+
 volumes:
   pgdata:
   venv:
   uv-cache:
   web-node-modules:
+  web-e2e-node-modules:

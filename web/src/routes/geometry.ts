@@ -6,6 +6,8 @@
 // поэтому линия через антимеридиан рисуется непрерывно и на глобусе, и в Mercator.
 
 export type LngLat = [number, number];
+/** Предел широты Web Mercator (09 §8.2 п. 4): полярная дуга не уходит в бесконечность. */
+export const MAX_LAT = 85.0511;
 type Vec = [number, number, number];
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -56,7 +58,7 @@ export function unwrap(points: LngLat[]): LngLat[] {
 
 /**
  * Дуга от A к B из `segments + 1` точек, выгнутая к северу на долю `bow` углового расстояния.
- * Концы совпадают с A и B.
+ * Концы совпадают с A и B (долгота B — развёрнутая); широта ограничена ±MAX_LAT.
  */
 export function bowedArc(a: LngLat, b: LngLat, segments = 64, bow = 0.18): LngLat[] {
   const va = toVec(a);
@@ -77,7 +79,7 @@ export function bowedArc(a: LngLat, b: LngLat, segments = 64, bow = 0.18): LngLa
   }
   points[0] = a;
   points[segments] = b;
-  return unwrap(points);
+  return unwrap(points).map(([lon, lat]): LngLat => [lon, Math.max(-MAX_LAT, Math.min(MAX_LAT, lat))]);
 }
 
 /** Точка дуги для доли пути `t` от 0 до 1. */

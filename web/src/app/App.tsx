@@ -15,6 +15,7 @@ import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
 import { ComparePanel } from '../panels/ComparePanel';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
+import { attributionKey, uniqueAttribution } from '../panels/attribution';
 import { SourcesPanel } from '../panels/SourcesPanel';
 import { shortAsName } from '../routes/format';
 import { useRouteDrawing, type VisibleRoute } from '../routes/useRouteDrawing';
@@ -127,17 +128,10 @@ export function App() {
     setPlace(null);
     mapRef.current?.markCity(null);
   };
-  const attribution = useMemo(() => {
-    const seen = new Set<string>();
-    // У слоя IXP несколько поставщиков с одним source_id «ixf» — различаются текстом.
-    const hidden = showDc ? [] : ['osm'];
-    return [...(shownMeta?.attribution ?? []), ...layerAttribution(manifest.data, hidden)].filter((a) => {
-      const key = `${a.source_id}|${a.text}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [shownMeta, manifest.data, showDc]);
+  const attribution = useMemo(
+    () => uniqueAttribution(shownMeta?.attribution, layerAttribution(manifest.data, showDc ? [] : ['osm'])),
+    [shownMeta, manifest.data, showDc],
+  );
   // «×» в поле: точка убирается из маршрута (и ссылка ?r=), вторая остаётся в своём поле.
   const clearEndpoint = (side: 'A' | 'B') => {
     setUrl(side === 'A' ? { a: '', b: shownB, r: '' } : { a: shownA, b: '', r: '' });
@@ -290,7 +284,7 @@ export function App() {
             <summary aria-label={t`Sources and attribution`}>©</summary>
             <div className={styles.attributionList}>
               {attribution.map((a) => (
-                <a key={a.source_id} href={a.url} target="_blank" rel="noopener noreferrer">
+                <a key={attributionKey(a)} href={a.url} target="_blank" rel="noopener noreferrer">
                   {a.text}
                 </a>
               ))}

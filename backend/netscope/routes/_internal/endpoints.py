@@ -15,7 +15,7 @@ from netscope.routing.public import PathLookup
 
 InputType = Literal["ip", "prefix", "asn", "hostname", "place"]
 
-_ASN = re.compile(r"^(?:AS)?(\d{1,10})$", re.IGNORECASE)
+_ASN = re.compile(r"^(?:AS)?(\d+)$", re.IGNORECASE)  # длина — проверкой диапазона
 _HOSTNAME = re.compile(
     r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\.?$", re.I
 )

@@ -18,7 +18,7 @@ from datetime import datetime
 from typing import Literal
 
 from netscope.common.db import AsyncConn, fetch_all, fetch_one
-from netscope.sources._internal.registry import SOURCES, DataSource, split_archive_label
+from netscope.sources._internal.registry import SOURCES, DataSource, SourceId, split_archive_label
 
 SourceStatus = Literal["active", "degraded", "revoked", "not_displayed"]
 
@@ -89,6 +89,25 @@ def source_status(
     ):
         return "degraded"
     return "active"
+
+
+WITHHELD_STATUSES = ("suspended", "withdrawn")
+
+
+async def withheld_sources(conn: AsyncConn) -> frozenset[SourceId]:
+    """Наборы, значения которых API не отдаёт (fail-closed, D-29, 07 §8.2).
+
+    Разрешение приостановлено или отозвано (``sources.data_source.status``). Набор, ещё не
+    записанный в таблицу, считается действующим, как в ``source_catalog``. Читается на
+    каждом запросе: политика применяется при каждом чтении, а не при сборке (07 §14).
+    """
+    rows = await fetch_all(
+        conn,
+        "SELECT code FROM sources.data_source WHERE status = ANY(%s)",
+        (list(WITHHELD_STATUSES),),
+    )
+    known = {s.value for s in SourceId}
+    return frozenset(SourceId(code) for (code,) in rows if code in known)
 
 
 async def latest_release(conn: AsyncConn, rib_version: int) -> int | None:
