@@ -5,17 +5,16 @@ from typing import Annotated, Any, Literal, get_args
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from netscope.app.api.caching import apply_public_get, is_not_modified, strong_etag
-from netscope.app.api.envelope import AttributionRef, Envelope, Links, Meta, SourceRef
+from netscope.app.api.caching import public_get, strong_etag
+from netscope.app.api.deps import DbConn
+from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, build_meta
 from netscope.app.api.problems import ApiError, ProblemError, TransportCode, problem_examples
-from netscope.common.db import psycopg_conninfo
 from netscope.search.public import SearchType, search
-from netscope.sources.public import SOURCES, SourceId
+from netscope.sources.public import SourceId
 
 router = APIRouter(prefix="/v1", tags=["search"])
 
 SEARCH_CDN_MAX_AGE = 60
-POLICY_EPOCH = 0
 ALL_TYPES: tuple[str, ...] = get_args(SearchType)
 
 
@@ -60,9 +59,10 @@ class SearchResults(BaseModel):
         "x-netscope-cache": "public-get",
     },
 )
-def get_search(
+async def get_search(
     request: Request,
     response: Response,
+    conn: DbConn,
     q: Annotated[
         str,
         Query(
@@ -90,42 +90,17 @@ def get_search(
     префиксом RIB-вида и его origin. Hostname не резолвится. Фаза 1a.
     """
     wanted = _parse_types(types)
-    result = search(psycopg_conninfo(request.app.state.settings), q, wanted, limit)
-
+    result = await search(conn, q, wanted, limit)
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
-    if is_not_modified(request, etag):
-        not_modified = Response(status_code=304)
-        apply_public_get(not_modified, etag, SEARCH_CDN_MAX_AGE)
-        return not_modified
-    apply_public_get(response, etag, SEARCH_CDN_MAX_AGE)
+    if (hit := public_get(request, response, etag, SEARCH_CDN_MAX_AGE)) is not None:
+        return hit
 
     used: set[SourceId] = set()
     if any(h.type == "asn" for h in result.hits):
         used.add(SourceId.IPTOASN)
     if any(h.type in ("ip", "prefix") for h in result.hits):
         used.update({SourceId.RIPE_RIS, SourceId.ROUTEVIEWS})
-    ordered = sorted(used)
-    meta = Meta(
-        request_id=str(getattr(request.state, "request_id", "")),
-        dataset_version=result.release_id,
-        policy_epoch=POLICY_EPOCH,
-        data_as_of={},
-        sources=[
-            SourceRef(
-                id=s.value,
-                name=SOURCES[s].public_name,
-                license_code=SOURCES[s].license_code,
-                url=SOURCES[s].home_url,
-            )
-            for s in ordered
-        ],
-        attribution=[
-            AttributionRef(
-                source_id=s.value, text=SOURCES[s].attribution_text, url=SOURCES[s].home_url
-            )
-            for s in ordered
-        ],
-    )
+    meta = build_meta(request, release=result.release_id, used=used)
     data = SearchResults(
         results=[
             SearchResultOut(

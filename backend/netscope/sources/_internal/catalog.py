@@ -15,10 +15,9 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
-from psycopg import Connection
-
+from netscope.common.db import AsyncConn, fetch_all, fetch_one
 from netscope.sources._internal.registry import SOURCES, DataSource, split_archive_label
 
 SourceStatus = Literal["active", "degraded", "revoked", "not_displayed"]
@@ -92,8 +91,18 @@ def source_status(
     return "active"
 
 
-def source_catalog(
-    conn: Connection[Any], release_id: int | None, now: datetime
+async def latest_release(conn: AsyncConn, rib_version: int) -> int | None:
+    """Последний выпуск данных с этим RIB-видом — ``meta.dataset_version`` в API (06 §5.4)."""
+    row = await fetch_one(
+        conn,
+        "SELECT max(release_id) FROM sources.data_release WHERE rib_version = %s",
+        (rib_version,),
+    )
+    return int(row[0]) if row and row[0] is not None else None
+
+
+async def source_catalog(
+    conn: AsyncConn, release_id: int | None, now: datetime
 ) -> list[SourceState]:
     """Состояние всех наборов реестра в порядке реестра.
 
@@ -101,12 +110,12 @@ def source_catalog(
     выпуск. Набор, ещё не записанный в ``sources.data_source``, считается действующим:
     реестр в коде — источник истины. Плановые (``planned``) наборы не показываются.
     """
-    statuses = dict(conn.execute("SELECT code, status FROM sources.data_source").fetchall())
+    statuses = dict(await fetch_all(conn, "SELECT code, status FROM sources.data_source"))
     in_release: dict[str, list[tuple[str, datetime]]] = defaultdict(list)
-    for code, label, as_of in conn.execute(_RELEASE_VERSIONS, (release_id,)).fetchall():
+    for code, label, as_of in await fetch_all(conn, _RELEASE_VERSIONS, (release_id,)):
         in_release[code].append((label, as_of))
     latest = {
-        code: [(label, as_of)] for code, label, as_of in conn.execute(_LATEST_PUBLISHED).fetchall()
+        code: [(label, as_of)] for code, label, as_of in await fetch_all(conn, _LATEST_PUBLISHED)
     }
     out: list[SourceState] = []
     for source in SOURCES.values():

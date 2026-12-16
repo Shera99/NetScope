@@ -9,10 +9,9 @@
 import ipaddress
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
-import psycopg
-
+from netscope.common.db import AsyncConn
 from netscope.routing.public import (
     AsMatch,
     DataRebuildingError,
@@ -70,39 +69,43 @@ def _as_hit(match: AsMatch) -> SearchHit:
     return SearchHit("asn", str(match.asn), f"AS{match.asn}", sublabel, match.score)
 
 
-def search(conninfo: str, query: str, types: frozenset[SearchType], limit: int) -> SearchResult:
-    """Результаты по запросу ``query`` для типов ``types``, не больше ``limit`` на тип."""
+async def search(
+    conn: AsyncConn, query: str, types: frozenset[SearchType], limit: int
+) -> SearchResult:
+    """Результаты по запросу ``query`` для типов ``types``, не больше ``limit`` на тип.
+
+    Соединение даёт вызывающий (ADF R5).
+    """
     kind = classify(query)
     value = query.strip()
     hits: list[SearchHit] = []
     release: int | None = None
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        if kind == "asn" and "asn" in types:
-            number = _ASN.match(value)
-            asn = int(number.group(1)) if number else -1
-            if 0 < asn <= MAX_ASN:
-                hits.extend(_as_hit(m) for m in lookup_as(conn, [asn]))
-        elif kind in ("ip", "prefix") and types & {"ip", "prefix"}:
-            hits_ip, release = _network_hits(conn, value, kind, types)
-            hits.extend(hits_ip)
-        elif kind == "text" and "asn" in types:
-            hits.extend(_as_hit(m) for m in search_as_names(conn, value, limit))
+    if kind == "asn" and "asn" in types:
+        number = _ASN.match(value)
+        asn = int(number.group(1)) if number else -1
+        if 0 < asn <= MAX_ASN:
+            hits.extend(_as_hit(m) for m in await lookup_as(conn, [asn]))
+    elif kind in ("ip", "prefix") and types & {"ip", "prefix"}:
+        hits_ip, release = await _network_hits(conn, value, kind, types)
+        hits.extend(hits_ip)
+    elif kind == "text" and "asn" in types:
+        hits.extend(_as_hit(m) for m in await search_as_names(conn, value, limit))
     return SearchResult(hits=_limit(hits, limit), release_id=release)
 
 
-def _network_hits(
-    conn: psycopg.Connection[Any], value: str, kind: str, types: frozenset[SearchType]
+async def _network_hits(
+    conn: AsyncConn, value: str, kind: str, types: frozenset[SearchType]
 ) -> tuple[list[SearchHit], int | None]:
     """IP или префикс и покрывающий префикс RIB-вида с origin AS (LPM)."""
     target = str(ipaddress.ip_network(value, strict=False)) if kind == "prefix" else value
     try:
-        rib = pin_rib(conn)
+        rib = await pin_rib(conn)
     except DataRebuildingError:
         rib = None
     prefix: str | None = None
     origins: list[int] = []
     if rib is not None:
-        lookup = rib.paths_to(target)
+        lookup = await rib.paths_to(target)
         if lookup.covering_prefixes:
             prefix = max(lookup.covering_prefixes, key=lambda p: ipaddress.ip_network(p).prefixlen)
             origins = sorted({p.asns[-1] for p in lookup.paths if p.prefix == prefix and p.asns})

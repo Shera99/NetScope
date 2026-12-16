@@ -15,7 +15,8 @@ from typing import Any
 import psycopg
 from psycopg import Connection, sql
 
-from netscope.sources.public import SourceId
+from netscope.common.db import AsyncConn, fetch_all, fetch_one
+from netscope.sources.public import SourceId, source_db_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +36,7 @@ class PrefixOrigin:
     asn: int
     n_peers: int
     n_collectors: int
+    name: str | None = None  # имя AS из реестра (iptoasn), если есть
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,13 +61,7 @@ def refresh_prefix_origin(
     as_path = sql.Identifier("routing", f"as_path_v{suffix}")
     params: dict[str, Any] = {"t": as_of, "dv": dataset_version_id}
     with conn.transaction():
-        row = conn.execute(
-            "SELECT source_id FROM sources.data_source WHERE code = %s",
-            (SourceId.NETSCOPE_RIB.value,),
-        ).fetchone()
-        if row is None:
-            raise RuntimeError("Источник netscope_rib не зарегистрирован")
-        params["src"] = row[0]
+        params["src"] = source_db_id(conn, SourceId.NETSCOPE_RIB.value)
         conn.execute(
             "CREATE TEMP TABLE po_now (prefix cidr NOT NULL, origin bigint NOT NULL, "
             "n_peers int NOT NULL, n_collectors smallint NOT NULL) ON COMMIT DROP"
@@ -139,44 +135,53 @@ def refresh_current_prefix_origin(conninfo: str) -> OriginReport:
         return refresh_prefix_origin(conn, int(suffix), int(dv_id), as_of)
 
 
-def lpm(conn: Connection[Any], target: str) -> PrefixMatch | None:
-    """Самый специфичный префикс с текущими origin, покрывающий IP или префикс ``target``."""
-    rows = conn.execute(
-        "SELECT p.prefix, masklen(p.prefix), o.origin_asn, o.n_peers, o.n_collectors "
+async def lpm(conn: AsyncConn, target: str) -> PrefixMatch | None:
+    """Самый специфичный префикс с текущими origin, покрывающий IP или префикс ``target``.
+
+    Имя origin AS — из реестра AS (iptoasn) того же модуля.
+    """
+    rows = await fetch_all(
+        conn,
+        "SELECT p.prefix, masklen(p.prefix), o.origin_asn, o.n_peers, o.n_collectors, a.as_name "
         "FROM routing.ip_prefix p JOIN routing.prefix_origin o "
         "ON o.prefix_id = p.prefix_id AND upper_inf(o.valid) "
+        "LEFT JOIN routing.autonomous_system a ON a.asn = o.origin_asn "
         "WHERE p.prefix >>= %s::inet ORDER BY masklen(p.prefix) DESC, o.n_peers DESC, o.origin_asn",
         (target,),
-    ).fetchall()
+    )
     if not rows:
         return None
     top = rows[0][1]
-    origins = tuple(PrefixOrigin(int(a), int(n), int(c)) for _p, m, a, n, c in rows if m == top)
+    origins = tuple(
+        PrefixOrigin(int(a), int(n), int(c), name) for _p, m, a, n, c, name in rows if m == top
+    )
     return PrefixMatch(prefix=str(rows[0][0]), origins=origins)
 
 
-def as_prefixes(
-    conn: Connection[Any], asn: int, limit: int, offset: int
+async def as_prefixes(
+    conn: AsyncConn, asn: int, limit: int, offset: int
 ) -> list[tuple[str, int, int]]:
     """Префиксы, которые AS сейчас анонсирует: (префикс, сессий видят, коллекторов)."""
-    rows = conn.execute(
+    rows = await fetch_all(
+        conn,
         "SELECT p.prefix, o.n_peers, o.n_collectors FROM routing.prefix_origin o "
         "JOIN routing.ip_prefix p USING (prefix_id) WHERE o.origin_asn = %s AND upper_inf(o.valid) "
         "ORDER BY family(p.prefix), p.prefix LIMIT %s OFFSET %s",
         (asn, limit, offset),
-    ).fetchall()
+    )
     return [(str(p), int(n), int(c)) for p, n, c in rows]
 
 
-def as_prefix_stats(conn: Connection[Any], asn: int) -> tuple[int, int, int | None]:
+async def as_prefix_stats(conn: AsyncConn, asn: int) -> tuple[int, int, int | None]:
     """Число префиксов AS по семействам и наибольшее число сессий, видящих её префикс."""
-    row = conn.execute(
+    row = await fetch_one(
+        conn,
         "SELECT count(*) FILTER (WHERE family(p.prefix) = 4), "
         "count(*) FILTER (WHERE family(p.prefix) = 6), max(o.n_peers) "
         "FROM routing.prefix_origin o JOIN routing.ip_prefix p USING (prefix_id) "
         "WHERE o.origin_asn = %s AND upper_inf(o.valid)",
         (asn,),
-    ).fetchone()
+    )
     if row is None:
         return 0, 0, None
     return int(row[0]), int(row[1]), int(row[2]) if row[2] is not None else None

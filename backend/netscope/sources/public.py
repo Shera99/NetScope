@@ -6,13 +6,19 @@
 
 Реестр живёт в коде (``SOURCES``) и синхронизируется в ``sources.data_source``
 функцией ``sync_registry``. Версии наборов и выпуски данных пишутся только через
-этот модуль: схемой ``sources`` владеет он (05 §4.2). Каталог для страницы
-«Источники и атрибуция» (версии в работе, свежесть, статус) — ``source_catalog``.
+этот модуль: схемой ``sources`` владеет он (05 §4.2), другие модули читают её только
+через этот интерфейс.
+
+- Запись (пакетная загрузка, синхронный psycopg): ``sync_registry``, версии, выпуски,
+  ``latest_graph_version``, ``source_db_id``.
+- Чтение в пути API (``AsyncConnection``): ``latest_release``, ``source_catalog`` — каталог
+  для страницы «Источники и атрибуция» (версии в работе, свежесть, статус).
 """
 
 from netscope.sources._internal.catalog import (
     SourceState,
     SourceStatus,
+    latest_release,
     source_catalog,
     source_status,
 )
@@ -29,9 +35,10 @@ from netscope.sources._internal.registry import (
 )
 from netscope.sources._internal.store import (
     insert_data_release,
-    latest_release,
+    latest_graph_version,
     link_inputs,
     set_dataset_status,
+    source_db_id,
     sync_registry,
     upsert_dataset_version,
 )
@@ -48,10 +55,12 @@ __all__ = [
     "archive_version_label",
     "get_collector",
     "insert_data_release",
+    "latest_graph_version",
     "latest_release",
     "link_inputs",
     "set_dataset_status",
     "source_catalog",
+    "source_db_id",
     "source_status",
     "split_archive_label",
     "sync_registry",

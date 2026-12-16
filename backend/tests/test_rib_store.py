@@ -6,16 +6,17 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 import pytest
 
-from netscope.routes.public import find_logical_route
+from netscope.routes.public import RouteResult, find_logical_route
 from netscope.routing.public import (
     DataRebuildingError,
+    PathLookup,
     PathSession,
     RawRibRow,
     RibInput,
     RibValidationError,
     build_rib_version,
     lookup_paths,
-    open_rib,
+    pin_rib,
 )
 from netscope.sources.public import SourceId
 
@@ -61,13 +62,13 @@ def _statuses(conninfo: str) -> dict[int, str]:
     return {int(s): str(st) for s, st in rows}
 
 
-def test_build_publishes_version_and_lookup_finds_paths(migrated_db: str) -> None:
+async def test_build_publishes_version_and_lookup_finds_paths(migrated_db: str) -> None:
     """Версия публикуется; у каждой сессии — самый специфичный путь к B."""
     report = build_rib_version(migrated_db, SESSIONS, INPUTS, _rows, T0)
     assert (report.row_count, report.discarded_rows, report.peer_count) == (3, 2, 2)
     assert report.prefix_count == 2
 
-    result = lookup_paths(migrated_db, "8.8.8.8")
+    result = await _lookup(migrated_db, "8.8.8.8")
     assert result.table_suffix == report.table_suffix
     assert result.covering_prefixes == ("8.8.8.0/24", "8.0.0.0/9")
     by_peer = {p.peer_asn: p for p in result.paths}
@@ -77,43 +78,44 @@ def test_build_publishes_version_and_lookup_finds_paths(migrated_db: str) -> Non
     assert by_peer[200].asns == (200, 3356)
 
 
-def test_adjacency_built_from_paths(migrated_db: str) -> None:
+async def test_adjacency_built_from_paths(migrated_db: str) -> None:
     """Соседство AS из путей версии: соседи слева и транзитность (упрощение шага 0)."""
     _build(migrated_db)
-    with open_rib(migrated_db) as rib:
-        assert rib.upstream_candidates(3356) == {100: 2, 200: 1}
-        assert rib.is_observed_transit(3356)
-        assert not rib.is_observed_transit(15169)
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
+        rib = await pin_rib(conn)
+        assert await rib.upstream_candidates(3356) == {100: 2, 200: 1}
+        assert await rib.is_observed_transit(3356)
+        assert not await rib.is_observed_transit(15169)
 
 
-def test_logical_route_end_to_end(migrated_db: str) -> None:
+async def test_logical_route_end_to_end(migrated_db: str) -> None:
     """Сквозной путь A→B по опубликованной версии: S0 для AS-сессии."""
     _build(migrated_db)
-    route = find_logical_route(migrated_db, "AS100", "8.8.8.8", T0)
+    route = await _route(migrated_db, "AS100", "8.8.8.8")
     assert route.status == "ready"
     assert route.substitution is not None and route.substitution.method == "BGP_SELF"
     assert [v.as_chain for v in route.variants] == [(100, 3356, 15169)]
 
 
-def test_lookup_without_covering_prefix(migrated_db: str) -> None:
+async def test_lookup_without_covering_prefix(migrated_db: str) -> None:
     """Для адреса вне RIB путей нет — в том числе через маршрут по умолчанию."""
     _build(migrated_db)
-    result = lookup_paths(migrated_db, "203.0.113.1")
+    result = await _lookup(migrated_db, "203.0.113.1")
     assert result.covering_prefixes == ()
     assert result.paths == ()
 
 
-def test_previous_version_kept_older_dropped(migrated_db: str) -> None:
+async def test_previous_version_kept_older_dropped(migrated_db: str) -> None:
     """После публикации N остаются N и N-1; более старые удаляются."""
     v1, v2, v3 = _build(migrated_db, 0), _build(migrated_db, 1), _build(migrated_db, 2)
     assert _statuses(migrated_db) == {v1: "dropped", v2: "published", v3: "published"}
-    assert lookup_paths(migrated_db, "8.8.8.8").table_suffix == v3
+    assert (await _lookup(migrated_db, "8.8.8.8")).table_suffix == v3
     with psycopg.connect(migrated_db) as conn:
         exists = conn.execute("SELECT to_regclass(%s)", (f"routing.rib_view_v{v1}",)).fetchone()
     assert exists == (None,)
 
 
-def test_failed_validation_keeps_current_version(migrated_db: str) -> None:
+async def test_failed_validation_keeps_current_version(migrated_db: str) -> None:
     """Пустая сборка отклоняется: таблицы удалены, указатель прежний."""
     good = _build(migrated_db)
     with pytest.raises(RibValidationError, match="нет ни одной строки"):
@@ -121,7 +123,7 @@ def test_failed_validation_keeps_current_version(migrated_db: str) -> None:
     statuses = _statuses(migrated_db)
     assert statuses[good] == "published"
     assert sorted(statuses.values()) == ["dropped", "published"]
-    assert lookup_paths(migrated_db, "8.8.8.8").table_suffix == good
+    assert (await _lookup(migrated_db, "8.8.8.8")).table_suffix == good
 
 
 def test_truncated_dump_rejected_but_fewer_sessions_allowed(migrated_db: str) -> None:
@@ -143,14 +145,25 @@ def test_truncated_dump_rejected_but_fewer_sessions_allowed(migrated_db: str) ->
     assert report.peer_count == 1
 
 
-def test_lookup_without_published_version_is_data_rebuilding(migrated_db: str) -> None:
+async def test_lookup_without_published_version_is_data_rebuilding(migrated_db: str) -> None:
     """Нет указателя (например, после краха UNLOGGED-таблиц) — DATA_REBUILDING."""
     with pytest.raises(DataRebuildingError):
-        lookup_paths(migrated_db, "8.8.8.8")
+        await _lookup(migrated_db, "8.8.8.8")
 
 
 @pytest.mark.parametrize("bad", ["8.8.8", "not-an-ip", "8.8.8.8/33"])
-def test_lookup_rejects_invalid_target(migrated_db: str, bad: str) -> None:
+async def test_lookup_rejects_invalid_target(migrated_db: str, bad: str) -> None:
     """Ввод проверяется до запроса к БД."""
     with pytest.raises(ValueError):
-        lookup_paths(migrated_db, bad)
+        await _lookup(migrated_db, bad)
+
+
+async def _lookup(conninfo: str, target: str) -> PathLookup:
+    """Пути к B на отдельном async-соединении — как в API, но вне пула."""
+    async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as conn:
+        return await lookup_paths(conn, target)
+
+
+async def _route(conninfo: str, source: str, destination: str) -> RouteResult:
+    async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as conn:
+        return await find_logical_route(conn, source, destination, T0)

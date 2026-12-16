@@ -7,8 +7,7 @@ S0–S4 (08 §7), достоверность по таблице правил MV
 
 from datetime import UTC, datetime
 
-import psycopg
-
+from netscope.common.db import AsyncConn
 from netscope.geo.public import GeoReader
 from netscope.routes._internal.endpoints import EndpointError, classify
 from netscope.routes._internal.logical import GeoView, RibView, common_tail, logical_route
@@ -47,17 +46,16 @@ __all__ = [
 ]
 
 
-def find_logical_route(
-    conninfo: str, source: str, destination: str, now: datetime | None = None
+async def find_logical_route(
+    conn: AsyncConn, source: str, destination: str, now: datetime | None = None
 ) -> RouteResult:
     """Логический путь A→B по текущей версии RIB-вида.
 
     Версия RIB-вида закрепляется на запрос; RIB-вид, реестр AS и гео по IP читаются
-    в одном соединении.
+    в одном соединении — его даёт вызывающий (ADF R5).
 
     Raises:
         DataRebuildingError: опубликованной версии RIB-вида нет.
     """
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        rib = pin_rib(conn)
-        return logical_route(rib, GeoReader(conn), source, destination, now or datetime.now(UTC))
+    rib = await pin_rib(conn)
+    return await logical_route(rib, GeoReader(conn), source, destination, now or datetime.now(UTC))

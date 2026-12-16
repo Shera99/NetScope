@@ -232,7 +232,7 @@ flowchart LR
 |---|---|---|---|---|
 | SPA | Оболочка, поиск, панели, карта, сравнение, измерения | React 19.3.x, TypeScript strict, Vite 8.4.x, MapLibre GL JS 6.22.x | 1a | Раздел 9; [09](09-frontend-map-architecture.md) |
 | Cloudflare edge | DNS, WAF, CDN, единый origin через Worker-маршрутизатор в той же зоне (на Tunnel — ровно `/v1/*`, `/auth/*`, `/readyz`, `/health/data`; остальное — Pages; S5-52, S6-24), статика (Pages), basemap (Worker + Cache API), R2 (PMTiles и канонический манифест `current.json`), Tunnel, Access (SSH, S5-70), Turnstile | Cloudflare | 1a | [10](10-infrastructure-devops.md) |
-| `api` | REST `/v1` + SSE, синхронный путь чтения, приём измерений, граф AS в памяти каждого процесса — rustworkx или компактный CSR, выбор по RSS в SP-03 (S5-69) | FastAPI 0.168.x, uvicorn 0.57.x, Pydantic 2.14.x, SQLAlchemy 2.1.x + psycopg 3.3.x, rustworkx 0.18.1 | 1a | Разделы 5, 6; [07](07-api-design.md) |
+| `api` | REST `/v1` + SSE, синхронный путь чтения, приём измерений, граф AS в памяти каждого процесса — rustworkx или компактный CSR, выбор по RSS в SP-03 (S5-69) | FastAPI 0.168.x, uvicorn 0.57.x, Pydantic 2.14.x, psycopg 3.3.x + psycopg_pool (async), rustworkx 0.18.1 | 1a | Разделы 5, 6; [07](07-api-design.md) |
 | `worker-ingest` | Загрузка источников, RIB-вид, смежность, история, PMTiles, периодика, обслуживание | procrastinate 3.12.x, bgpkit-parser 0.25.1, Tippecanoe | 1a | Разделы 5, 7.5 |
 | `worker-measure` | Оркестрация измерений у провайдера, опрос, нормализация, ledger | procrastinate, httpx | 1b | Разделы 5, 7.4 |
 | `egress-proxy` | Forward-proxy с `CONNECT`-allowlist доменов на роль (ACL по исходной docker-сети) и журналом | Squid — ратифицирован (S6-06); tinyproxy отклонён: нет ACL по сети роли | 1a | Раздел 8.3; [10](10-infrastructure-devops.md), [11](11-security.md) |
@@ -249,7 +249,7 @@ flowchart LR
 |---|---|---|---|---|
 | SPA → Cloudflare → Pages, Worker, R2 | HTTPS, HTTP range-запросы PMTiles | синхронно | Статика, тайлы basemap и оверлеев | Origin в чтении тайлов не участвует. Оверлеи < 512 МБ — из R2 за CDN; basemap — через Worker, потому что файлы > 512 МБ CDN не кеширует `[V]` (ADF §0 п. 6) |
 | SPA → Worker-маршрутизатор → Tunnel → `kamal-proxy` → `api` | HTTPS, REST, SSE | синхронно; SSE — поток | JSON `{data, meta, links}`, RFC 9457 | Единый origin, CORS не нужен. На origin — ровно `/v1/*`, `/auth/*`, `/readyz`, `/health/data` (S5-52). Worker-маршрутизатор в той же зоне (ADF §4.1 п. 10); Tunnel-hostname принимает только запросы с секретным заголовком Worker, IP клиента — `CF-Connecting-IP` (S6-24). Cache Rules для `/v1/*` и поведение при недоступном Tunnel — `[U]`, SP-04 (11.2 №34) |
-| `api` ↔ PostgreSQL | psycopg 3 async через SQLAlchemy | синхронно | SQL; `LISTEN` | Пул ≤ 20 соединений на процесс; listener — один на процесс, напрямую или через session-пул. Пик в окне деплоя и единая таблица бюджета соединений — раздел 5.3 и [10](10-infrastructure-devops.md) §3.3 |
+| `api` ↔ PostgreSQL | psycopg 3 async, `AsyncConnectionPool` (ADF R5) | синхронно | SQL; `LISTEN` | Пул ≤ 20 соединений на процесс; listener — один на процесс, напрямую или через session-пул. Пик в окне деплоя и единая таблица бюджета соединений — раздел 5.3 и [10](10-infrastructure-devops.md) §3.3 |
 | `api` → очередь | procrastinate defer в транзакции запроса | асинхронно | Задача `measure-globalping` | Только через psycopg (D-03, FR-8) |
 | Очередь → `worker-*` | procrastinate | асинхронно | Задачи по очередям | Transaction-pooling для воркеров и слушателей запрещён (§8.1 ADF) |
 | `worker-*` → `api` | `NOTIFY` | асинхронно | Только идентификаторы: версия данных, `measurement_id` | Payload < 8000 байт в конфигурации по умолчанию `[V]`; доставка только после commit `[V]` |
@@ -465,18 +465,17 @@ Prod-хосты закупаются в неделю 2–3 Phase 0 и служа
 
 **Read-модели.** Чтение чужих данных другой ролью — только через VIEW с явными grant'ами. Пример: `worker-measure` читает `prefix_origin` (IP→AS hop'ов и «цель в RIB», S5-62) и `as_adjacency` (правило `UNCONFIRMED_HOP_AS`, ворота 5) через read-модели BC3. Перечень read-моделей ведёт [06-database-design.md](06-database-design.md).
 
-**Транзакционный defer (FR-8).** procrastinate ставит задачу на внешнем соединении только через `PsycopgConnector` (psycopg `AsyncConnection`), `SyncPsycopgConnector` или `SQLAlchemyPsycopg2Connector`; остальные коннекторы бросают `ConnectorException` `[V]` (https://github.com/procrastinate-org/procrastinate/blob/3.12.0/docs/howto/production/external_connection.md). SQLAlchemy 2.1 отдаёт «настоящее» async-соединение драйвера через `AsyncConnection.get_raw_connection()` → `.driver_connection` `[V]` (https://github.com/sqlalchemy/sqlalchemy/blob/rel_2_1_6/doc/build/faq/connections.rst). Как они работают вместе (владение транзакцией, состояние соединения после defer, возврат в пул) — `[U]`, проверка в SP-03 (ADF 11.2 №27). Эскиз:
+**Транзакционный defer (FR-8).** procrastinate ставит задачу на внешнем соединении только через `PsycopgConnector` (psycopg `AsyncConnection`), `SyncPsycopgConnector` или `SQLAlchemyPsycopg2Connector`; остальные коннекторы бросают `ConnectorException` `[V]` (https://github.com/procrastinate-org/procrastinate/blob/3.12.0/docs/howto/production/external_connection.md). С ревизии 5 (решение владельца 2026-12-16) приложение работает с psycopg напрямую, без SQLAlchemy, поэтому в `configure(connection=…)` передаётся соединение из пула `api` как есть. Остаётся `[U]` совместимость с `SET LOCAL ROLE` — проверка в SP-03 (ADF 11.2 №27). Эскиз:
 
 ```text
-async with session.begin():                       # SQLAlchemy AsyncSession, одна транзакция
-    measurements.insert(...); quota.reserve(...); ledger.reserve(...)
-    idempotency.store(...); audit.append(consent_ref)
-    raw = await (await session.connection()).get_raw_connection()
-    await measure_submit.configure(connection=raw.driver_connection).defer_async(measurement_id=id)
-# commit делает SQLAlchemy; задача видна воркеру только после commit
+async with pool.connection() as conn, conn.transaction():   # psycopg 3 async, одна транзакция
+    measurements.insert(conn, ...); quota.reserve(conn, ...); ledger.reserve(conn, ...)
+    idempotency.store(conn, ...); audit.append(conn, consent_ref)
+    await measure_submit.configure(connection=conn).defer_async(measurement_id=id)
+# commit — при выходе из conn.transaction(); задача видна воркеру только после commit
 ```
 
-Запасные варианты по порядку: (1) чистый psycopg (`AsyncConnection` из `psycopg_pool`) в пути приёма измерения (FR-8); (2) outbox + relay (ADF §1).
+Запасной вариант — outbox + relay (ADF §1).
 
 ### 6.3. Внешние контракты
 
@@ -893,7 +892,7 @@ flowchart LR
 
 | # | Вопрос | Статус | Где закрывается |
 |---|---|---|---|
-| 1 | Транзакционный defer procrastinate на соединении SQLAlchemy async + psycopg 3 (FR-8) и его совместимость с `SET LOCAL ROLE` | `[U]` | SP-03; [15](15-risks-and-limitations.md) (ADF 11.2 №27) |
+| 1 | Транзакционный defer procrastinate на соединении psycopg 3 из пула (FR-8, ADF R5) и его совместимость с `SET LOCAL ROLE` | `[U]` | SP-03; [15](15-risks-and-limitations.md) (ADF 11.2 №27) |
 | 2 | Механизм единого origin: Worker-маршрут или Pages Functions, вместе с cookie `__Host-` (FR-15(б)) | Решено S5-52 и S6-24: Worker-маршрутизатор в той же зоне; на origin — ровно `/v1/*`, `/auth/*`, `/readyz`, `/health/data`; Tunnel-hostname закрыт секретным заголовком Worker. Остаются проверки `[U]`: Cache Rules для `/v1/*` и поведение при недоступном Tunnel (11.2 №34), IP клиента и подмена заголовков, cookie `__Host-` | SP-04, SP-11; [10](10-infrastructure-devops.md), [15](15-risks-and-limitations.md) |
 | 3 | SSE через Cloudflare Tunnel: обрыв при простое | `[S]`/`[U]` | SP-04; ADF 11.2 №11 |
 | 4 | p95 psycopg на горячем пути маршрута | `[E]` | SP-03 |

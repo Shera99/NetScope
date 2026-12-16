@@ -34,7 +34,7 @@ class EndpointError(ValueError):
 class PathSource(Protocol):
     """Источник путей к адресу — закреплённая версия RIB-вида."""
 
-    def paths_to(self, target: str) -> PathLookup: ...
+    async def paths_to(self, target: str) -> PathLookup: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +70,7 @@ def classify(raw: str) -> Classified:
     return Classified("place", value)
 
 
-def resolve_source(rib: PathSource, raw: str) -> Endpoint:
+async def resolve_source(rib: PathSource, raw: str) -> Endpoint:
     """Точка A: ASN как есть, IP или префикс → origin AS по LPM своей RIB.
 
     Raises:
@@ -84,7 +84,7 @@ def resolve_source(rib: PathSource, raw: str) -> Endpoint:
             requested=raw, effective=f"AS{c.value}", resolution_method="asn", asn=int(c.value)
         )
     _reject_unsupported(c)
-    lookup = rib.paths_to(c.value)
+    lookup = await rib.paths_to(c.value)
     if not lookup.covering_prefixes:
         raise EndpointError("TARGET_NOT_IN_RIB", f"{c.value} не покрыт ни одним префиксом RIB")
     prefix = lookup.covering_prefixes[0]

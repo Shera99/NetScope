@@ -58,6 +58,17 @@ def apply_public_get(response: Response, etag: str, cdn_max_age: int) -> None:
     response.headers["Vary"] = "Accept-Encoding"
 
 
+def public_get(
+    request: Request, response: Response, etag: str, cdn_max_age: int
+) -> Response | None:
+    """Ставит заголовки публичного GET; если ``If-None-Match`` совпал — готовый ответ ``304``.
+
+    Роутер: ``if (hit := public_get(...)) is not None: return hit``.
+    """
+    apply_public_get(response, etag, cdn_max_age)
+    return not_modified_response(response) if is_not_modified(request, etag) else None
+
+
 def not_modified_response(response: Response) -> Response:
     """Ответ ``304`` с кеш-заголовками, уже выставленными на ``response``."""
     out = Response(status_code=304)

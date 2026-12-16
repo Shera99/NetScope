@@ -95,6 +95,9 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DATABASE_URL` | backend | задаётся в `compose.yaml` | DSN PostgreSQL, драйвер psycopg 3 (`postgresql+psycopg://…`), обязательна |
 | `NETSCOPE_ENV` | backend | `dev` | Окружение: `dev`, `test`, `prod` |
 | `NETSCOPE_DB_CONNECT_TIMEOUT_S` | backend | `3` | Таймаут соединения с БД, секунды |
+| `NETSCOPE_DB_POOL_MIN_SIZE` | backend | `2` | Пул соединений API: сколько держать открытыми |
+| `NETSCOPE_DB_POOL_MAX_SIZE` | backend | `20` | Пул соединений API: потолок на процесс (ADF §1 — не больше 20) |
+| `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
 | `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
@@ -167,6 +170,7 @@ curl -s 'http://127.0.0.1:8000/v1/routes?a=AS17117&b=8.8.8.8'
 | `ENDPOINT_AMBIGUOUS` | 422 | У префикса точки A несколько origin AS; `candidates[]` |
 | `ENDPOINT_NEEDS_NETWORK_CHOICE` | 422 | Вместо сети указано место |
 | `DATA_REBUILDING` | 503 | Нет опубликованной версии RIB-вида; `Retry-After: 30` |
+| `SERVICE_UNAVAILABLE` | 503 | БД недоступна или пул соединений исчерпан; `Retry-After: 5` |
 
 Кеширование:
 

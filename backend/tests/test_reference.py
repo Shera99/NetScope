@@ -68,7 +68,7 @@ def test_as_registry_roundtrip(migrated_db: str) -> None:
 
 
 @pytest.mark.integration
-def test_dbip_swap_and_country_lookup(migrated_db: str) -> None:
+async def test_dbip_swap_and_country_lookup(migrated_db: str) -> None:
     """Новая версия DB-IP подменяет старую целиком; страна ищется для IPv4 и IPv6."""
     replace_dbip(
         migrated_db,
@@ -93,9 +93,9 @@ def test_dbip_swap_and_country_lookup(migrated_db: str) -> None:
         "m2",
         AS_OF,
     )
-    with psycopg.connect(migrated_db, autocommit=True) as conn:
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
         geo = GeoReader(conn)
-        found = geo.countries(
+        found = await geo.countries(
             ["8.8.8.8", "2001:4860:4860::8888", "1.1.1.1", "2001:4860:4860:0:0:0:0:8888"]
         )
     assert found == {

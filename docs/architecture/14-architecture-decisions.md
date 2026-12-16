@@ -304,18 +304,21 @@ flowchart LR
   - базовый runtime-образ — дистрибутив с glibc ≥ 2.38: wheel pybgpkit-parser — `manylinux_2_38` (по [04](04-technology-comparison.md) `[V]`);
   - на 3.13 переходим, только если сборка или импорт pybgpkit-parser, rustworkx или pytricia под 3.14 падают в SP-11. Само отсутствие wheel условием не является.
 - FastAPI 0.168.x, uvicorn 0.57.x, Pydantic 2.14.x, httpx.
-- **SQLAlchemy 2.1.x + psycopg 3.3.x (async) — единственный драйвер** во всём приложении.
+- **psycopg 3.3.x (async) + psycopg_pool — единственный драйвер и API доступа** во всём приложении (ревизия 5, решение владельца 2026-12-16; до этого — SQLAlchemy 2.1.x + psycopg 3.3.x). Путь чтения `api` — `AsyncConnectionPool`; пакетная загрузка — синхронный psycopg (COPY). SQLAlchemy — только зависимость Alembic.
 - Rust — только как зависимость (bgpkit-parser, ADR-12).
 - Тонкие собственные клиенты провайдеров. `cousteau`, `sagan`, `igraph` не используются.
 - **Реестр лицензий зависимостей:** LGPL-зависимости (psycopg, pytricia); с ревизии 4 (S5-27) — также PostGIS (GPL-2.0-or-later), GEOS (LGPL-2.1) и PROJ (MIT). Кастомный образ PG (вместе с pgBackRest) хранится в GHCR как **приватный**. Публикация образа или поставка on-prem (Phase 3) — только через ADR с выполнением условий GPL.
 
 **Ревизия 4** (R4: S5-24, S5-27). Условие №15 переформулировано (sdist pytricia, glibc ≥ 2.38, 3.13 — только при сбое в SP-11); PostGIS, GEOS и PROJ — в реестре лицензий; образ PG приватный.
 
+**Ревизия 5** (решение владельца 2026-12-16). SQLAlchemy убран из runtime: в коде нет ORM, весь SQL сырой (COPY, таблицы версии RIB-вида), а слой SQLAlchemy добавлял второй API поверх того же драйвера и неопределённость FR-8. Принят запасной путь этого ADR — чистый psycopg — для всего приложения.
+
 **Рассмотренные альтернативы.**
 
 | Альтернатива | Причина отказа |
 |---|---|
 | asyncpg | Нет транзакционного defer procrastinate. Два драйвера — два бюджета соединений |
+| SQLAlchemy 2.1 async как слой доступа (решение до ревизии 5) | ORM не используется; второй API поверх psycopg; передача `AsyncConnection` в procrastinate — FR-8 `[U]` |
 | Outbox + relay | Оставлен **запасным** вариантом. Довод «не привязывать API к драйверу очереди» уступает простоте одного драйвера (BACKEND-1) |
 | Go или Rust для backend | Доменная логика дороже, экосистема GIS и BGP-разбора в Python сильнее (s2/backend §3) |
 | Node/TS | Слабая экосистема домена |
@@ -328,12 +331,12 @@ flowchart LR
 **Последствия.**
 - **Плюсы:** один бюджет соединений; `LISTEN/NOTIFY` на том же драйвере; транзакционный приём измерения.
 - **Минусы:**
-  - **FR-8 `[U]`:** в SP-03 проверить передачу `AsyncConnection` из сессии SQLAlchemy (`driver_connection`) в `configure(connection=…)` — кто владеет транзакцией, как ведёт себя пул. Запасной путь — чистый psycopg в пути приёма измерения (11.2 №27; [05](05-system-architecture.md), [15](15-risks-and-limitations.md));
+  - **FR-8** снят ревизией 5: соединение psycopg из пула передаётся в `configure(connection=…)` напрямую. В SP-03 остаётся проверить совместимость с `SET LOCAL ROLE` (11.2 №27; [05](05-system-architecture.md), [15](15-risks-and-limitations.md));
   - LGPL-обязательства; GPL PostGIS ограничивает распространение образа PG (только приватный образ; иное — через ADR).
 
 **Условия пересмотра:**
 - №15 — Python 3.13: только если сборка pytricia из sdist или импорт pybgpkit-parser, rustworkx, pytricia под 3.14 падают в SP-11; базовый образ — с glibc ≥ 2.38 (ревизия 4, S5-24);
-- провал проверки FR-8 → чистый psycopg в пути приёма; провал и его → outbox;
+- провал транзакционного defer на соединении psycopg → outbox;
 - условия отклонённых технологий — [04](04-technology-comparison.md) §3.6 (S5-28).
 
 **Источник обсуждения:** BACKEND-1; FR-8; s2/backend §3.2–3.10; v/backend; S5-24, S5-27.

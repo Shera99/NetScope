@@ -11,6 +11,8 @@ from netscope.common.config import Settings, get_settings
 UNREACHABLE_DB = Settings(
     database_url=PostgresDsn("postgresql+psycopg://nobody:nothing@127.0.0.1:1/none"),
     db_connect_timeout_s=1,
+    db_pool_min_size=0,
+    db_pool_timeout_s=0.5,
 )
 
 
@@ -28,6 +30,16 @@ def test_readyz_503_when_database_unreachable() -> None:
         response = client.get("/readyz")
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
+
+
+def test_api_503_when_database_unreachable() -> None:
+    """Нет соединения из пула — 503 SERVICE_UNAVAILABLE с Retry-After, а не 500."""
+    with TestClient(create_app(UNREACHABLE_DB)) as client:
+        response = client.get("/v1/asns/174")
+    assert response.status_code == 503
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.headers["Retry-After"] == "5"
+    assert response.json()["code"] == "SERVICE_UNAVAILABLE"
 
 
 def test_service_paths_not_in_public_schema() -> None:

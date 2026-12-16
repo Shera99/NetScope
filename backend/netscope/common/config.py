@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     database_url: PostgresDsn = Field(
         description=(
             "DSN PostgreSQL. Драйвер — psycopg 3 (D-03), "
-            "например postgresql+psycopg://user:pass@host:5432/db."
+            "например postgresql+psycopg://user:pass@host:5432/db (префикс драйвера нужен Alembic)."
         ),
     )
     db_connect_timeout_s: int = Field(
@@ -32,6 +32,24 @@ class Settings(BaseSettings):
         ge=1,
         le=60,
         description="Таймаут установления соединения с БД, секунды.",
+    )
+    db_pool_min_size: int = Field(
+        default=2,
+        ge=0,
+        le=20,
+        description="Пул соединений процесса api: сколько соединений держать открытыми.",
+    )
+    db_pool_max_size: int = Field(
+        default=20,
+        ge=1,
+        le=100,
+        description="Пул соединений процесса api: потолок (ADF §1 — не больше 20 на процесс).",
+    )
+    db_pool_timeout_s: float = Field(
+        default=5.0,
+        gt=0,
+        le=60,
+        description="Сколько ждать свободное соединение пула, секунды; дольше — 503.",
     )
     data_dir: Path = Field(
         default=Path("data"),

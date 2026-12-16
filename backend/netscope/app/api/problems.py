@@ -10,9 +10,11 @@ import logging
 from enum import StrEnum
 from typing import Any, Literal
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -20,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 # Базовый URI типов ошибок; домен — после выбора оператора и домена (07 §4.1, `[U]`).
 PROBLEM_TYPE_BASE = "https://netscope.example/problems/"
+# Retry-After при недоступной БД или исчерпанном пуле, секунды.
+DB_UNAVAILABLE_RETRY_S = 5
 
 
 class ReasonCode(StrEnum):
@@ -226,6 +230,19 @@ def install_problem_handlers(app: FastAPI) -> None:
     async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code = TransportCode.NOT_FOUND if exc.status_code == 404 else TransportCode.BAD_REQUEST
         return problem_response(request, ApiError(exc.status_code, code, str(exc.detail)))
+
+    @app.exception_handler(PoolTimeout)
+    @app.exception_handler(psycopg.OperationalError)
+    async def _database_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # Нет свободного соединения пула или БД недоступна: временно, клиент повторит.
+        logger.warning("БД недоступна: %s (%s)", request.url.path, type(exc).__name__)
+        err = ApiError(
+            503,
+            TransportCode.SERVICE_UNAVAILABLE,
+            "Service temporarily unavailable",
+            retry_after=DB_UNAVAILABLE_RETRY_S,
+        )
+        return problem_response(request, err)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

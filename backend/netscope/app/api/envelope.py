@@ -2,9 +2,13 @@
 
 import secrets
 import time
+from collections.abc import Iterable
 from datetime import datetime
 
+from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field
+
+from netscope.sources.public import SOURCES, SourceId
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -128,3 +132,46 @@ class Envelope[T](BaseModel):
     data: T = Field(description="Полезная нагрузка.")
     meta: Meta = Field(description="Метаданные ответа.")
     links: Links = Field(description="Ссылки.")
+
+
+# Эпоха лицензионной политики (06 §5.4): механизм пересчёта ещё не включён — всегда 0.
+POLICY_EPOCH = 0
+
+
+def build_meta(
+    request: Request,
+    *,
+    release: int | None,
+    used: Iterable[SourceId] = (),
+    data_as_of: dict[str, datetime] | None = None,
+    page: PageInfo | None = None,
+    superseded_route_id: str | None = None,
+) -> Meta:
+    """``meta`` ответа: выпуск данных, политика, источники значений и их атрибуция.
+
+    ``used`` — источники, вошедшие в значения ответа; их атрибуцию клиент обязан показать.
+    """
+    ordered = sorted(set(used))
+    return Meta(
+        request_id=str(getattr(request.state, "request_id", "")),
+        dataset_version=release,
+        policy_epoch=POLICY_EPOCH,
+        data_as_of=data_as_of or {},
+        sources=[
+            SourceRef(
+                id=s.value,
+                name=SOURCES[s].public_name,
+                license_code=SOURCES[s].license_code,
+                url=SOURCES[s].home_url,
+            )
+            for s in ordered
+        ],
+        superseded_route_id=superseded_route_id,
+        page=page,
+        attribution=[
+            AttributionRef(
+                source_id=s.value, text=SOURCES[s].attribution_text, url=SOURCES[s].home_url
+            )
+            for s in ordered
+        ],
+    )

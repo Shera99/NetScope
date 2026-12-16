@@ -50,24 +50,24 @@ class RibView(Protocol):
     dump_times: dict[str, datetime]
     seconds_db: float
 
-    def paths_to(self, target: str) -> PathLookup: ...
+    async def paths_to(self, target: str) -> PathLookup: ...
 
-    def upstream_candidates(self, asn: int) -> dict[int, int]: ...
+    async def upstream_candidates(self, asn: int) -> dict[int, int]: ...
 
-    def is_observed_transit(self, asn: int) -> bool: ...
+    async def is_observed_transit(self, asn: int) -> bool: ...
 
-    def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]: ...
+    async def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]: ...
 
 
 class GeoView(Protocol):
     """Страна по IP (``netscope.geo.public.GeoReader``)."""
 
-    def countries(self, ips: Iterable[str]) -> dict[str, str | None]: ...
+    async def countries(self, ips: Iterable[str]) -> dict[str, str | None]: ...
 
-    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None: ...
+    async def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None: ...
 
 
-def logical_route(
+async def logical_route(
     rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
 ) -> RouteResult:
     """Логический путь A→B (08 §7.2) с данными для API: выпуск, origin B, позиции концов.
@@ -75,7 +75,7 @@ def logical_route(
     Позиция конечной точки — только для IP: город DB-IP Lite, «по geo-IP, не проверено»
     (S5-66); у ASN и префикса позиции нет (FR-6; префикс одного города — позже).
     """
-    result = _logical_route(rib, geo, source, destination, now)
+    result = await _logical_route(rib, geo, source, destination, now)
     origins = {v.as_chain[-1] for v in result.variants}
     moas = result.confidence is not None and any(
         b.code == "DST_PREFIX_MOAS" for b in result.confidence.basis
@@ -85,35 +85,35 @@ def logical_route(
         release_id=rib.release_id,
         dump_times=dict(rib.dump_times),
         destination_origin=next(iter(origins)) if len(origins) == 1 and not moas else None,
-        source_position=_position(geo, result.source),
-        destination_position=_position(geo, result.destination),
+        source_position=await _position(geo, result.source),
+        destination_position=await _position(geo, result.destination),
     )
 
 
-def _position(geo: GeoView, endpoint: Endpoint | None) -> GeoPoint | None:
+async def _position(geo: GeoView, endpoint: Endpoint | None) -> GeoPoint | None:
     """Позиция конечной точки, заданной IP-адресом (город DB-IP Lite)."""
     if endpoint is None or classify(endpoint.requested).kind != "ip":
         return None
-    found = geo.locate(classify(endpoint.requested).value)
+    found = await geo.locate(classify(endpoint.requested).value)
     if found is None:
         return None
     lat, lon, city, country = found
     return GeoPoint(lat=lat, lon=lon, city=city, country_code=country)
 
 
-def _logical_route(
+async def _logical_route(
     rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
 ) -> RouteResult:
     """Лестница подстановки S0–S4 по закреплённой версии RIB-вида (``logical_route``, 08 §7.2)."""
     try:
         dst = resolve_destination(destination)
-        src = resolve_source(rib, source)
+        src = await resolve_source(rib, source)
     except EndpointError as exc:
         return replace(_unavailable(rib, None, None, exc.code, str(exc)), candidates=exc.candidates)
     if src.asn is None:  # resolve_source всегда даёт AS; проверка — для типов
         return _unavailable(rib, src, None, "VALIDATION_ERROR", "Точка A не разрешена в AS")
 
-    lookup = rib.paths_to(dst.effective)
+    lookup = await rib.paths_to(dst.effective)
     if not lookup.covering_prefixes:
         return _unavailable(rib, src, dst, "TARGET_NOT_IN_RIB", f"{dst.effective} нет в RIB")
     pfx_b = lookup.covering_prefixes[0]
@@ -125,7 +125,7 @@ def _logical_route(
 
     if a in origins_b:  # A и B в одной AS: межсетевого пути нет
         variant = PathVariant(as_chain=(a,), prefix=pfx_b, support=0, vantages=())
-        return _ready(
+        return await _ready(
             rib,
             src,
             dst,
@@ -139,7 +139,7 @@ def _logical_route(
 
     s0 = [(p, _dedup(p.asns)) for p in rows if p.peer_asn == a]
     if s0:
-        return _ready(
+        return await _ready(
             rib,
             src,
             dst,
@@ -158,7 +158,7 @@ def _logical_route(
         if len(variants) > 1:  # разные роутеры AS(A) выбирают разные пути
             extra.append(BasisItem("CAVEAT_REGIONAL_POLICY", "info"))
         via = tuple(sorted({p.peer_asn for p, _ in s1}))
-        return _ready(
+        return await _ready(
             rib,
             src,
             dst,
@@ -170,10 +170,10 @@ def _logical_route(
             extra=extra,
         )
 
-    if not rib.is_observed_transit(a):  # наблюдаемый stub → пути upstream-кандидатов
+    if not await rib.is_observed_transit(a):  # наблюдаемый stub → пути upstream-кандидатов
         s2_variants: list[PathVariant] = []
         via_u: list[int] = []
-        for u in rib.upstream_candidates(a):
+        for u in await rib.upstream_candidates(a):
             u_rows = [(p, _dedup(p.asns)) for p in rows if p.peer_asn == u] or [
                 (p, sfx) for p in rows if (sfx := _suffix_from(p.asns, u)) is not None
             ]
@@ -188,7 +188,7 @@ def _logical_route(
                 else f"Показан путь upstream-кандидата AS{via_u[0]}; "
                 "присоединение A→U не наблюдалось"
             )
-            return _ready(
+            return await _ready(
                 rib,
                 src,
                 dst,
@@ -202,9 +202,9 @@ def _logical_route(
                 extra=[BasisItem("CAVEAT_HOT_POTATO", "info")],
             )
 
-    country_a = _country_of_source(rib, geo, src)
+    country_a = await _country_of_source(rib, geo, src)
     if country_a:  # S3: пути сессий той же страны (страна сессии — по гео её IP, FR-6)
-        peer_cc = geo.countries({p.peer_ip for p in rows})
+        peer_cc = await geo.countries({p.peer_ip for p in rows})
         near = [(p, _dedup(p.asns)) for p in rows if peer_cc.get(p.peer_ip) == country_a]
         if near:
             s3_variants = _variants(near)[:NEAREST_PEER_K]
@@ -214,7 +214,7 @@ def _logical_route(
                 f"Показан путь из сети той же страны ({country_a}): "
                 f"AS{', AS'.join(map(str, via))}, не из A"
             )
-            return _ready(
+            return await _ready(
                 rib,
                 src,
                 dst,
@@ -239,7 +239,7 @@ def _logical_route(
             as_chain=tail, prefix=pfx_b, support=support, vantages=(), peers=peers
         )
         banner = "Показан только общий хвост путей к B; путь из A не утверждается"
-        return _ready(
+        return await _ready(
             rib,
             src,
             dst,
@@ -256,15 +256,15 @@ def _logical_route(
     )
 
 
-def _country_of_source(rib: RibView, geo: GeoView, src: Endpoint) -> str | None:
+async def _country_of_source(rib: RibView, geo: GeoView, src: Endpoint) -> str | None:
     """Страна точки A для S3: гео её IP по DB-IP, иначе страна регистрации AS (справочно)."""
     if src.address:
-        country = geo.countries([src.address]).get(src.address)
+        country = (await geo.countries([src.address])).get(src.address)
         if country:
             return country
     if src.asn is None:
         return None
-    info = rib.as_registry([src.asn]).get(src.asn)
+    info = (await rib.as_registry([src.asn])).get(src.asn)
     return info.registration_cc if info else None
 
 
@@ -333,7 +333,7 @@ def _variants(
     return variants
 
 
-def _ready(
+async def _ready(
     rib: RibView,
     src: Endpoint,
     dst: Endpoint,
@@ -356,7 +356,7 @@ def _ready(
     asns = {a for v in variants for a in (*v.as_chain, *(v.attachment or ()))}
     if src.asn is not None:
         asns.add(src.asn)
-    registry = rib.as_registry(asns)
+    registry = await rib.as_registry(asns)
     names = {a: i.name for a, i in registry.items() if i.name}
     countries = {a: i.registration_cc for a, i in registry.items() if i.registration_cc}
     return RouteResult(

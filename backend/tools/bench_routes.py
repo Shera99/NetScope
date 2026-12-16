@@ -4,14 +4,16 @@
 RIB-вида × популярные назначения. Настоящая выборка (eyeball-AS × популярные
 назначения из SP-10) — позже; origin-AS выборки в основном stub'ы, как и eyeball-сети.
 
-Все пары считаются на одной закреплённой версии и в одном соединении — как
-запросы API из пула. Время БД — сумма запросов к RIB-виду (``RibReader.seconds_db``).
+Все пары считаются на одной закреплённой версии и в одном async-соединении psycopg —
+тем же кодом, что и запросы API из пула (ADF R5). Время БД — сумма запросов к RIB-виду
+(``RibReader.seconds_db``).
 
 Запуск (в контейнере backend):
     uv run --frozen python tools/bench_routes.py --pairs 300 --out /app/data/bench.json
 """
 
 import argparse
+import asyncio
 import json
 import random
 import statistics
@@ -20,10 +22,8 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-import psycopg
-
 from netscope.common.config import get_settings
-from netscope.common.db import psycopg_conninfo
+from netscope.common.db import connect, fetch_all
 from netscope.geo.public import GeoReader
 from netscope.routes.public import logical_route
 from netscope.routing.public import pin_rib
@@ -58,21 +58,22 @@ def main() -> None:
     parser.add_argument("--pairs", type=int, default=300, help="Сколько origin AS взять для A.")
     parser.add_argument("--seed", type=int, default=1, help="Зерно выборки — воспроизводимость.")
     parser.add_argument("--out", type=Path, default=None, help="Куда записать JSON со сводкой.")
-    args = parser.parse_args()
+    asyncio.run(_run(parser.parse_args()))
 
-    conninfo = psycopg_conninfo(get_settings())
+
+async def _run(args: argparse.Namespace) -> None:
     now = datetime.now(UTC)
-    with psycopg.connect(conninfo, autocommit=True) as rib_conn:
-        rib = pin_rib(rib_conn)
+    async with await connect(get_settings()) as rib_conn:
+        rib = await pin_rib(rib_conn)
         geo = GeoReader(rib_conn)
-        with psycopg.connect(conninfo) as conn:
-            origins = sorted(
-                int(r[0])
-                for r in conn.execute(
-                    f"SELECT DISTINCT asns[cardinality(asns)] "  # noqa: S608 — суффикс из указателя
-                    f"FROM routing.as_path_v{rib.table_suffix}"
-                )
+        origins = sorted(
+            int(r[0])
+            for r in await fetch_all(
+                rib_conn,
+                f"SELECT DISTINCT asns[cardinality(asns)] "  # noqa: S608 — суффикс из указателя
+                f"FROM routing.as_path_v{rib.table_suffix}",
             )
+        )
         sample = random.Random(args.seed).sample(origins, min(args.pairs, len(origins)))
         db_ms: list[float] = []
         total_ms: list[float] = []
@@ -81,7 +82,7 @@ def main() -> None:
             for dst in DESTINATIONS:
                 before = rib.seconds_db
                 started = time.monotonic()
-                route = logical_route(rib, geo, f"AS{asn}", dst, now)
+                route = await logical_route(rib, geo, f"AS{asn}", dst, now)
                 total_ms.append((time.monotonic() - started) * 1000)
                 db_ms.append((rib.seconds_db - before) * 1000)
                 if route.status == "ready":

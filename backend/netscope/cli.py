@@ -17,7 +17,7 @@ from pydantic import TypeAdapter
 
 from netscope import __version__
 from netscope.common.config import get_settings
-from netscope.common.db import DatabaseInfo, create_engine, probe_database, psycopg_conninfo
+from netscope.common.db import DatabaseInfo, connect, probe_database, psycopg_conninfo
 from netscope.ingest.public import (
     PeerStats,
     build_rib,
@@ -33,6 +33,7 @@ from netscope.routes.public import RouteResult, find_logical_route
 from netscope.routing.public import (
     OriginReport,
     PathFlag,
+    PathLookup,
     lookup_paths,
     refresh_current_prefix_origin,
 )
@@ -84,12 +85,9 @@ def migrate() -> None:
 
 
 async def _probe() -> DatabaseInfo:
-    """Открывает движок, проверяет БД и закрывает соединения."""
-    engine = create_engine(get_settings())
-    try:
-        return await probe_database(engine)
-    finally:
-        await engine.dispose()
+    """Открывает соединение, проверяет БД и закрывает его."""
+    async with await connect(get_settings()) as conn:
+        return await probe_database(conn)
 
 
 # ---------- netscope ingest: загрузка данных (BC1) ----------
@@ -286,7 +284,7 @@ app.add_typer(routing_app, name="routing")
 @routing_app.command("lookup")
 def lookup(target: str = typer.Argument(..., help="IP-адрес или префикс B.")) -> None:
     """Показывает наблюдаемые пути всех сессий набора путей к адресу B (08 §5.4)."""
-    result = lookup_paths(psycopg_conninfo(get_settings()), target)
+    result = asyncio.run(_lookup(target))
     typer.echo(
         f"B = {result.target}; версия v{result.table_suffix}; "
         f"покрывающие префиксы: {', '.join(result.covering_prefixes) or 'нет'}; "
@@ -317,8 +315,20 @@ def route_path(
     destination: str = typer.Argument(..., help="Точка B: IP или префикс."),
 ) -> None:
     """Логический путь A→B (logical_observed): подстановка S0–S4 и достоверность."""
-    result = find_logical_route(psycopg_conninfo(get_settings()), source, destination)
+    result = asyncio.run(_route(source, destination))
     typer.echo(_format_route(result, source, destination))
+
+
+async def _lookup(target: str) -> PathLookup:
+    """Пути к B на отдельном соединении (вне пула API)."""
+    async with await connect(get_settings()) as conn:
+        return await lookup_paths(conn, target)
+
+
+async def _route(source: str, destination: str) -> RouteResult:
+    """Маршрут A→B на отдельном соединении (вне пула API)."""
+    async with await connect(get_settings()) as conn:
+        return await find_logical_route(conn, source, destination)
 
 
 def _format_route(r: RouteResult, source: str, destination: str) -> str:

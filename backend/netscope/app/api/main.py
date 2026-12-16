@@ -13,12 +13,12 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
+import psycopg
 from fastapi import FastAPI, Request, Response
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 from netscope import __version__
 from netscope.app.api.cards_v1 import router as cards_router
@@ -28,7 +28,10 @@ from netscope.app.api.routes_v1 import router as routes_router
 from netscope.app.api.search_v1 import router as search_router
 from netscope.app.api.sources_v1 import router as sources_router
 from netscope.common.config import Settings, get_settings
-from netscope.common.db import create_engine, probe_database
+from netscope.common.db import ConnectionPool, create_pool, probe_database
+
+# Сколько /readyz ждёт соединение пула, секунды: проба не должна висеть дольше пробника.
+READY_TIMEOUT_S = 2.0
 
 API_DESCRIPTION = """
 API NetScope показывает, как трафик идёт из A в B, почему именно так и насколько этому
@@ -145,10 +148,10 @@ class ServiceStatus(BaseModel):
     )
 
 
-def _engine(request: Request) -> AsyncEngine:
-    """Возвращает движок БД, созданный при старте приложения."""
-    engine: AsyncEngine = request.app.state.engine
-    return engine
+def _pool(request: Request) -> ConnectionPool:
+    """Пул соединений, созданный при старте приложения."""
+    pool: ConnectionPool = request.app.state.pool
+    return pool
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -161,11 +164,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.engine = create_engine(cfg)
+        # Пул открывается без ожидания: при недоступной БД процесс стартует, а /readyz
+        # и запросы отвечают 503, пока пул не восстановит соединения.
+        app.state.pool = create_pool(cfg)
+        await app.state.pool.open(wait=False)
         try:
             yield
         finally:
-            await app.state.engine.dispose()
+            await app.state.pool.close()
 
     app = FastAPI(
         title="NetScope API",
@@ -206,8 +212,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def readyz(request: Request) -> ServiceStatus | JSONResponse:
         """Готовность: доступна ли БД. ``200`` — да, ``503`` — нет."""
         try:
-            await probe_database(_engine(request))
-        except (SQLAlchemyError, OSError):
+            async with _pool(request).connection(timeout=READY_TIMEOUT_S) as conn:
+                await probe_database(conn)
+        except (psycopg.Error, PoolTimeout, OSError):
             return JSONResponse(
                 status_code=503,
                 content=ServiceStatus(status="unavailable").model_dump(),

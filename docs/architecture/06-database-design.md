@@ -1070,7 +1070,7 @@ CREATE TABLE measurements.measurement_event (
 CREATE INDEX ON measurements.measurement_event (measurement_id, event_id);
 ```
 
-- Запрос приёма (D-04): резерв квоты, запись `measurement` и defer задачи — **одна транзакция** psycopg → 202. Пока SQLAlchemy async + psycopg 3 + procrastinate подтверждены не до конца — FR-8, 11.2 №27, SP-03.
+- Запрос приёма (D-04): резерв квоты, запись `measurement` и defer задачи — **одна транзакция** psycopg → 202. Соединение psycopg из пула передаётся в procrastinate напрямую (ADF R5); совместимость с `SET LOCAL ROLE` — FR-8, 11.2 №27, SP-03.
 - `measurement_event` + `NOTIFY` → SSE или polling; один listener на процесс (D-04).
 - Кеш результата: ключ — точный IP + пресет + селектор probes; старше 30 мин — с возрастом; для opt-out не отдаётся (проверка при выдаче — по `opt_out`, не по сохранённому результату).
 - `public_id` — 16 байт из CSPRNG (`msr_…` в API); `measurement_id` наружу не выдаётся. В измерении измеренного маршрута `route_id` = `m.<measurement_id>.<result_index>` (S5-47; публичный вид `measurement_id` строит API).
@@ -1766,7 +1766,7 @@ CREATE INDEX ON history.path_epoch (prefix, first_seen);
 | 11 | Подтверждение формата `provider_measurement_id` и nonce для Atlas; возможность Globalping хранить метку | routing (08), SP-02 | 11.2 №1 |
 | 12 | Совместимость PG 18 + PostGIS 3.7 + кастомный образ; `btree_gist` (только `bigint`/`int` и диапазоны) и `pg_trgm` в нём | SP-11, devops | 11.2 №15; 11.1 №14 |
 | 13 | Число `peer_id` (topology + path) укладывается в `smallint` ≤ 32 767 | SP-03 | `[E]` |
-| 14 | Успешность связки SQLAlchemy async + psycopg 3 с транзакционным defer procrastinate | SP-03 | FR-8; 11.2 №27; [05](05-system-architecture.md), [15](15-risks-and-limitations.md) |
+| 14 | Транзакционный defer procrastinate на соединении psycopg 3 из пула (ADF R5) | SP-03 | FR-8; 11.2 №27; [05](05-system-architecture.md), [15](15-risks-and-limitations.md) |
 | 15 | Числовая цель доступности (%) в ADF не утверждена; влияет на допустимое окно пересборки RIB-вида. **Решено в ревизии 4 (IR15-4):** SLA в MVP нет; внутренний SLO origin API 99,0% за 30 дней `[E]` | архитектор / Stage 6 | digest §5.6; [10](10-infrastructure-devops.md), [15](15-risks-and-limitations.md) |
 | 16 | Условия архива VRP RIPE NCC и применимость ARIN RPA (`rpki_vrp`, 8.5) | юрист, SP-01 | S5-31 `[U]` |
 | 17 | Какой CAIDA AUA применим к архиву PeeringDB; коммерческое использование CAIDA Public AUA (16.1, 13.1) | юрист, SP-01 | 03 §6.3 `[U]` |

@@ -10,8 +10,8 @@ from test_api_routes import INPUTS, ROWS, SESSIONS, T0
 from netscope.routing.public import (
     RawRibRow,
     RibInput,
-    as_prefix_stats,
     as_prefixes,
+    as_profile,
     build_rib_version,
     lpm,
 )
@@ -41,37 +41,40 @@ def _inputs(when: object) -> list[RibInput]:
 
 
 @pytest.mark.integration
-def test_build_writes_origins_and_lpm(migrated_db: str) -> None:
+async def test_build_writes_origins_and_lpm(migrated_db: str) -> None:
     """Сборка версии пишет интервалы origin; LPM берёт самый специфичный префикс, MOAS — все."""
     report = build_rib_version(migrated_db, SESSIONS, INPUTS, _rows_t0, T0)
     assert report.origins is not None
     assert (report.origins.pairs, report.origins.opened) == (4, 4)
-    with psycopg.connect(migrated_db) as conn:
-        google = lpm(conn, "8.8.8.8")
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
+        google = await lpm(conn, "8.8.8.8")
         assert google is not None and google.prefix == "8.8.8.0/24"
         assert [o.asn for o in google.origins] == [15169]
-        covering = lpm(conn, "8.1.2.3")
+        covering = await lpm(conn, "8.1.2.3")
         assert covering is not None and covering.prefix == "8.0.0.0/9"
-        moas = lpm(conn, "9.9.9.9")
+        moas = await lpm(conn, "9.9.9.9")
         assert moas is not None and sorted(o.asn for o in moas.origins) == [19281, 19282]
-        assert lpm(conn, "203.0.113.1") is None
-        assert as_prefix_stats(conn, 3356) == (1, 0, 1)
-        assert as_prefixes(conn, 3356, 10, 0) == [("8.0.0.0/9", 1, 1)]
+        assert await lpm(conn, "203.0.113.1") is None
+        profile = await as_profile(conn, 3356)
+        assert profile is not None
+        assert (profile.prefixes_v4, profile.prefixes_v6, profile.max_peers_seen) == (1, 0, 1)
+        assert await as_prefixes(conn, 3356, 10, 0) == [("8.0.0.0/9", 1, 1)]
 
 
 @pytest.mark.integration
-def test_next_version_closes_and_opens_intervals(migrated_db: str) -> None:
+async def test_next_version_closes_and_opens_intervals(migrated_db: str) -> None:
     """Новая версия: исчезнувший origin закрывается, новый открывается, остальные сохраняются."""
     build_rib_version(migrated_db, SESSIONS, INPUTS, _rows_t0, T0)
     report = build_rib_version(migrated_db, SESSIONS, _inputs(T1), _rows_t1, T1)
     assert report.origins is not None
     assert (report.origins.opened, report.origins.closed, report.origins.kept) == (1, 1, 3)
-    with psycopg.connect(migrated_db) as conn:
-        moas = lpm(conn, "9.9.9.9")
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
+        moas = await lpm(conn, "9.9.9.9")
         assert moas is not None and [o.asn for o in moas.origins] == [19281]
-        closed = conn.execute(
+        cursor = await conn.execute(
             "SELECT upper(valid) FROM routing.prefix_origin WHERE origin_asn = 19282"
-        ).fetchone()
+        )
+        closed = await cursor.fetchone()
         assert closed is not None and closed[0] == T1
 
 

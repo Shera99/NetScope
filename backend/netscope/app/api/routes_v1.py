@@ -1,7 +1,7 @@
 """``GET /v1/routes`` — канонический расчёт RouteSet для пары A→B (07 §11.7).
 
-Фаза 1a: только ``logical_observed``. Синхронный обработчик: FastAPI выполняет его в
-пуле потоков, а запрос к БД (psycopg) не блокирует цикл событий.
+Фаза 1a: только ``logical_observed``. Обработчики асинхронные: соединение берётся из пула
+процесса (``DbConn``), расчёт маршрута читает RIB-вид, реестр AS и гео в нём (ADF R5).
 """
 
 import base64
@@ -12,8 +12,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response
 
-from netscope.app.api.caching import apply_public_get, is_not_modified, strong_etag
-from netscope.app.api.envelope import AttributionRef, Envelope, Links, Meta, SourceRef
+from netscope.app.api.caching import public_get, strong_etag
+from netscope.app.api.deps import DbConn
+from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, Meta, build_meta
 from netscope.app.api.problems import (
     ApiError,
     Candidate,
@@ -42,7 +43,7 @@ from netscope.app.api.schemas_routes import (
     SubstitutionOut,
     VantagePoint,
 )
-from netscope.common.db import psycopg_conninfo
+from netscope.common.db import AsyncConn
 from netscope.routes.public import (
     Endpoint,
     GeoPoint,
@@ -57,8 +58,6 @@ from netscope.sources.public import SOURCES, SourceId, get_collector
 
 router = APIRouter(prefix="/v1", tags=["routes"])
 
-# Эпоха лицензионной политики: механизм пересчёта (06 §5.4) ещё не включён.
-POLICY_EPOCH = 0
 ROUTES_CDN_MAX_AGE = 60
 DATA_REBUILDING_RETRY_S = 30
 # Ошибки ввода конечных точек — 422 (07 §11.7), остальные причины — элемент unavailable.
@@ -91,9 +90,10 @@ _BANNER = {
         "x-netscope-cache": "public-get",
     },
 )
-def get_route_set(
+async def get_route_set(
     request: Request,
     response: Response,
+    conn: DbConn,
     a: Annotated[
         str,
         Query(
@@ -128,14 +128,10 @@ def get_route_set(
     элемент ``unavailable`` при статусе ``200``. Фаза 1a.
     """
     _validate_params(kinds, at, vantage)
-    result = _compute(request, a, b)
-
+    result = await _compute(conn, a, b)
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
-    if is_not_modified(request, etag):
-        not_modified = Response(status_code=304)
-        apply_public_get(not_modified, etag, ROUTES_CDN_MAX_AGE)
-        return not_modified
-    apply_public_get(response, etag, ROUTES_CDN_MAX_AGE)
+    if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
+        return hit
 
     route_set, used = build_route_set(result, a, b)
     return Envelope[RouteSet](
@@ -165,9 +161,10 @@ def get_route_set(
         "x-netscope-cache": "public-get",
     },
 )
-def get_route(
+async def get_route(
     request: Request,
     response: Response,
+    conn: DbConn,
     route_id: Annotated[
         str,
         Path(
@@ -186,15 +183,13 @@ def get_route(
     """
     spec, release = parse_route_id(route_id)
     a, b = spec["a"], spec["b"]
-    result = _compute(request, a, b)
+    result = await _compute(conn, a, b)
     if result.status == "unavailable" or result.source is None or result.destination is None:
         raise _route_not_found()
 
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
-    if is_not_modified(request, etag):
-        not_modified = Response(status_code=304)
-        apply_public_get(not_modified, etag, ROUTES_CDN_MAX_AGE)
-        return not_modified
+    if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
+        return hit
 
     src = _endpoint_out(result.source, result, is_source=True)
     dst = _endpoint_out(result.destination, result, is_source=False)
@@ -205,10 +200,8 @@ def get_route(
             break
     else:
         raise _route_not_found()
-    apply_public_get(response, etag, ROUTES_CDN_MAX_AGE)
-    meta = _meta(request, result, sources)
-    if release != result.release_id:
-        meta = meta.model_copy(update={"superseded_route_id": route_id})
+    superseded = route_id if release != result.release_id else None
+    meta = _meta(request, result, sources, superseded_route_id=superseded)
     return Envelope[LogicalObserved](data=route, meta=meta, links=Links(self_=request.url.path))
 
 
@@ -241,10 +234,10 @@ def _route_not_found() -> ApiError:
     )
 
 
-def _compute(request: Request, a: str, b: str) -> RouteResult:
+async def _compute(conn: AsyncConn, a: str, b: str) -> RouteResult:
     """Расчёт A→B: 503 при пересборке данных, 422 при неразрешимой точке."""
     try:
-        result = find_logical_route(psycopg_conninfo(request.app.state.settings), a, b)
+        result = await find_logical_route(conn, a, b)
     except DataRebuildingError as exc:
         raise ApiError(
             503,
@@ -559,32 +552,24 @@ def _observed_at(result: RouteResult, v: PathVariant) -> datetime | None:
     return min(times) if times else result.data_as_of
 
 
-def _meta(request: Request, result: RouteResult, used: set[SourceId]) -> Meta:
+def _meta(
+    request: Request,
+    result: RouteResult,
+    used: set[SourceId],
+    *,
+    superseded_route_id: str | None = None,
+) -> Meta:
+    """``meta`` маршрута: ``data_as_of`` — самый старый дамп каждого источника значений."""
     as_of: dict[str, datetime] = {}
     for collector, moment in result.dump_times.items():
         source = get_collector(collector).source
         if source in used:
             key = source.value
             as_of[key] = min(as_of.get(key, moment), moment)
-    ordered = sorted(used)
-    return Meta(
-        request_id=str(getattr(request.state, "request_id", "")),
-        dataset_version=result.release_id,
-        policy_epoch=POLICY_EPOCH,
+    return build_meta(
+        request,
+        release=result.release_id,
+        used=used,
         data_as_of=as_of,
-        sources=[
-            SourceRef(
-                id=s.value,
-                name=SOURCES[s].public_name,
-                license_code=SOURCES[s].license_code,
-                url=SOURCES[s].home_url,
-            )
-            for s in ordered
-        ],
-        attribution=[
-            AttributionRef(
-                source_id=s.value, text=SOURCES[s].attribution_text, url=SOURCES[s].home_url
-            )
-            for s in ordered
-        ],
+        superseded_route_id=superseded_route_id,
     )

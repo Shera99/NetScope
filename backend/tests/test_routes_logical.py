@@ -1,5 +1,6 @@
 """Логический путь A→B: конечные точки, лестница S0–S4, достоверность (08 §6, §7, §10)."""
 
+import asyncio
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
@@ -68,16 +69,16 @@ class FakeRib:
         self._transit = transit or set()
         self._registry = registry or {}
 
-    def paths_to(self, target: str) -> PathLookup:
+    async def paths_to(self, target: str) -> PathLookup:
         return self._lookups.get(target, PathLookup(target, 1, 1, (), (), 0.0))
 
-    def upstream_candidates(self, asn: int) -> dict[int, int]:
+    async def upstream_candidates(self, asn: int) -> dict[int, int]:
         return self._edges.get(asn, {})
 
-    def is_observed_transit(self, asn: int) -> bool:
+    async def is_observed_transit(self, asn: int) -> bool:
         return asn in self._transit
 
-    def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]:
+    async def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]:
         return {a: self._registry[a] for a in asns if a in self._registry}
 
 
@@ -87,17 +88,18 @@ class FakeGeo:
     def __init__(self, countries: dict[str, str] | None = None) -> None:
         self._countries = countries or {}
 
-    def countries(self, ips: Iterable[str]) -> dict[str, str | None]:
+    async def countries(self, ips: Iterable[str]) -> dict[str, str | None]:
         return {ip: self._countries.get(ip) for ip in ips}
 
-    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
+    async def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
         return (52.37, 4.9, "Amsterdam", "NL") if ip in self._countries else None
 
 
 def _route(
     rib: "FakeRib", source: str, destination: str, now: datetime, geo: FakeGeo | None = None
 ) -> RouteResult:
-    return logical_route(rib, geo or FakeGeo(), source, destination, now)
+    # Домен асинхронный (порты читают БД), сам расчёт — без ввода-вывода: тесты синхронные.
+    return asyncio.run(logical_route(rib, geo or FakeGeo(), source, destination, now))
 
 
 def test_s0_when_a_is_a_session_as() -> None:

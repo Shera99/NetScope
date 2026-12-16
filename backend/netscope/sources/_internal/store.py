@@ -118,10 +118,23 @@ def insert_data_release(
     return int(required_row(row, "data_release RETURNING")[0])
 
 
-def latest_release(conn: Connection[Any], rib_version: int) -> int | None:
-    """Последний выпуск данных с этим RIB-видом — ``meta.dataset_version`` в API (06 §5.4)."""
+def latest_graph_version(conn: Connection[Any]) -> int | None:
+    """Топологический набор последнего выпуска: недостающая компонента нового выпуска
+    берётся из предыдущего (06 §5.4, п. 1)."""
     row = conn.execute(
-        "SELECT max(release_id) FROM sources.data_release WHERE rib_version = %s",
-        (rib_version,),
+        "SELECT graph_version FROM sources.data_release ORDER BY release_id DESC LIMIT 1"
     ).fetchone()
     return int(row[0]) if row and row[0] is not None else None
+
+
+def source_db_id(conn: Connection[Any], code: str) -> int:
+    """Ключ источника в ``sources.data_source`` по коду реестра.
+
+    Raises:
+        LookupError: источник не зарегистрирован (``sync_registry`` не вызывался).
+    """
+    row = conn.execute("SELECT source_id FROM sources.data_source WHERE code = %s", (code,))
+    found = row.fetchone()
+    if found is None:
+        raise LookupError(f"Источник {code!r} не зарегистрирован в sources.data_source")
+    return int(found[0])

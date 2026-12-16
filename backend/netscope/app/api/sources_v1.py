@@ -9,26 +9,20 @@
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-import psycopg
 from fastapi import APIRouter, Path, Query, Request, Response
 
-from netscope.app.api.caching import (
-    apply_public_get,
-    content_etag,
-    is_not_modified,
-    not_modified_response,
-)
-from netscope.app.api.envelope import Envelope, Links, Meta, PageInfo
+from netscope.app.api.caching import content_etag, public_get
+from netscope.app.api.deps import DbConn
+from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, Meta, PageInfo, build_meta
 from netscope.app.api.paging import cursor_offset, page_links
 from netscope.app.api.problems import ApiError, TransportCode, problem_examples
 from netscope.app.api.schemas_sources import LicenseOut, SourceAttributionOut, SourceInfo
-from netscope.common.db import psycopg_conninfo
+from netscope.common.db import AsyncConn
 from netscope.routing.public import current_release
 from netscope.sources.public import SourceState, source_catalog
 
 router = APIRouter(prefix="/v1")
 
-POLICY_EPOCH = 0
 SOURCES_CDN_MAX_AGE = 300
 _EXTRA = {"x-netscope-phase": "1a", "x-netscope-cost": 1, "x-netscope-cache": "public-get"}
 _ERRORS_LIST = problem_examples((422, TransportCode.VALIDATION_ERROR, "Invalid request"))
@@ -51,12 +45,10 @@ CursorQuery = Annotated[
 ]
 
 
-def _catalog(request: Request) -> tuple[int | None, list[SourceState]]:
+async def _catalog(conn: AsyncConn) -> tuple[int | None, list[SourceState]]:
     """Текущий выпуск данных и состояние всех источников — в одном соединении."""
-    conninfo = psycopg_conninfo(request.app.state.settings)
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        release = current_release(conn)
-        return release, source_catalog(conn, release, datetime.now(UTC))
+    release = await current_release(conn)
+    return release, await source_catalog(conn, release, datetime.now(UTC))
 
 
 def _info(state: SourceState) -> SourceInfo:
@@ -103,25 +95,21 @@ def _meta(
     request: Request, release: int | None, items: list[SourceInfo], page: PageInfo | None
 ) -> Meta:
     """Метаданные: ``data_as_of`` по показанным источникам; значений других источников нет."""
-    return Meta(
-        request_id=str(getattr(request.state, "request_id", "")),
-        dataset_version=release,
-        policy_epoch=POLICY_EPOCH,
+    return build_meta(
+        request,
+        release=release,
         data_as_of={i.id: i.data_as_of for i in items if i.data_as_of is not None},
-        sources=[],
-        attribution=[],
         page=page,
     )
 
 
 def _cached(
     request: Request, response: Response, release: int | None, items: list[SourceInfo]
-) -> bool:
-    """Кеш-заголовки по отпечатку содержимого; True — клиенту можно ответить 304."""
+) -> Response | None:
+    """Кеш-заголовки по отпечатку содержимого; готовый ``304``, если ETag совпал."""
     fingerprint = f"{release}|" + "|".join(i.model_dump_json() for i in items)
     etag = content_etag(fingerprint, POLICY_EPOCH, request)
-    apply_public_get(response, etag, SOURCES_CDN_MAX_AGE)
-    return is_not_modified(request, etag)
+    return public_get(request, response, etag, SOURCES_CDN_MAX_AGE)
 
 
 @router.get(
@@ -134,9 +122,10 @@ def _cached(
     responses={304: {"description": "Не изменилось."}, **_ERRORS_LIST},
     openapi_extra=_EXTRA,
 )
-def list_sources(
+async def list_sources(
     request: Request,
     response: Response,
+    conn: DbConn,
     limit: LimitQuery = 50,
     cursor: CursorQuery = None,
 ) -> Any:
@@ -147,11 +136,11 @@ def list_sources(
     (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница. Фаза 1a.
     """
     offset = cursor_offset(cursor)
-    release, states = _catalog(request)
+    release, states = await _catalog(conn)
     items = [_info(s) for s in states[offset : offset + limit]]
     has_more = offset + limit < len(states)
-    if _cached(request, response, release, items):
-        return not_modified_response(response)
+    if (hit := _cached(request, response, release, items)) is not None:
+        return hit
     return Envelope[list[SourceInfo]](
         data=items,
         meta=_meta(request, release, items, PageInfo(limit=limit, has_more=has_more)),
@@ -169,19 +158,21 @@ def list_sources(
     responses={304: {"description": "Не изменилось."}, **_ERRORS_ONE},
     openapi_extra=_EXTRA,
 )
-def get_source(request: Request, response: Response, source_id: SourceIdPath) -> Any:
+async def get_source(
+    request: Request, response: Response, conn: DbConn, source_id: SourceIdPath
+) -> Any:
     """Один источник по идентификатору из ``GET /v1/sources``; неизвестный — ``404``.
     Фаза 1a.
     """
-    release, states = _catalog(request)
+    release, states = await _catalog(conn)
     state = next((s for s in states if s.source.id.value == source_id), None)
     if state is None:
         raise ApiError(
             404, TransportCode.NOT_FOUND, "Source not found", f"Source {source_id!r} is unknown."
         )
     item = _info(state)
-    if _cached(request, response, release, [item]):
-        return not_modified_response(response)
+    if (hit := _cached(request, response, release, [item])) is not None:
+        return hit
     return Envelope[SourceInfo](
         data=item, meta=_meta(request, release, [item], None), links=Links(self_=request.url.path)
     )

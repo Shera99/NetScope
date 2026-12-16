@@ -9,11 +9,10 @@ import ipaddress
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 
 import psycopg
-from psycopg import Connection
 
+from netscope.common.db import AsyncConn, fetch_all, fetch_one
 from netscope.sources.public import (
     SourceId,
     set_dataset_status,
@@ -75,35 +74,38 @@ def replace_dbip(
 
 
 class GeoReader:
-    """Страна по IP в рамках одного соединения; ответы кешируются на время читателя."""
+    """Страна и город по IP на соединении вызывающего (``AsyncConnection``, путь чтения API);
+    ответы кешируются на время читателя."""
 
-    def __init__(self, conn: Connection[Any]) -> None:
+    def __init__(self, conn: AsyncConn) -> None:
         self._conn = conn
         self._cache: dict[str, str | None] = {}
 
-    def countries(self, ips: Iterable[str]) -> dict[str, str | None]:
+    async def countries(self, ips: Iterable[str]) -> dict[str, str | None]:
         """Страна DB-IP для каждого IP (None — диапазона нет или страна неизвестна)."""
         wanted = {ip: _norm(ip) for ip in ips if ip}
         missing = sorted(set(wanted.values()) - self._cache.keys())
         if missing:
-            rows = self._conn.execute(
+            rows = await fetch_all(
+                self._conn,
                 "SELECT host(ip), g.country_code FROM unnest(%s::inet[]) AS ip "
                 "LEFT JOIN LATERAL (SELECT country_code FROM geo.ip_geo_dbip "
                 "WHERE ip_range @> ip LIMIT 1) g ON true",
                 (missing,),
-            ).fetchall()
+            )
             found = {_norm(str(ip)): (str(cc) if cc else None) for ip, cc in rows}
             for ip in missing:
                 self._cache[ip] = found.get(ip)
         return {raw: self._cache[norm] for raw, norm in wanted.items()}
 
-    def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
+    async def locate(self, ip: str) -> tuple[float, float, str | None, str | None] | None:
         """Город и координаты IP по DB-IP Lite: (lat, lon, город, страна) или None."""
-        row = self._conn.execute(
+        row = await fetch_one(
+            self._conn,
             "SELECT lat, lon, city, country_code FROM geo.ip_geo_dbip "
             "WHERE ip_range @> %s::inet AND lat IS NOT NULL LIMIT 1",
             (_norm(ip),),
-        ).fetchone()
+        )
         if row is None:
             return None
         return float(row[0]), float(row[1]), row[2], (str(row[3]) if row[3] else None)

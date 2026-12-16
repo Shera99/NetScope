@@ -1969,7 +1969,7 @@ export interface operations {
             query?: {
                 /** @description Размер страницы. */
                 limit?: number;
-                /** @description Курсор из next_cursor предыдущей страницы. */
+                /** @description Курсор из links.next предыдущей страницы. */
                 cursor?: string | null;
             };
             header?: never;
@@ -2014,7 +2014,7 @@ export interface operations {
             query?: {
                 /** @description Размер страницы. */
                 limit?: number;
-                /** @description Курсор из next_cursor предыдущей страницы. */
+                /** @description Курсор из links.next предыдущей страницы. */
                 cursor?: string | null;
             };
             header?: never;

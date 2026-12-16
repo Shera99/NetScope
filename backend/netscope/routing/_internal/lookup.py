@@ -1,8 +1,9 @@
 """Чтение закреплённой версии RIB-вида (08 §5.4, 06 §8.4).
 
-Запрос фиксирует версию в начале (``open_rib``) и читает только её, в одном
-соединении. Имя таблицы берётся из указателя ``current_rib_version`` (не из ввода)
-и подставляется через ``psycopg.sql.Identifier``.
+Запрос фиксирует версию в начале (``pin_rib``) и читает только её, в одном
+соединении, которое даёт вызывающий (``AsyncConnection``, ADF R5). Имя таблицы берётся из
+указателя ``current_rib_version`` (не из ввода) и подставляется через
+``psycopg.sql.Identifier``.
 
 Пути к адресу B — два запроса 08 §5.4:
 
@@ -13,15 +14,14 @@
 
 import ipaddress
 import time
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-import psycopg
-from psycopg import Connection, sql
+from psycopg import sql
 
+from netscope.common.db import AsyncConn, fetch_all, fetch_one
 from netscope.routing._internal.rib_store import edge_table, table_names
 from netscope.routing._internal.sanitize import PathFlag
 from netscope.sources.public import latest_release
@@ -67,14 +67,17 @@ class PathLookup:
 
 
 class RibReader:
-    """Чтение одной закреплённой версии RIB-вида в одном соединении."""
+    """Чтение одной закреплённой версии RIB-вида в одном соединении (создаёт ``pin_rib``)."""
 
     def __init__(
         self,
-        conn: Connection[Any],
+        conn: AsyncConn,
         dataset_version_id: int,
         table_suffix: int,
         data_as_of: datetime | None,
+        *,
+        peers: dict[int, tuple[str, int, str, int]],
+        has_topology: bool,
         release_id: int | None = None,
         dump_times: dict[str, datetime] | None = None,
     ) -> None:
@@ -85,11 +88,10 @@ class RibReader:
         self.table_suffix = table_suffix
         self.data_as_of = data_as_of
         self.seconds_db = 0.0
-        self._peers = _peers(conn)
-        row = conn.execute("SELECT EXISTS (SELECT 1 FROM routing.as_position)").fetchone()
-        self.has_topology = bool(row and row[0])
+        self._peers = peers
+        self.has_topology = has_topology
 
-    def paths_to(self, target: str) -> PathLookup:
+    async def paths_to(self, target: str) -> PathLookup:
         """Пути всех сессий набора путей к IP-адресу или префиксу ``target``.
 
         Raises:
@@ -97,7 +99,7 @@ class RibReader:
         """
         normalized = normalize_target(target)
         started = time.monotonic()
-        prefixes, rows = _query_paths(self._conn, self.table_suffix, normalized)
+        prefixes, rows = await _query_paths(self._conn, self.table_suffix, normalized)
         elapsed = time.monotonic() - started
         self.seconds_db += elapsed
         paths = tuple(
@@ -123,7 +125,7 @@ class RibReader:
             seconds_db=elapsed,
         )
 
-    def upstream_candidates(self, asn: int) -> dict[int, int]:
+    async def upstream_candidates(self, asn: int) -> dict[int, int]:
         """Соседи слева от AS (ближе к peer'у) → число наблюдений.
 
         Из топологического набора (``as_adjacency``, все сессии, порог видимости), а
@@ -131,7 +133,7 @@ class RibReader:
         отношений провайдера от peer'а не отличить, поэтому это «кандидаты» (08 §7.2, S2).
         """
         if self.has_topology:
-            rows = self._timed(
+            rows = await self._timed(
                 sql.SQL(
                     "SELECT asn_a, (position_stats->>'a_left_of_b')::int FROM routing.as_adjacency "
                     "WHERE upper_inf(valid) AND asn_b = %(a)s "
@@ -145,7 +147,7 @@ class RibReader:
                 {"a": asn},
             )
         else:
-            rows = self._timed(
+            rows = await self._timed(
                 sql.SQL(
                     "SELECT asn_left, n_paths FROM {} WHERE asn_right = %(a)s ORDER BY n_paths DESC"
                 ).format(edge_table(self.table_suffix)),
@@ -153,19 +155,19 @@ class RibReader:
             )
         return {int(a): int(n) for a, n in rows}
 
-    def is_observed_transit(self, asn: int) -> bool:
+    async def is_observed_transit(self, asn: int) -> bool:
         """Бывает ли AS на транзитной позиции; ``is_observed_stub`` = не транзит (08 §3.5).
 
         Из топологического набора (``as_position.n_transit``), а если он ещё не
         опубликован — по рёбрам набора путей этой версии (AS стоит левее другой AS).
         """
         if self.has_topology:
-            rows = self._timed(
+            rows = await self._timed(
                 sql.SQL("SELECT n_transit > 0 FROM routing.as_position WHERE asn = %(a)s"),
                 {"a": asn},
             )
             return bool(rows and rows[0][0])
-        rows = self._timed(
+        rows = await self._timed(
             sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE asn_left = %(a)s)").format(
                 edge_table(self.table_suffix)
             ),
@@ -173,64 +175,62 @@ class RibReader:
         )
         return bool(rows[0][0])
 
-    def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]:
+    async def as_registry(self, asns: Iterable[int]) -> dict[int, AsInfo]:
         """Имя и страна регистрации AS из реестра (iptoasn); AS вне реестра пропускаются."""
         wanted = sorted(set(asns))
         if not wanted:
             return {}
         started = time.monotonic()
-        rows = self._conn.execute(
+        rows = await fetch_all(
+            self._conn,
             "SELECT asn, as_name, registration_cc FROM routing.autonomous_system "
             "WHERE asn = ANY(%s)",
             (wanted,),
-        ).fetchall()
+        )
         self.seconds_db += time.monotonic() - started
         return {int(a): AsInfo(name=n, registration_cc=cc) for a, n, cc in rows}
 
-    def _timed(
+    async def _timed(
         self, query: sql.Composed | sql.SQL, params: tuple[Any, ...] | dict[str, Any]
     ) -> list[Any]:
         started = time.monotonic()
-        rows = self._conn.execute(query, params).fetchall()
+        rows = await fetch_all(self._conn, query, params)
         self.seconds_db += time.monotonic() - started
         return rows
 
 
-@contextmanager
-def open_rib(conninfo: str) -> Iterator[RibReader]:
-    """Открывает соединение и закрепляет текущую версию RIB-вида на время работы читателя.
+async def pin_rib(conn: AsyncConn) -> RibReader:
+    """Закрепляет текущую версию RIB-вида на соединении вызывающего (autocommit).
+
+    В том же соединении запрос читает и другие модули (geo): версия одна на весь запрос.
 
     Raises:
         DataRebuildingError: опубликованной версии нет.
     """
-    with psycopg.connect(conninfo, autocommit=True) as conn:
-        yield pin_rib(conn)
-
-
-def pin_rib(conn: Connection[Any]) -> RibReader:
-    """Закрепляет текущую версию RIB-вида на уже открытом соединении (autocommit).
-
-    Нужен, когда запрос читает в одном соединении и RIB-вид, и другие модули (geo).
-
-    Raises:
-        DataRebuildingError: опубликованной версии нет.
-    """
-    pointer = conn.execute(
+    pointer = await fetch_one(
+        conn,
         "SELECT p.dataset_version_id, p.table_suffix, v.collector_dump_times "
         "FROM routing.current_rib_version p "
-        "JOIN routing.rib_version v USING (dataset_version_id)"
-    ).fetchone()
+        "JOIN routing.rib_version v USING (dataset_version_id)",
+    )
     if pointer is None:
         raise DataRebuildingError("Опубликованной версии RIB-вида нет")
     dump_times = {c: datetime.fromisoformat(t) for c, t in (pointer[2] or {}).items()}
-    data_as_of = min(dump_times.values(), default=None)
     dv_id = int(pointer[0])
+    topology = await fetch_one(conn, "SELECT EXISTS (SELECT 1 FROM routing.as_position)")
     return RibReader(
-        conn, dv_id, int(pointer[1]), data_as_of, latest_release(conn, dv_id), dump_times
+        conn,
+        dv_id,
+        int(pointer[1]),
+        min(dump_times.values(), default=None),
+        peers=await _peers(conn),
+        has_topology=bool(topology and topology[0]),
+        release_id=await latest_release(conn, dv_id),
+        dump_times=dump_times,
     )
 
 
-def lookup_paths(conninfo: str, target: str) -> PathLookup:
+async def lookup_paths(conn: AsyncConn, target: str) -> PathLookup:
     """Пути всех сессий набора путей к ``target`` по текущей версии RIB-вида.
 
     Raises:
@@ -238,8 +238,7 @@ def lookup_paths(conninfo: str, target: str) -> PathLookup:
         DataRebuildingError: опубликованной версии RIB-вида нет.
     """
     normalized = normalize_target(target)
-    with open_rib(conninfo) as reader:
-        return reader.paths_to(normalized)
+    return await (await pin_rib(conn)).paths_to(normalized)
 
 
 def normalize_target(target: str) -> str:
@@ -254,21 +253,22 @@ def normalize_target(target: str) -> str:
     return str(ipaddress.ip_address(value))
 
 
-def _peers(conn: Connection[Any]) -> dict[int, tuple[str, int, str, int]]:
+async def _peers(conn: AsyncConn) -> dict[int, tuple[str, int, str, int]]:
     """Все сессии, включая неактивные: строки закреплённой версии могут ссылаться на них."""
-    rows = conn.execute(
-        "SELECT peer_id, collector, peer_asn, host(peer_ip), afi FROM routing.vantage_peer"
-    ).fetchall()
+    rows = await fetch_all(
+        conn, "SELECT peer_id, collector, peer_asn, host(peer_ip), afi FROM routing.vantage_peer"
+    )
     return {int(r[0]): (r[1], int(r[2]), r[3], int(r[4])) for r in rows}
 
 
-def _query_paths(conn: Connection[Any], suffix: int, target: str) -> tuple[list[Any], list[Any]]:
+async def _query_paths(conn: AsyncConn, suffix: int, target: str) -> tuple[list[Any], list[Any]]:
     """Два запроса 08 §5.4 в одной транзакции чтения."""
     rib_view, as_path, rib_prefix = table_names(suffix)
-    with conn.transaction():
+    async with conn.transaction():
         prefixes = [
             r[0]
-            for r in conn.execute(
+            for r in await fetch_all(
+                conn,
                 sql.SQL(
                     "SELECT prefix FROM {} WHERE prefix >>= %s::inet ORDER BY masklen(prefix) DESC"
                 ).format(rib_prefix),
@@ -277,12 +277,13 @@ def _query_paths(conn: Connection[Any], suffix: int, target: str) -> tuple[list[
         ]
         if not prefixes:
             return [], []
-        rows = conn.execute(
+        rows = await fetch_all(
+            conn,
             sql.SQL(
                 "SELECT DISTINCT ON (r.peer_id) r.peer_id, r.prefix, r.originated_at, r.flags, "
                 "p.asns, p.as_set FROM {} r JOIN {} p USING (path_id) "
                 "WHERE r.prefix = ANY(%s::cidr[]) ORDER BY r.peer_id, masklen(r.prefix) DESC"
             ).format(rib_view, as_path),
             ([str(p) for p in prefixes],),
-        ).fetchall()
+        )
     return prefixes, rows

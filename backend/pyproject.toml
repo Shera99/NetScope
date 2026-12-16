@@ -11,10 +11,11 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
-    # БД: единственный драйвер — psycopg 3 (D-03)
-    "sqlalchemy[asyncio]>=2.0",
-    "psycopg[binary]>=3.2",
+    # БД: единственный драйвер и API доступа — psycopg 3 с пулом (D-03, ADF R5)
+    "psycopg[binary,pool]>=3.2",
+    # Миграции; SQLAlchemy — только для Alembic, в runtime не используется
     "alembic>=1.13",
+    "sqlalchemy>=2.0",
     # Фоновые задачи на PostgreSQL (D-04)
     "procrastinate>=3.0",
     # Домен: MRT, LPM, граф AS (ADF §1)

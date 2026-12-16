@@ -116,15 +116,16 @@ def test_same_day_rebuild_drops_vanished_edges(migrated_db: str) -> None:
 
 
 @pytest.mark.integration
-def test_reader_uses_topology_for_upstreams_and_stubs(migrated_db: str) -> None:
+async def test_reader_uses_topology_for_upstreams_and_stubs(migrated_db: str) -> None:
     """S2 берёт upstream-кандидатов и признак stub из топологического набора."""
     # 64500 — ASN для документации и отбрасывается санитизацией; берём обычный.
     acc = _two_sessions("174 3356 200000", "6939 200000", "3356 200000")
     publish_topology(migrated_db, acc, date(2026, 12, 16), NOW, INPUTS)
-    with psycopg.connect(migrated_db, autocommit=True) as conn:
-        rib = RibReader(conn, 0, 0, None)
-        assert rib.has_topology
-        assert rib.upstream_candidates(200000) == {3356: 4, 6939: 2}
-        assert rib.is_observed_transit(3356)
-        assert not rib.is_observed_transit(200000)
-        assert not rib.is_observed_transit(999)  # нет в наборе
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
+        # Версии RIB-вида нет, поэтому читатель создаётся напрямую, без pin_rib:
+        # проверяется чтение топологического набора, а не закрепление версии.
+        rib = RibReader(conn, 0, 0, None, peers={}, has_topology=True)
+        assert await rib.upstream_candidates(200000) == {3356: 4, 6939: 2}
+        assert await rib.is_observed_transit(3356)
+        assert not await rib.is_observed_transit(200000)
+        assert not await rib.is_observed_transit(999)  # нет в наборе
