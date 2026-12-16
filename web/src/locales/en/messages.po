@@ -8,7 +8,7 @@ msgstr ""
 "Language: en\n"
 
 #. placeholder {0}: url.c.length
-#: src/app/App.tsx:331
+#: src/app/App.tsx:348
 msgid "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 msgstr "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 
@@ -24,7 +24,7 @@ msgid "{0} → {1}, DB-IP geo-IP, not verified"
 msgstr "{0} → {1}, DB-IP geo-IP, not verified"
 
 #. placeholder {0}: place.label
-#: src/app/App.tsx:203
+#: src/app/App.tsx:210
 msgid "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 msgstr "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 
@@ -33,15 +33,15 @@ msgstr "{0} is a city, not a network. As A or B, enter an IP address, a prefix o
 msgid "{0} routes"
 msgstr "{0} routes"
 
-#: src/app/App.tsx:219
+#: src/app/App.tsx:226
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 
-#: src/map/MapView.tsx:48
+#: src/map/MapView.tsx:49
 msgid "{n, plural, one {# network} other {# networks}}"
 msgstr "{n, plural, one {# network} other {# networks}}"
 
-#: src/app/App.tsx:326
+#: src/app/App.tsx:343
 msgid "← Back"
 msgstr "← Back"
 
@@ -65,7 +65,7 @@ msgstr "A and B are in the same network: there is no path between networks."
 msgid "A and B places"
 msgstr "A and B places"
 
-#: src/app/App.tsx:262
+#: src/app/App.tsx:269
 msgid "A and B, placed by IP geolocation (not verified)"
 msgstr "A and B, placed by IP geolocation (not verified)"
 
@@ -90,11 +90,11 @@ msgid "Add to comparison"
 msgstr "Add to comparison"
 
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:218
+#: src/app/App.tsx:225
 msgid "All {0} routes shown"
 msgstr "All {0} routes shown"
 
-#: src/app/App.tsx:282
+#: src/app/App.tsx:299
 msgid "All sources and licenses"
 msgstr "All sources and licenses"
 
@@ -128,11 +128,11 @@ msgstr "B is in the routing table, but no session gave a path we could show. Try
 msgid "B's prefix is announced by several networks (MOAS)."
 msgstr "B's prefix is announced by several networks (MOAS)."
 
-#: src/app/App.tsx:325
+#: src/app/App.tsx:342
 msgid "Back to the previous screen"
 msgstr "Back to the previous screen"
 
-#: src/app/App.tsx:325
+#: src/app/App.tsx:342
 msgid "Back to the start"
 msgstr "Back to the start"
 
@@ -148,6 +148,10 @@ msgstr "Built by NetScope"
 msgid "Built from"
 msgstr "Built from"
 
+#: src/map/MapView.tsx:50
+msgid "Cable landing station"
+msgstr "Cable landing station"
+
 #: src/routes/format.ts:50
 msgid "Check the input: {fields}"
 msgstr "Check the input: {fields}"
@@ -160,7 +164,7 @@ msgstr "Choose a network"
 msgid "City"
 msgstr "City"
 
-#: src/app/App.tsx:336
+#: src/app/App.tsx:353
 msgid "Clear"
 msgstr "Clear"
 
@@ -181,7 +185,7 @@ msgstr "common tail"
 msgid "Common tail of paths to B, seen by {0} sessions"
 msgstr "Common tail of paths to B, seen by {0} sessions"
 
-#: src/app/App.tsx:333
+#: src/app/App.tsx:350
 msgid "Compare"
 msgstr "Compare"
 
@@ -193,8 +197,8 @@ msgstr "Compare routes"
 msgid "Comparing routes…"
 msgstr "Comparing routes…"
 
-#: src/app/App.tsx:291
-#: src/app/App.tsx:330
+#: src/app/App.tsx:308
+#: src/app/App.tsx:347
 msgid "Comparison"
 msgstr "Comparison"
 
@@ -240,6 +244,14 @@ msgstr "Data"
 msgid "Data as of"
 msgstr "Data as of"
 
+#: src/map/MapView.tsx:50
+msgid "Data center"
+msgstr "Data center"
+
+#: src/app/App.tsx:284
+msgid "Data centers and cable landing stations (OSM, incomplete)"
+msgstr "Data centers and cable landing stations (OSM, incomplete)"
+
 #: src/panels/CardPanels.tsx:184
 #: src/panels/CardPanels.tsx:330
 #: src/panels/ComparePanel.tsx:196
@@ -252,7 +264,7 @@ msgstr "Dataset"
 msgid "Destination endpoint B"
 msgstr "Destination endpoint B"
 
-#: src/app/App.tsx:291
+#: src/app/App.tsx:308
 msgid "Details"
 msgstr "Details"
 
@@ -260,7 +272,7 @@ msgstr "Details"
 msgid "Differences"
 msgstr "Differences"
 
-#: src/app/App.tsx:208
+#: src/app/App.tsx:215
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -286,11 +298,11 @@ msgstr "Exchange points and cities are compared only between measured routes."
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/app/App.tsx:239
+#: src/app/App.tsx:246
 msgid "Fit route"
 msgstr "Fit route"
 
-#: src/app/App.tsx:222
+#: src/app/App.tsx:229
 msgid "Focus"
 msgstr "Focus"
 
@@ -298,7 +310,7 @@ msgstr "Focus"
 msgid "from the IXP's IX-F export"
 msgstr "from the IXP's IX-F export"
 
-#: src/app/App.tsx:230
+#: src/app/App.tsx:237
 msgid "Globe"
 msgstr "Globe"
 
@@ -331,7 +343,7 @@ msgstr "In some routes"
 msgid "Internet exchange"
 msgstr "Internet exchange"
 
-#: src/app/App.tsx:267
+#: src/app/App.tsx:274
 msgid "Internet exchange (IXP) from IX-F exports — incomplete data"
 msgstr "Internet exchange (IXP) from IX-F exports — incomplete data"
 
@@ -347,7 +359,7 @@ msgstr "IP or prefix"
 msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
-#: src/app/App.tsx:248
+#: src/app/App.tsx:255
 msgid "Legend"
 msgstr "Legend"
 
@@ -355,7 +367,7 @@ msgstr "Legend"
 msgid "License"
 msgstr "License"
 
-#: src/app/App.tsx:196
+#: src/app/App.tsx:203
 msgid "Loading map…"
 msgstr "Loading map…"
 
@@ -369,7 +381,7 @@ msgstr "Loading…"
 msgid "Logical path · AS level"
 msgstr "Logical path · AS level"
 
-#: src/app/App.tsx:251
+#: src/app/App.tsx:258
 msgid "Logical path (AS path) — schematic, not geography"
 msgstr "Logical path (AS path) — schematic, not geography"
 
@@ -381,7 +393,7 @@ msgstr "Low"
 msgid "Map"
 msgstr "Map"
 
-#: src/app/App.tsx:228
+#: src/app/App.tsx:235
 msgid "Map projection"
 msgstr "Map projection"
 
@@ -409,7 +421,7 @@ msgstr "Neighbors"
 msgid "Neighbors · prefixes"
 msgstr "Neighbors · prefixes"
 
-#: src/app/App.tsx:170
+#: src/app/App.tsx:177
 msgid "NetScope — start over"
 msgstr "NetScope — start over"
 
@@ -425,7 +437,7 @@ msgstr "Networks"
 msgid "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 msgstr "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 
-#: src/app/App.tsx:258
+#: src/app/App.tsx:265
 msgid "Networks on the path, in order; their place on the line is schematic"
 msgstr "Networks on the path, in order; their place on the line is schematic"
 
@@ -582,7 +594,7 @@ msgid "Route"
 msgstr "Route"
 
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:219
+#: src/app/App.tsx:226
 msgid "Route {0} in focus"
 msgstr "Route {0} in focus"
 
@@ -594,7 +606,7 @@ msgstr "Route server of"
 msgid "Route to here (B)"
 msgstr "Route to here (B)"
 
-#: src/app/App.tsx:291
+#: src/app/App.tsx:308
 msgid "Routes"
 msgstr "Routes"
 
@@ -643,7 +655,7 @@ msgstr "share-alike"
 msgid "Shared"
 msgstr "Shared"
 
-#: src/app/App.tsx:222
+#: src/app/App.tsx:229
 msgid "Show all"
 msgstr "Show all"
 
@@ -678,8 +690,8 @@ msgstr "Source endpoint A"
 msgid "Sources"
 msgstr "Sources"
 
-#: src/app/App.tsx:273
-#: src/app/App.tsx:291
+#: src/app/App.tsx:290
+#: src/app/App.tsx:308
 #: src/panels/SourcesPanel.tsx:145
 msgid "Sources and attribution"
 msgstr "Sources and attribution"
@@ -688,7 +700,7 @@ msgstr "Sources and attribution"
 msgid "Speculative"
 msgstr "Speculative"
 
-#: src/app/App.tsx:171
+#: src/app/App.tsx:178
 msgid "Start over"
 msgstr "Start over"
 
@@ -816,10 +828,10 @@ msgstr "Yes — A's own BGP session (S0)"
 msgid "Yes — observed from A's network (S1)"
 msgstr "Yes — observed from A's network (S1)"
 
-#: src/app/App.tsx:237
+#: src/app/App.tsx:244
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/app/App.tsx:238
+#: src/app/App.tsx:245
 msgid "Zoom out"
 msgstr "Zoom out"

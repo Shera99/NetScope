@@ -711,7 +711,7 @@ flowchart LR
 | Protomaps | Сборка | Ежедневно `[V]` | Выборка z0–10 (+z11–12) | Пересборку задаёт 10 `[E]` |
 | CAIDA | Файлы | Месяц; ITDK ≥ 1 года `[V]` | AS-rel, AS2Org в `qa_caida` | Phase 1.5, ежемесячно |
 | TeleGeography Geocoded Data | Поставка | Дни–недели `[E]` | При лицензии | По поставке |
-| OSM | Planet и diff | Неделя; diff — минуты–сутки `[V]`/`[S]` | Выборка `telecom=data_center` и станций высадки → `open-osm-*` с 1a (S6-02); линии кабелей — только SP-06 | По пересборке слоя `[E]` |
+| OSM | Planet и diff | Неделя; diff — минуты–сутки `[V]`/`[S]` | Выборка `telecom=data_center` и станций высадки → `open-osm-*` с 1a (S6-02); линии кабелей — только SP-06 | По пересборке слоя `[E]`. *Шаг 1 (2026-12-17):* вручную, `netscope ingest osm-telecom` — один запрос к публичному Overpass (`nwr["telecom"~"^(data_center\|cable_landing_station)$"]; out center tags;`), раз в месяц или реже; текст запроса — у источника на странице «Источники» |
 | Cloudflare Radar | API | 10–30 мин `[S]` | Исключён | — |
 
 ## 10. Итоговая таблица (ТЗ §3)

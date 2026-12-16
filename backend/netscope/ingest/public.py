@@ -20,6 +20,7 @@ from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.geonames import GeonamesReport, load_geonames
 from netscope.ingest._internal.ixf import IxfReport, load_allowlist
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
+from netscope.ingest._internal.osm_telecom import OsmTelecomReport, load_osm_telecom
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
 from netscope.ingest._internal.reference import ReferenceReport, load_reference, refresh_if_new
 from netscope.ingest._internal.rib_build import build_from_selection, build_topology_from_cache
@@ -41,6 +42,7 @@ __all__ = [
     "DownloadError",
     "GeonamesReport",
     "IxfReport",
+    "OsmTelecomReport",
     "PeerStats",
     "ReferenceReport",
     "RibBuildReport",
@@ -56,6 +58,7 @@ __all__ = [
     "latest_ribs",
     "load_geonames_data",
     "load_ixf",
+    "load_osm",
     "load_reference_data",
     "prune_mrt_cache",
     "refresh_geonames_if_new",
@@ -213,6 +216,18 @@ def load_ixf(conninfo: str) -> IxfReport:
     """
     with _client() as client:
         return load_allowlist(conninfo, client)
+
+
+def load_osm(conninfo: str) -> OsmTelecomReport:
+    """Выборка OSM: ЦОД и станции высадки (один запрос Overpass, повторы при перегрузке).
+
+    Запускает владелец: публичный Overpass рассчитан на запуск человеком.
+
+    Raises:
+        DownloadError: Overpass так и не ответил.
+    """
+    with _client() as client:
+        return load_osm_telecom(conninfo, client)
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

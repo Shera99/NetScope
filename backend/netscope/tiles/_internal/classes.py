@@ -56,7 +56,17 @@ IXF = TileClass(
 )
 """IXP из экспортов IX-F allowlist (D-08 ixf-*): source-layer ``ixp``, «неполные данные»."""
 
-CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF)
+OPEN_OSM = TileClass(
+    layer_id="osm",
+    class_name="open-osm",
+    source=SourceId.OSM_TELECOM,
+    kind="vector",
+    revision="o1",
+    incomplete=True,
+)
+"""ЦОД и станции высадки из OSM (D-08 open-osm-*, ODbL): source-layer ``telecom``."""
+
+CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF, OPEN_OSM)
 
 MANIFEST_FILE = "current.json"
 RETAINED_DAYS = 7  # прежние версии файлов и манифеста живут ≥ 7 суток (D-08)

@@ -109,6 +109,12 @@ export function App() {
   const basemap = availableLayer(manifest.data, 'base');
   const cities = availableLayer(manifest.data, 'open');
   const ixp = availableLayer(manifest.data, 'ixp');
+  // ЦОД и станции высадки (OSM) — необязательный слой, по умолчанию выключен (09 UI-1).
+  const osm = availableLayer(manifest.data, 'osm');
+  const showDc = url.layers.includes('dc');
+  const toggleDc = () => {
+    setUrl({ layers: showDc ? url.layers.filter((x) => x !== 'dc') : [...url.layers, 'dc'], replace: true });
+  };
   // Город из поиска: это не сеть (07 §11.1, 09 UI-4) — карта перемещается к нему, а над
   // картой — пояснение, что указать как A или B. Кандидаты сетей города — с resolve.
   const [place, setPlace] = useState<SearchResult | null>(null);
@@ -124,13 +130,14 @@ export function App() {
   const attribution = useMemo(() => {
     const seen = new Set<string>();
     // У слоя IXP несколько поставщиков с одним source_id «ixf» — различаются текстом.
-    return [...(shownMeta?.attribution ?? []), ...layerAttribution(manifest.data)].filter((a) => {
+    const hidden = showDc ? [] : ['osm'];
+    return [...(shownMeta?.attribution ?? []), ...layerAttribution(manifest.data, hidden)].filter((a) => {
       const key = `${a.source_id}|${a.text}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  }, [shownMeta, manifest.data]);
+  }, [shownMeta, manifest.data, showDc]);
   // «×» в поле: точка убирается из маршрута (и ссылка ?r=), вторая остаётся в своём поле.
   const clearEndpoint = (side: 'A' | 'B') => {
     setUrl(side === 'A' ? { a: '', b: shownB, r: '' } : { a: shownA, b: '', r: '' });
@@ -194,7 +201,7 @@ export function App() {
       <div className={styles.body}>
         <main className={styles.map}>
           <Suspense fallback={<div className={styles.mapLoading}><Trans>Loading map…</Trans></div>}>
-            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} cities={cities} ixp={ixp} />
+            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} cities={cities} ixp={ixp} osm={showDc ? osm : undefined} />
           </Suspense>
 
           {place && (
@@ -266,6 +273,16 @@ export function App() {
                 <svg width="44" height="10" aria-hidden="true"><circle cx="8" cy="5" r="4" fill="#C9D4E3" stroke="#04070D" strokeWidth="1" /></svg>
                 <span><Trans>Internet exchange (IXP) from IX-F exports — incomplete data</Trans></span>
               </div>
+            )}
+            {osm && (
+              <label className={styles.legendToggle}>
+                <input type="checkbox" checked={showDc} onChange={toggleDc} />
+                <svg width="44" height="10" aria-hidden="true">
+                  <circle cx="8" cy="5" r="2.5" fill="#8C9BB0" />
+                  <circle cx="22" cy="5" r="3.5" fill="#04070D" stroke="#8C9BB0" strokeWidth="1.5" />
+                </svg>
+                <span><Trans>Data centers and cable landing stations (OSM, incomplete)</Trans></span>
+              </label>
             )}
           </details>
 

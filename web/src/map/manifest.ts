@@ -45,11 +45,11 @@ export function availableLayer(manifest: MapLayers | undefined, id: string): Map
  * Атрибуция видимых слоёв без повторов: показывается всегда, пока слой на карте (09 §14).
  * Повтор — та же пара «источник, текст»: у слоя IXP поставщики различаются текстом.
  */
-export function layerAttribution(manifest: MapLayers | undefined): LayerAttribution[] {
+export function layerAttribution(manifest: MapLayers | undefined, hidden: readonly string[] = []): LayerAttribution[] {
   const seen = new Set<string>();
   const out: LayerAttribution[] = [];
   for (const layer of manifest?.layers ?? []) {
-    if (!layer.available) continue;
+    if (!layer.available || hidden.includes(layer.id)) continue;
     for (const a of layer.attribution ?? []) {
       const key = `${a.source_id}|${a.text}`;
       if (seen.has(key)) continue;

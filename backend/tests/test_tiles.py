@@ -133,7 +133,12 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
     empty = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
     assert (empty.available, empty.unavailable) == (
         (),
-        (("base", "DATA_REBUILDING"), ("open", "DATA_REBUILDING"), ("ixp", "DATA_REBUILDING")),
+        (
+            ("base", "DATA_REBUILDING"),
+            ("open", "DATA_REBUILDING"),
+            ("ixp", "DATA_REBUILDING"),
+            ("osm", "DATA_REBUILDING"),
+        ),
     )
 
     _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))

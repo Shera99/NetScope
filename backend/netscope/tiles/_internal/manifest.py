@@ -43,6 +43,7 @@ from netscope.tiles._internal.classes import (
 )
 from netscope.tiles._internal.ixf_class import build_ixf_class, ixf_attribution
 from netscope.tiles._internal.open_class import build_open_class
+from netscope.tiles._internal.osm_class import build_osm_class
 from netscope.tiles._internal.pmtiles import read_header
 
 # pg_advisory_lock публикации манифеста: публикация короткая, вторая ждёт первую.
@@ -52,6 +53,7 @@ _HIDDEN_STATUSES = frozenset({"planned", "suspended", "withdrawn"})
 _VECTOR_BUILDERS: dict[str, Callable[[Connection[Any], Path], Path]] = {
     "open": build_open_class,
     "ixf": build_ixf_class,
+    "open-osm": build_osm_class,
 }
 # Классы, чья версия — отпечаток содержимого (снятие источника тоже меняет слой), их lineage
 # и атрибуция (несколько поставщиков в одном классе); остальным — версия и атрибуция набора.

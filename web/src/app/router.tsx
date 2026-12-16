@@ -1,5 +1,6 @@
 // Маршруты SPA (09 §3.3): карта на всех путях; /as, /ip, /prefix открывают карточку в панели.
-// Состояние экрана — в search-параметрах (a, b, r, c, proj, lang), без JSON-кодирования значений.
+// Состояние экрана — в search-параметрах (a, b, r, c, proj, l, lang), без JSON-кодирования значений.
+// l — включённые необязательные слои карты через запятую (09 §5.3): dc — ЦОД и станции высадки (OSM).
 // c — набор сравнения: route_id через запятую (07 §11.9), /compare показывает сравнение.
 import {
   createRootRoute,
@@ -17,8 +18,12 @@ export interface AppSearch {
   r?: string;
   c?: string;
   proj?: '2d';
+  l?: string;
   lang?: string;
 }
+
+/** Необязательные слои карты, которые можно включить (l). */
+export const OPTIONAL_LAYERS = ['dc'];
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -38,6 +43,10 @@ const rootRoute = createRootRoute({
     if (r) out.r = r;
     if (c) out.c = c;
     if (search.proj === '2d') out.proj = '2d';
+    const layers = text(search.l)
+      ?.split(',')
+      .filter((x) => OPTIONAL_LAYERS.includes(x));
+    if (layers?.length) out.l = layers.join(',');
     if (lang) out.lang = lang;
     return out;
   },

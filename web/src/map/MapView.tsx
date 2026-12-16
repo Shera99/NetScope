@@ -14,7 +14,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
-import { plural } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 import type { LngLat } from '../routes/geometry';
@@ -22,6 +22,7 @@ import { pmtilesUrl, syncBasemap } from './basemap';
 import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
 import { CITIES_HIT, CITIES_SOURCE_LAYER, cityLabel, citySource, syncCities } from './cities';
 import { IXP_POINTS, IXP_SOURCE_LAYER, ixpLabel, ixpSource, syncIxp } from './ixp';
+import { OSM_HIT, OSM_SOURCE_LAYER, osmLabel, osmSource, syncOsm } from './osm';
 import type { MapLayer } from './manifest';
 import styles from './MapView.module.css';
 import { baseStyle, ROUTE_LAYERS_START } from './style';
@@ -46,6 +47,7 @@ export interface MapHandle {
 
 const absoluteTiles = (path: string) => pmtilesUrl(path, window.location.origin);
 const networks = (n: number) => plural(n, { one: '# network', other: '# networks' });
+const telecomKinds = () => ({ dataCenter: t`Data center`, landing: t`Cable landing station` });
 
 /**
  * Подсказка при наведении на слой: подсветка объекта (feature-state hover, если у слоя
@@ -99,6 +101,8 @@ interface Props {
   cities?: MapLayer;
   /** Слой ixp (IXP из IX-F allowlist); нет — точек IXP нет. */
   ixp?: MapLayer;
+  /** Слой osm (ЦОД и станции высадки), если включён переключателем. */
+  osm?: MapLayer;
 }
 
 function markerElement(marker: DrawnMarker): HTMLElement {
@@ -141,7 +145,7 @@ function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   return bounds;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities, ixp }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities, ixp, osm }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
@@ -149,6 +153,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
   const basemapRef = useRef(basemap);
   const citiesRef = useRef(cities);
   const ixpRef = useRef(ixp);
+  const osmRef = useRef(osm);
   const pickedRef = useRef<number | null>(null);
   const readyRef = useRef(false);
   const projectionRef = useRef(projection);
@@ -209,14 +214,23 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
       syncBasemap(map, basemapRef.current, ROUTE_LAYERS_START);
       syncCities(map, citiesRef.current, ROUTE_LAYERS_START, absoluteTiles);
       syncIxp(map, ixpRef.current, ROUTE_LAYERS_START, absoluteTiles);
+      syncOsm(map, osmRef.current, map.getLayer(IXP_POINTS) ? IXP_POINTS : ROUTE_LAYERS_START, absoluteTiles);
       render(map, drawingRef.current);
     });
     // Наведение (09 §5.3): город — точка (feature-state hover) и название; IXP — название и
     // число участников. Одна подсказка на карту; IXP поверх городов.
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: styles.cityPopup });
     hoverLayer(map, popup, IXP_POINTS, () => ixpSource(map), IXP_SOURCE_LAYER, (p) => ixpLabel(p, networks));
+    // Под курсором важнее IXP, затем ЦОД, затем город.
+    const above = (event: MapLayerMouseEvent, layers: string[]) => {
+      const present = layers.filter((id) => map.getLayer(id));
+      return present.length > 0 && map.queryRenderedFeatures(event.point, { layers: present }).length > 0;
+    };
+    hoverLayer(map, popup, OSM_HIT, () => osmSource(map), OSM_SOURCE_LAYER, (p) => osmLabel(p, telecomKinds()), (event) =>
+      above(event, [IXP_POINTS]),
+    );
     hoverLayer(map, popup, CITIES_HIT, () => citySource(map), CITIES_SOURCE_LAYER, cityLabel, (event) =>
-      Boolean(map.getLayer(IXP_POINTS)) && map.queryRenderedFeatures(event.point, { layers: [IXP_POINTS] }).length > 0,
+      above(event, [IXP_POINTS, OSM_HIT]),
     );
     return () => {
       readyRef.current = false;
@@ -253,6 +267,13 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     if (map && readyRef.current) syncIxp(map, ixp, ROUTE_LAYERS_START, absoluteTiles);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
   }, [ixp?.version, ixp?.url]);
+
+  useEffect(() => {
+    osmRef.current = osm;
+    const map = mapRef.current;
+    if (map && readyRef.current) syncOsm(map, osm, map.getLayer(IXP_POINTS) ? IXP_POINTS : ROUTE_LAYERS_START, absoluteTiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется с версией слоя и переключателем
+  }, [osm?.version, osm?.url]);
 
   useEffect(() => {
     drawingRef.current = drawing;

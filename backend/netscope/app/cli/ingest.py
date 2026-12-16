@@ -27,6 +27,7 @@ from netscope.ingest.public import (
     latest_ribs,
     load_geonames_data,
     load_ixf,
+    load_osm,
     load_reference_data,
     prune_mrt_cache,
     select_path_sessions,
@@ -240,6 +241,20 @@ def ixf_cmd() -> None:
         typer.echo(f"{key:12} не загружен: {reason}", err=True)
     if r.removed:
         typer.echo(f"Удалено IXP вне allowlist: {r.removed}")
+
+
+@ingest_app.command("osm-telecom")
+def osm_telecom_cmd() -> None:
+    """Выборка OSM: ЦОД и станции высадки кабелей (Overpass, ~2 мин; раз в месяц или реже).
+
+    Публичный Overpass рассчитан на запуск человеком: команду запускаете вы, воркер — нет.
+    После выборки — ``netscope tiles publish``.
+    """
+    r = load_osm(psycopg_conninfo(get_settings()))
+    typer.echo(
+        f"{r.version}: ЦОД {r.counts['data_center']:,}, станций высадки "
+        f"{r.counts['cable_landing_station']}; попыток {r.attempts}, {r.seconds:.0f} с"
+    )
 
 
 @ingest_app.command("basemap")

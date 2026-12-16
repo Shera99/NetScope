@@ -803,6 +803,8 @@ CREATE TABLE catalog.osm_telecom_object (       -- отдельная табли
 CREATE INDEX ON catalog.osm_telecom_object USING gist (geom);
 ```
 
+*Реализация (шаг 1, 2026-12-17), миграция 0011:* как в эскизе, но вместо `source_id` и `geo_source` — `dataset_version_id` (версия выборки `osm@<момент данных OSM>`, без FK — чужая схема); добавлен `operator` для подсказки на карте. Точка — узел или `center` way/relation из ответа Overpass (`out center`). Выборка подменяет таблицу целиком в одной транзакции (`replace_osm_telecom`). Выборка 2026-12-16: 4 935 ЦОД и 62 станции высадки. Класс тайлов `open-osm` (source-layer `telecom`: `kind`, `name`, `operator`; id = `osm_id`·10 + тип).
+
 **Collective database:** объекты OSM **не сливаются** с PeeringDB, TeleGeography и IX-F — ни в таблицах (`facility`, `landing_point`), ни в тайлах (отдельный класс `open-osm-*`), ни в `source_set` других значений. Share-alike действует только на выборку OSM; она или способ её получения публикуются на странице «Источники» `[S]`. Обязательства ODbL подтверждает юрист в SP-01 (11.2 №41, условие №43).
 
 ### 7.2. Позиция IXP в MVP (до grant PeeringDB; T-06-09)

@@ -74,6 +74,7 @@ make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 
 - **Состояния:** выбор сети при MOAS, цель вне таблицы маршрутов, пересборка данных, скрытая гипотеза S4.
 - **Подсказки поиска** в полях A и B: AS по имени и номеру, IP и префикс с origin, затем города (GeoNames, латиницей и по-русски, с пометкой «City»). Город — не сеть: его выбор перемещает карту к городу, подсвечивает его и подсказывает, что указать как A или B. При наведении на карту видно название города под курсором. Управление с клавиатуры: стрелки, Enter, Escape.
 - **IXP:** точки IXP из экспортов IX-F allowlist с подписями (свои глифы Noto Sans, OFL — `web/public/fonts`), размер — по числу участников, при наведении — имя и число сетей; в карточке IP адреса из LAN IXP — IXP, LAN-префикс и сеть участника по IX-F.
+- **ЦОД и станции высадки (OSM):** необязательный слой, по умолчанию выключен — флажок в легенде (`?l=dc`). Точки `telecom=data_center` (~4,9 тыс.) и кольца `telecom=cable_landing_station` (62), при наведении — имя и оператор; подпись «OSM, неполно», атрибуция «© OpenStreetMap contributors» — пока слой включён.
 - **Карточки (Inspector):** `/as/174`, `/ip/8.8.8.8`, `/prefix/8.8.8.0/24` открывают карточку в панели, маршрут остаётся на карте. Номера AS в пути — ссылки на карточки. Из карточки: «Use as A», «Route to here (B)».
 - **Ссылка на маршрут:** «Copy link» даёт `?r=<route_id>`, она открывает ровно этот вариант пути.
 - **Язык:** строки — через Lingui, каталоги `web/src/locales/{en,ru}`. Переключение — `?lang=ru`, русский каталог пока не переведён. Новые строки: `make web-i18n`.
@@ -204,9 +205,12 @@ docker compose run --rm backend uv run --frozen netscope ingest select-sessions 
 docker compose run --rm backend uv run --frozen netscope ingest reference
 docker compose run --rm backend uv run --frozen netscope ingest geonames
 docker compose run --rm backend uv run --frozen netscope ingest ixf
+docker compose run --rm backend uv run --frozen netscope ingest osm-telecom
 ```
 
 `ingest ixf` грузит экспорты IX-F Member Export только у IXP из allowlist (`IXF_ALLOWLIST` в реестре источников): у каждой IXP свои условия, список утверждает владелец по [research/ixf-allowlist.md](docs/architecture/research/ixf-allowlist.md). IXP получает позицию по городам площадок (GeoNames), LAN-префиксы и адреса участников; ASN route server'ов идут в санитизацию путей при сборке RIB-вида и топологии.
+
+`ingest osm-telecom` — выборка ЦОД и станций высадки кабелей из OpenStreetMap (ODbL): один запрос к публичному Overpass API (`overpass-api.de`, ~2 мин), текст запроса указан у источника на странице «Источники» — это «способ получения выборки» по ODbL. Публичный Overpass рассчитан на запуск человеком и при перегрузке отвечает 429/502/504: команда повторяет запрос с паузами 30, 60, 120 и 240 с. Воркер её не запускает — раз в месяц или реже вручную, затем `netscope tiles publish`. Объекты OSM лежат в отдельной таблице `catalog.osm_telecom_object` и отдельном классе тайлов, с другими источниками не сливаются.
 
 `select-sessions` считает, сколько префиксов видит каждая сессия коллектора, и отбирает full-feed сессии для BGP-таблицы. Результат — `data/sessions.json`.
 
@@ -231,7 +235,7 @@ docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.
 make tiles    # = netscope ingest basemap [--max-zoom N] + netscope tiles publish
 ```
 
-Классы: `base` — подложка, `ixf` — IXP из IX-F allowlist (точки с подписями, «неполные данные»), `open` — города GeoNames (cities5000 без частей городов, Tippecanoe, ~7 МБ; появляется после `netscope ingest geonames`). `data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Сборщик векторных классов на Tippecanoe собирает города и готов для ЦОД и IXP.
+Классы: `base` — подложка, `ixf` — IXP из IX-F allowlist (точки с подписями, «неполные данные»), `open` — города GeoNames (cities5000 без частей городов, Tippecanoe, ~7 МБ; появляется после `netscope ingest geonames`), `open-osm` — ЦОД и станции высадки OSM (~1,5 МБ; после `netscope ingest osm-telecom`). `data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Векторные классы (города, IXP, ЦОД) собирает Tippecanoe.
 
 ### Обновление по расписанию (воркер)
 

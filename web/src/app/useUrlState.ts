@@ -14,6 +14,8 @@ export interface UrlState {
   /** Набор сравнения: route_id по порядку (номер маршрута = позиция + 1). */
   c: string[];
   proj: Projection;
+  /** Включённые необязательные слои карты (l): dc — ЦОД и станции высадки OSM. */
+  layers: string[];
 }
 
 export interface UrlPatch extends Partial<UrlState> {
@@ -33,6 +35,7 @@ export function applyPatch(prev: AppSearch, patch: UrlPatch): AppSearch {
     r: patch.r ?? prev.r,
     c: patch.c === undefined ? prev.c : patch.c.join(','),
     proj: patch.proj === undefined ? prev.proj : patch.proj === 'mercator' ? '2d' : undefined,
+    l: patch.layers === undefined ? prev.l : patch.layers.join(','),
     lang: prev.lang,
   };
   // Пустые значения в URL не пишутся.
@@ -42,6 +45,7 @@ export function applyPatch(prev: AppSearch, patch: UrlPatch): AppSearch {
   if (merged.r) next.r = merged.r;
   if (merged.c) next.c = merged.c;
   if (merged.proj) next.proj = merged.proj;
+  if (merged.l) next.l = merged.l;
   if (merged.lang) next.lang = merged.lang;
   return next;
 }
@@ -55,6 +59,7 @@ export function useUrlState(): [UrlState, (patch: UrlPatch) => void] {
     r: search.r ?? '',
     c: (search.c ?? '').split(',').filter(Boolean),
     proj: search.proj === '2d' ? 'mercator' : 'globe',
+    layers: (search.l ?? '').split(',').filter(Boolean),
   };
   const update = useCallback(
     (patch: UrlPatch) => {

@@ -32,6 +32,7 @@ class SourceId(StrEnum):
     PROTOMAPS_BASEMAP = "protomaps_basemap"
     GEONAMES = "geonames"
     IXF = "ixf"
+    OSM_TELECOM = "osm_telecom"
 
 
 SourceKind = Literal["external", "derived"]
@@ -250,6 +251,35 @@ SOURCES: dict[SourceId, DataSource] = {
         used_for="IXP layer, IXP in the IP card, route-server ASNs for path sanitization",
         update_cadence="24h",
         stale_after=timedelta(days=7),
+    ),
+    SourceId.OSM_TELECOM: DataSource(
+        id=SourceId.OSM_TELECOM,
+        license_code="ODbL-1.0",
+        home_url="https://www.openstreetmap.org/copyright",
+        attribution_text="Data centers: © OpenStreetMap contributors",
+        kind="external",
+        # Выборка — один глобальный запрос Overpass (OVERPASS_QUERY в ingest), его текст и
+        # есть «способ получения выборки» для ODbL (06 §7.1). Публичный overpass-api.de
+        # рассчитан на запуск человеком: команду запускает владелец, не воркер (2026-12-17).
+        title="OpenStreetMap: telecom=data_center и telecom=cable_landing_station (Overpass)",
+        public_name="OpenStreetMap (data centers, cable landing stations)",
+        license="ODbL 1.0",
+        terms_url="https://www.openstreetmap.org/copyright",
+        attribution=(
+            "«© OpenStreetMap contributors» в слое ЦОД и в «Источниках»; подпись «OSM, неполно»"
+        ),
+        allowed_use=(
+            "Слой ЦОД и станций высадки (open-osm-*), отдельный класс без слияния с другими "
+            "источниками (Collective Database, 06 §7.1)"
+        ),
+        license_name="ODbL 1.0",
+        used_for=(
+            "Data centers and cable landing stations layer (incomplete). Extract: one Overpass "
+            'query nwr["telecom"~"^(data_center|cable_landing_station)$"]; out center tags;'
+        ),
+        share_alike=True,
+        update_cadence="1mo",
+        stale_after=timedelta(days=120),
     ),
     SourceId.PROTOMAPS_BASEMAP: DataSource(
         id=SourceId.PROTOMAPS_BASEMAP,

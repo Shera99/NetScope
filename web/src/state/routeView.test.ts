@@ -41,6 +41,11 @@ describe('url patch', () => {
     expect(applyPatch({ r: 'r1.x.1' }, { a: 'AS8551', b: '', r: '' })).toEqual({ a: 'AS8551' });
   });
 
+  it('optional map layers are written to l and cleared', () => {
+    expect(applyPatch({ a: 'AS1' }, { layers: ['dc'], replace: true })).toEqual({ a: 'AS1', l: 'dc' });
+    expect(applyPatch({ a: 'AS1', l: 'dc' }, { layers: [] })).toEqual({ a: 'AS1' });
+  });
+
   it('view settings do not change the screen', () => {
     expect(applyPatch({ a: 'AS1', b: '8.8.8.8' }, { proj: 'mercator', replace: true })).toEqual({
       a: 'AS1',

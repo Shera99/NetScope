@@ -83,6 +83,20 @@
   outline-offset: 2px;
 }
 
+/* Переключатель необязательного слоя в легенде (09 §5.3): чекбокс, значок, подпись. */
+.legendToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+.legendToggle input {
+  margin: 0;
+  accent-color: var(--link);
+}
+
 .compareTray {
   display: flex;
   align-items: center;

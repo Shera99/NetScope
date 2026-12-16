@@ -6,7 +6,8 @@
 - ``iter_city_points`` — города для слоя карты (сборка класса тайлов ``open``);
 - IXP из экспортов IX-F allowlist: ``replace_export_ixps`` и ``prune_exports`` (запись),
   ``ixp_for_address`` (карточка IP), ``route_server_asns`` (санитизация путей),
-  ``iter_ixp_points`` и ``ixp_fingerprint`` (слой ``ixf``).
+  ``iter_ixp_points`` и ``ixp_fingerprint`` (слой ``ixf``);
+- слой OSM (ЦОД, станции высадки): ``replace_osm_telecom``, ``iter_osm_telecom``.
 """
 
 from netscope.catalog._internal.geonames import (
@@ -34,6 +35,11 @@ from netscope.catalog._internal.ixp import (
     replace_export_ixps,
     route_server_asns,
 )
+from netscope.catalog._internal.osm_telecom import (
+    OsmTelecomObject,
+    iter_osm_telecom,
+    replace_osm_telecom,
+)
 
 __all__ = [
     "CatalogReport",
@@ -46,8 +52,10 @@ __all__ = [
     "IxpMatch",
     "IxpPoint",
     "IxpRecord",
+    "OsmTelecomObject",
     "iter_city_points",
     "iter_ixp_points",
+    "iter_osm_telecom",
     "ixp_dataset_versions",
     "ixp_fingerprint",
     "ixp_for_address",
@@ -55,6 +63,7 @@ __all__ = [
     "prune_exports",
     "replace_export_ixps",
     "replace_geonames",
+    "replace_osm_telecom",
     "route_server_asns",
     "search_cities",
 ]
