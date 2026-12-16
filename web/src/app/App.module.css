@@ -24,6 +24,8 @@
   font-family: var(--brand);
   font-weight: 600;
   font-size: 20px;
+  color: var(--text);
+  text-decoration: none;
 }
 
 .body {

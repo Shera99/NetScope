@@ -1,7 +1,7 @@
 // Поле точки A или B с подсказками поиска — combobox по образцу APG (09 §3.1, §13):
-// стрелки выбирают подсказку, Enter подставляет, Escape закрывает список.
+// стрелки выбирают подсказку, Enter подставляет, Escape закрывает список; «×» очищает поле.
 import { useLingui } from '@lingui/react/macro';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import styles from './SearchBar.module.css';
 import { useSearch, type SearchResult } from './useSearch';
@@ -24,6 +24,7 @@ export function valueOf(result: SearchResult): string {
 export function EndpointField({ tag, value, onChange, placeholder, label, hint }: Props) {
   const { t } = useLingui();
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const search = useSearch(value, open);
@@ -58,9 +59,11 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint }
   const expanded = results.length > 0;
   return (
     <div className={styles.combo}>
-      <label className={styles.field}>
+      <div className={styles.field}>
+      <label className={styles.fieldLabel}>
         <span className={styles.tag}>{tag}</span>
         <input
+          ref={inputRef}
           className={styles.input}
           value={value}
           onChange={(e) => {
@@ -84,6 +87,21 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint }
         />
         {hint && !open && <span className={styles.hint}>{hint}</span>}
       </label>
+      {value && (
+        <button
+          type="button"
+          className={styles.clear}
+          aria-label={t`Clear ${tag}`}
+          onClick={() => {
+            onChange('');
+            setOpen(false);
+            inputRef.current?.focus();
+          }}
+        >
+          ×
+        </button>
+      )}
+      </div>
       {expanded && (
         <ul id={listId} role="listbox" aria-label={t`Suggestions`} className={styles.listbox}>
           {results.map((result, i) => (

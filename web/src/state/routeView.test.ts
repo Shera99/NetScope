@@ -29,6 +29,16 @@ describe('url patch', () => {
     expect(next).toEqual({ a: 'AS2', b: '8.8.8.8', lang: 'ru' });
   });
 
+  it('starts over without losing the comparison set, projection and language', () => {
+    const prev = { a: '80.81.192.1', b: '133.242.0.1', r: 'r1.x.1', c: 'r1.a.1,r1.b.1', proj: '2d' as const, lang: 'ru' };
+    expect(applyPatch(prev, { a: '', b: '', r: '' })).toEqual({ c: 'r1.a.1,r1.b.1', proj: '2d', lang: 'ru' });
+  });
+
+  it('writes and clears the comparison set', () => {
+    expect(applyPatch({}, { c: ['r1.a.1', 'r1.b.1'] })).toEqual({ c: 'r1.a.1,r1.b.1' });
+    expect(applyPatch({ c: 'r1.a.1' }, { c: [] })).toEqual({});
+  });
+
   it('maps the projection to proj=2d and back', () => {
     expect(applyPatch({}, { proj: 'mercator' })).toEqual({ proj: '2d' });
     expect(applyPatch({ proj: '2d' }, { proj: 'globe' })).toEqual({});

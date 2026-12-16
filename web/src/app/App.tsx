@@ -20,7 +20,7 @@ import { useRouteById, useRouteSet } from '../routes/useRouteSet';
 import { SearchBar } from '../search/SearchBar';
 import { useRouteView } from '../state/routeView';
 import styles from './App.module.css';
-import { useUrlState } from './useUrlState';
+import { applyPatch, useUrlState } from './useUrlState';
 
 // Чанк карты (MapLibre) грузится отдельно от оболочки (09 §3.4).
 const MapView = lazy(() => import('../map/MapView').then((m) => ({ default: m.MapView })));
@@ -110,14 +110,22 @@ export function App() {
   return (
     <div className={styles.app}>
       <header className={styles.header}>
-        <div className={styles.brand}>
+        {/* Логотип — к началу: без точек A и B, со списком примеров; проекция, язык и набор
+            сравнения сохраняются. */}
+        <Link
+          to="/"
+          search={(prev) => applyPatch(prev, { a: '', b: '', r: '' })}
+          className={styles.brand}
+          aria-label={t`NetScope — start over`}
+          title={t`Start over`}
+        >
           <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
             <circle cx="5" cy="20" r="3" fill="none" stroke="#E8EEF6" strokeWidth="2" />
             <circle cx="23" cy="20" r="3" fill="#E8EEF6" />
             <path d="M7 17 Q14 2 21 17" fill="none" stroke="#56B4E9" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.1 4" />
           </svg>
           <span>NetScope</span>
-        </div>
+        </Link>
         <SearchBar
           a={shownA}
           b={shownB}
