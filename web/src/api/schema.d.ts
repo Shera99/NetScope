@@ -137,6 +137,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routes/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Сравнение маршрутов по route_id
+         * @description Сравнивает 2–8 маршрутов по ``route_id`` на уровне AS (фаза 1a): число AS, нижняя
+         *     граница RTT по расстоянию, общие AS, Jaccard и LCS-выравнивание каждой пары, окно
+         *     ``observed_at`` и ``TIME_WINDOW_MISMATCH``. Идентификаторы пересчитываются на текущем
+         *     выпуске (``superseded_route_id`` у маршрута). URL длиннее 2 КБ — ``414``, клиент
+         *     переходит на ``POST`` по спецификациям; ``m.``-идентификаторы — ``401`` (фаза 1b).
+         */
+        get: operations["routes_compare_by_ids"];
+        put?: never;
+        /**
+         * Сравнение маршрутов по спецификациям
+         * @description Сравнивает 2–8 маршрутов, заданных спецификацией ``{a, b}`` (берётся первый по rank
+         *     путь, как в ``GET /v1/routes``) или идентификатором ``{route_id}``. Для длинных списков,
+         *     которые не помещаются в URL ``GET``. Анонимный ``POST``: ``Origin`` — только origin
+         *     приложения, ``Sec-Fetch-Site: cross-site`` отклоняется (07 §5.3). Ответ ``no-store``.
+         */
+        post: operations["routes_compare_by_specs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes": {
         parameters: {
             query?: never;
@@ -281,6 +312,75 @@ export interface components {
             ixp: components["schemas"]["IxpRef"] | null;
         };
         /**
+         * AlignmentOut
+         * @description LCS-выравнивание пары маршрутов (08 §11.4).
+         */
+        AlignmentOut: {
+            /**
+             * A
+             * @description Первый маршрут пары.
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            a: string;
+            /**
+             * B
+             * @description Второй маршрут пары.
+             * @example r1.eyJhIjoiQVMyMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            b: string;
+            /**
+             * Method
+             * @description Алгоритм выравнивания.
+             * @example lcs
+             * @constant
+             */
+            method: "lcs";
+            /**
+             * Length
+             * @description Длина LCS — число совпавших AS.
+             * @example 3
+             */
+            length: number;
+            /**
+             * Ops
+             * @description Операции по порядку: match — AS в обоих маршрутах, gap_a — только в первом, gap_b — только во втором.
+             * @example [
+             *       [
+             *         "match",
+             *         3356
+             *       ],
+             *       [
+             *         "gap_a",
+             *         1299
+             *       ],
+             *       [
+             *         "gap_b",
+             *         6939
+             *       ],
+             *       [
+             *         "match",
+             *         15169
+             *       ]
+             *     ]
+             */
+            ops: [
+                "match" | "gap_a" | "gap_b",
+                number
+            ][];
+            /**
+             * Divergence Point
+             * @description Последняя AS общего начала, после которой пути расходятся.
+             * @example 3356
+             */
+            divergence_point: number | null;
+            /**
+             * Convergence Point
+             * @description Первая AS общего конца, где пути снова сходятся.
+             * @example 15169
+             */
+            convergence_point: number | null;
+        };
+        /**
          * AsCard
          * @description Карточка AS (07 §11.3).
          */
@@ -418,6 +518,229 @@ export interface components {
              * @example 13238
              */
             asn: number;
+        };
+        /**
+         * CompareData
+         * @description Результат сравнения 2–8 маршрутов (07 §9.6).
+         * @example {
+         *       "granularity": "as",
+         *       "observed_window": {
+         *         "from": "2026-12-15T16:00:00Z",
+         *         "to": "2026-12-15T16:00:00Z"
+         *       },
+         *       "routes": [
+         *         {
+         *           "kind": "logical_observed",
+         *           "label_index": 1,
+         *           "observed_at": "2026-12-15T16:00:00Z",
+         *           "route_id": "r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13"
+         *         },
+         *         {
+         *           "kind": "logical_observed",
+         *           "label_index": 2,
+         *           "observed_at": "2026-12-15T16:00:00Z",
+         *           "route_id": "r1.eyJhIjoiQVMyMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13"
+         *         }
+         *       ],
+         *       "shared": {
+         *         "as": [
+         *           3356,
+         *           15169
+         *         ],
+         *         "as_partial": [],
+         *         "ixp_city_reason_code": "KIND_NOT_APPLICABLE"
+         *       },
+         *       "similarity": {
+         *         "jaccard": 0.6,
+         *         "lcs": 0.75
+         *       },
+         *       "warnings": []
+         *     }
+         */
+        CompareData: {
+            /**
+             * Routes
+             * @description Маршруты в порядке сравнения.
+             */
+            routes: components["schemas"]["CompareRouteOut"][];
+            /**
+             * Granularity
+             * @description Общая гранулярность сравнения; в фазе 1a — as.
+             * @example as
+             * @constant
+             */
+            granularity: "as";
+            /**
+             * Projections
+             * @description Проекции маршрутов на общую гранулярность, по одной на маршрут.
+             */
+            projections: components["schemas"]["ProjectionOut"][];
+            /**
+             * Metrics
+             * @description Метрики, по одной строке на маршрут.
+             */
+            metrics: components["schemas"]["CompareMetricsOut"][];
+            /** @description Общие элементы. */
+            shared: components["schemas"]["SharedOut"];
+            /** @description Сходство маршрутов 1 и 2. */
+            similarity: components["schemas"]["SimilarityOut"];
+            /** @description Выравнивание маршрутов 1 и 2. */
+            alignment: components["schemas"]["AlignmentOut"];
+            /**
+             * Pairs
+             * @description Все пары маршрутов (i < j): сходство и выравнивание; первая — пара 1 и 2.
+             */
+            pairs: components["schemas"]["PairOut"][];
+            /** @description Окно observed_at. */
+            observed_window: components["schemas"]["ObservedWindowOut"];
+            /**
+             * Warnings
+             * @description Предупреждения (TIME_WINDOW_MISMATCH); сравнение при них продолжается.
+             */
+            warnings: components["schemas"]["CompareWarningOut"][];
+        };
+        /**
+         * CompareMetricsOut
+         * @description Метрики маршрута (08 §11.2); неприменимое — null и reason_code.
+         */
+        CompareMetricsOut: {
+            /**
+             * Route Id
+             * @description Идентификатор маршрута.
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            route_id: string;
+            /**
+             * As Count
+             * @description Число AS в нормализованной последовательности.
+             * @example 3
+             */
+            as_count: number;
+            /**
+             * Hop Count
+             * @description Число hop'ов (measured, 1b).
+             * @example null
+             */
+            hop_count: number | null;
+            /**
+             * Hop Count Reason Code
+             * @description Почему hop_count нет.
+             * @example KIND_NOT_APPLICABLE
+             */
+            hop_count_reason_code: "KIND_NOT_APPLICABLE" | null;
+            /** @description RTT до цели (measured, 1b). */
+            rtt_ms: components["schemas"]["RttOut"];
+            /**
+             * Rtt Lb Ms
+             * @description Нижняя граница RTT по расстоянию между городами A и B (2·d / 200 км/мс): оценка снизу, не измерение; позиции — по geo-IP, не проверены.
+             * @example 20.2
+             */
+            rtt_lb_ms: number | null;
+            /**
+             * Rtt Lb Reason Code
+             * @description Почему rtt_lb_ms нет: у конца нет позиции (ASN, адрес без города).
+             * @example null
+             */
+            rtt_lb_reason_code: ("ENDPOINT_NOT_POSITIONED" | "KIND_NOT_APPLICABLE") | null;
+            /**
+             * Reached Share
+             * @description Доля измерений, дошедших до цели (measured, 1b).
+             * @example null
+             */
+            reached_share: number | null;
+            /**
+             * Reached Share Reason Code
+             * @description Почему reached_share нет.
+             * @example KIND_NOT_APPLICABLE
+             */
+            reached_share_reason_code: "KIND_NOT_APPLICABLE" | null;
+        };
+        /**
+         * CompareRequest
+         * @description Тело ``POST /v1/routes/compare``: 2–8 маршрутов по спецификациям или идентификаторам.
+         * @example {
+         *       "granularity": "as",
+         *       "routes": [
+         *         {
+         *           "a": "AS100",
+         *           "b": "8.8.8.8"
+         *         },
+         *         {
+         *           "route_id": "r1.eyJhIjoiQVMyMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13"
+         *         }
+         *       ]
+         *     }
+         */
+        CompareRequest: {
+            /**
+             * Routes
+             * @description Маршруты в порядке сравнения: номер маршрута — его позиция (label_index).
+             */
+            routes: (components["schemas"]["RouteSpecIn"] | components["schemas"]["RouteIdIn"])[];
+            /**
+             * Granularity
+             * @description Общая гранулярность; в фазе 1a — только as.
+             * @default as
+             * @example as
+             * @constant
+             */
+            granularity: "as";
+        };
+        /**
+         * CompareRouteOut
+         * @description Маршрут в сравнении.
+         */
+        CompareRouteOut: {
+            /**
+             * Route Id
+             * @description Идентификатор маршрута.
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            route_id: string;
+            /**
+             * Kind
+             * @description Тип маршрута.
+             * @example logical_observed
+             * @enum {string}
+             */
+            kind: "logical_observed" | "measured";
+            /**
+             * Observed At
+             * @description Момент наблюдения пути (дамп коллектора).
+             * @example 2026-12-15T16:00:00Z
+             */
+            observed_at: string | null;
+            /**
+             * Label Index
+             * @description Номер маршрута в сравнении, с 1 (бейдж на карте и в таблице).
+             * @example 1
+             */
+            label_index: number;
+            /**
+             * Superseded Route Id
+             * @description Запрошенный идентификатор, если его выпуск данных заменён и маршрут пересчитан на текущем (07 §11.8); иначе null.
+             * @example null
+             */
+            superseded_route_id: string | null;
+        };
+        /**
+         * CompareWarningOut
+         * @description Предупреждение сравнения; ответ остаётся 200.
+         */
+        CompareWarningOut: {
+            /**
+             * Reason Code
+             * @description Код предупреждения (07 §4.3).
+             * @example TIME_WINDOW_MISMATCH
+             * @constant
+             */
+            reason_code: "TIME_WINDOW_MISMATCH";
+            /**
+             * Span Hours
+             * @description Разница observed_at, часы.
+             * @example 8.1
+             */
+            span_hours: number | null;
         };
         /**
          * ConfidenceOut
@@ -604,6 +927,15 @@ export interface components {
         Envelope_AsCard_: {
             /** @description Полезная нагрузка. */
             data: components["schemas"]["AsCard"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[CompareData] */
+        Envelope_CompareData_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["CompareData"];
             /** @description Метаданные ответа. */
             meta: components["schemas"]["Meta"];
             /** @description Ссылки. */
@@ -1055,6 +1387,24 @@ export interface components {
             n_origin: number | null;
         };
         /**
+         * ObservedWindowOut
+         * @description Окно моментов наблюдения сравниваемых маршрутов.
+         */
+        ObservedWindowOut: {
+            /**
+             * From
+             * @description Самый ранний observed_at.
+             * @example 2026-12-15T16:00:00Z
+             */
+            from: string | null;
+            /**
+             * To
+             * @description Самый поздний observed_at.
+             * @example 2026-12-15T16:00:00Z
+             */
+            to: string | null;
+        };
+        /**
          * OrgGroup
          * @description Группа организаций RIR (зарезервировано; в MVP не заполняется).
          */
@@ -1143,6 +1493,28 @@ export interface components {
              * @example false
              */
             has_more: boolean;
+        };
+        /**
+         * PairOut
+         * @description Сравнение одной пары маршрутов.
+         */
+        PairOut: {
+            /**
+             * A
+             * @description Первый маршрут пары.
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            a: string;
+            /**
+             * B
+             * @description Второй маршрут пары.
+             * @example r1.eyJhIjoiQVMyMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            b: string;
+            /** @description Сходство пары. */
+            similarity: components["schemas"]["SimilarityOut"];
+            /** @description Выравнивание пары. */
+            alignment: components["schemas"]["AlignmentOut"];
         };
         /**
          * PathNode
@@ -1380,6 +1752,48 @@ export interface components {
             code: string;
         };
         /**
+         * ProjectionOut
+         * @description Представление маршрута на общей гранулярности (не kind маршрута; на карте не рисуется).
+         */
+        ProjectionOut: {
+            /**
+             * Source Kind
+             * @description Тип исходного маршрута.
+             * @example logical_observed
+             * @enum {string}
+             */
+            source_kind: "logical_observed" | "measured";
+            /**
+             * Source Id
+             * @description Идентификатор исходного маршрута.
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            source_id: string;
+            /**
+             * Method
+             * @description Метод проекции (08 §3.5): as_chain_dedup — AS-цепочка без prepending.
+             * @example as_chain_dedup
+             * @enum {string}
+             */
+            method: "as_chain_dedup" | "as_sequence" | "ixp_label_sequence" | "city_elements_mvp";
+            /**
+             * Lossy
+             * @description Проекция теряет детали исходного маршрута (prepending, AS_SET).
+             * @example true
+             */
+            lossy: boolean;
+            /**
+             * Sequence
+             * @description Нормализованная последовательность AS, по которой идёт сравнение.
+             * @example [
+             *       100,
+             *       3356,
+             *       15169
+             *     ]
+             */
+            sequence: number[];
+        };
+        /**
          * Provenance
          * @description Происхождение значения: источник, версия, лицензия.
          */
@@ -1435,6 +1849,18 @@ export interface components {
              * @example medium
              */
             cap: ("high" | "medium" | "low" | "speculative") | null;
+        };
+        /**
+         * RouteIdIn
+         * @description Маршрут по идентификатору из ``RouteSet`` (``r1.…``).
+         */
+        RouteIdIn: {
+            /**
+             * Route Id
+             * @description Идентификатор маршрута; m.-идентификаторы — только вошедшим (фаза 1b).
+             * @example r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13
+             */
+            route_id: string;
         };
         /**
          * RouteSet
@@ -1503,6 +1929,40 @@ export interface components {
             route: components["schemas"]["LogicalObserved"] | null;
         };
         /**
+         * RouteSpecIn
+         * @description Маршрут по спецификации — как в ``GET /v1/routes``; берётся первый по rank путь.
+         */
+        RouteSpecIn: {
+            /**
+             * A
+             * @description Точка A: IP, CIDR или ASN.
+             * @example AS100
+             */
+            a: string;
+            /**
+             * B
+             * @description Точка B: IP или CIDR.
+             * @example 8.8.8.8
+             */
+            b: string;
+            /**
+             * Kind
+             * @description Тип маршрута; в фазе 1a — только logical_observed.
+             * @default logical_observed
+             * @example logical_observed
+             * @constant
+             */
+            kind: "logical_observed";
+            /**
+             * Vantage
+             * @description Точка наблюдения: auto — лестница S0–S4 (08 §3.5).
+             * @default auto
+             * @example auto
+             * @constant
+             */
+            vantage: "auto";
+        };
+        /**
          * RovOut
          * @description ROV-статус (RPKI) — информационно; источник подключается позже.
          */
@@ -1526,6 +1986,30 @@ export interface components {
              * @example true
              */
             informational: boolean;
+        };
+        /**
+         * RttOut
+         * @description RTT измеренного маршрута; у логического — null с причиной.
+         */
+        RttOut: {
+            /**
+             * Min
+             * @description Минимальный RTT до цели, мс.
+             * @example null
+             */
+            min: number | null;
+            /**
+             * P50
+             * @description Медиана RTT до цели, мс.
+             * @example null
+             */
+            p50: number | null;
+            /**
+             * Reason Code
+             * @description Почему значения нет.
+             * @example KIND_NOT_APPLICABLE
+             */
+            reason_code: "KIND_NOT_APPLICABLE" | null;
         };
         /**
          * SearchResultOut
@@ -1582,6 +2066,83 @@ export interface components {
              * @description Найденные объекты.
              */
             results: components["schemas"]["SearchResultOut"][];
+        };
+        /**
+         * SharedOut
+         * @description Общие элементы на гранулярности AS; IXP и город — фаза 1b, только для measured.
+         */
+        SharedOut: {
+            /**
+             * As
+             * @description AS, общие для всех маршрутов, в порядке первого маршрута.
+             * @example [
+             *       3356,
+             *       15169
+             *     ]
+             */
+            as: number[];
+            /**
+             * As Partial
+             * @description AS, общие для части маршрутов (при трёх и более маршрутах).
+             */
+            as_partial: components["schemas"]["SharedPartialOut"][];
+            /**
+             * Ixp
+             * @description Общие IXP (measured, 1b).
+             * @example null
+             */
+            ixp: string[] | null;
+            /**
+             * City
+             * @description Общие города (measured, 1b).
+             * @example null
+             */
+            city: string[] | null;
+            /**
+             * Ixp City Reason Code
+             * @description Почему IXP и городов нет: в сравнении есть логический путь.
+             * @example KIND_NOT_APPLICABLE
+             */
+            ixp_city_reason_code: "KIND_NOT_APPLICABLE" | null;
+        };
+        /**
+         * SharedPartialOut
+         * @description AS, общая для части маршрутов (больше одного, но не всех).
+         */
+        SharedPartialOut: {
+            /**
+             * Asn
+             * @description Номер AS.
+             * @example 3356
+             */
+            asn: number;
+            /**
+             * Route Ids
+             * @description Маршруты, в которых она есть, в порядке сравнения.
+             * @example [
+             *       "r1.eyJhIjoiQVMxMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13",
+             *       "r1.eyJhIjoiQVMyMDAiLCJhdCI6ImxhdGVzdCIsImIiOiI4LjguOC44In0.13"
+             *     ]
+             */
+            route_ids: string[];
+        };
+        /**
+         * SimilarityOut
+         * @description Сходство пары маршрутов.
+         */
+        SimilarityOut: {
+            /**
+             * Jaccard
+             * @description Jaccard: общие AS / все AS двух маршрутов.
+             * @example 0.6
+             */
+            jaccard: number;
+            /**
+             * Lcs
+             * @description Длина LCS / длина большей последовательности.
+             * @example 0.75
+             */
+            lcs: number;
         };
         /**
          * SourceAttributionOut
@@ -2126,6 +2687,160 @@ export interface operations {
             };
             /** @description Invalid request */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    routes_compare_by_ids: {
+        parameters: {
+            query: {
+                /** @description 2–8 идентификаторов маршрутов из RouteSet через запятую. */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Метрики, общие AS, попарные выравнивания и окно observed_at. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CompareData_"];
+                };
+            };
+            /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Route not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description URI too long */
+            414: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Routing data is being rebuilt */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    routes_compare_by_specs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompareRequest"];
+            };
+        };
+        responses: {
+            /** @description То же, что GET; ответ не кешируется. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CompareData_"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden origin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Route not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Routing data is being rebuilt */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

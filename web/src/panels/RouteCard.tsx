@@ -41,6 +41,13 @@ export function Meter({ level }: { level: LogicalObserved['final_level'] }) {
   );
 }
 
+/** Состояние маршрута в наборе сравнения (09 §11.4): в наборе, набор полон. */
+export interface CompareControl {
+  inSet: boolean;
+  full: boolean;
+  onToggle: () => void;
+}
+
 interface Props {
   route: LogicalObserved;
   slot: number;
@@ -48,9 +55,10 @@ interface Props {
   hiddenSpeculative: boolean;
   onReveal: () => void;
   onCopyLink: () => void;
+  compare: CompareControl;
 }
 
-export function RouteCard({ route, slot, meta, hiddenSpeculative, onReveal, onCopyLink }: Props) {
+export function RouteCard({ route, slot, meta, hiddenSpeculative, onReveal, onCopyLink, compare }: Props) {
   const { t, i18n } = useLingui();
   const nodes = route.path.nodes;
   const vp = route.vantage_point;
@@ -214,6 +222,16 @@ export function RouteCard({ route, slot, meta, hiddenSpeculative, onReveal, onCo
         </dd>
       </dl>
 
+      <button
+        type="button"
+        className={styles.secondary}
+        aria-pressed={compare.inSet}
+        disabled={!compare.inSet && compare.full}
+        title={!compare.inSet && compare.full ? t`The comparison is full: remove a route first` : undefined}
+        onClick={compare.onToggle}
+      >
+        {compare.inSet ? <Trans>In comparison ✓ (remove)</Trans> : <Trans>Add to comparison</Trans>}
+      </button>
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={onCopyLink}>
           <Trans>Copy link</Trans>

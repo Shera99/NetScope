@@ -98,6 +98,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DB_POOL_MIN_SIZE` | backend | `2` | Пул соединений API: сколько держать открытыми |
 | `NETSCOPE_DB_POOL_MAX_SIZE` | backend | `20` | Пул соединений API: потолок на процесс (ADF §1 — не больше 20) |
 | `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
+| `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
 | `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
@@ -124,6 +125,8 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}` | Карточки префикса и IP: LPM, origin (MOAS), видимость, место по geo-IP | 1a |
 | `GET /v1/sources` | Источники и атрибуция: лицензия, атрибуция, версия в работе, момент данных, частота обновления, статус свежести (курсор, `limit` ≤ 100) | 1a |
 | `GET /v1/sources/{source_id}` | Один источник из списка; неизвестный — `404` | 1a |
+| `GET /v1/routes/compare?ids=…` | Сравнение 2–8 маршрутов по `route_id` на уровне AS: число AS, нижняя граница RTT, общие AS, Jaccard и LCS-выравнивание пар, окно `observed_at` | 1a |
+| `POST /v1/routes/compare` | То же по спецификациям `{a, b}` или `{route_id}` (когда URL длиннее 2 КБ); `no-store` | 1a |
 | `GET /healthz` | Процесс жив; зависимости не проверяются. Вне публичной схемы | — |
 | `GET /readyz` | Готовность: доступна ли БД (`200` или `503`). Вне публичной схемы | — |
 

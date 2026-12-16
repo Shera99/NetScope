@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from netscope import __version__
 from netscope.app.api.cards_v1 import router as cards_router
+from netscope.app.api.compare_v1 import router as compare_router
 from netscope.app.api.envelope import new_request_id
 from netscope.app.api.problems import install_problem_handlers
 from netscope.app.api.routes_v1 import router as routes_router
@@ -94,7 +95,7 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
     },
     {
         "name": "routes",
-        "description": "Маршруты A→B (`RouteSet`), `route_id`, сравнение",
+        "description": "Маршруты A→B (`RouteSet`), `route_id`, сравнение 2–8 маршрутов по AS",
         "externalDocs": {
             "description": "Контракт API, разделы 9 и 11.7",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
@@ -200,6 +201,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(search_router)
     app.include_router(cards_router)
+    # compare — раньше routes: иначе /v1/routes/compare совпал бы с /v1/routes/{route_id}.
+    app.include_router(compare_router)
     app.include_router(routes_router)
     app.include_router(sources_router)
 

@@ -1,5 +1,6 @@
 // Маршруты SPA (09 §3.3): карта на всех путях; /as, /ip, /prefix открывают карточку в панели.
-// Состояние экрана — в search-параметрах (a, b, r, proj, lang), без JSON-кодирования значений.
+// Состояние экрана — в search-параметрах (a, b, r, c, proj, lang), без JSON-кодирования значений.
+// c — набор сравнения: route_id через запятую (07 §11.9), /compare показывает сравнение.
 import {
   createRootRoute,
   createRoute,
@@ -14,6 +15,7 @@ export interface AppSearch {
   a?: string;
   b?: string;
   r?: string;
+  c?: string;
   proj?: '2d';
   lang?: string;
 }
@@ -29,10 +31,12 @@ const rootRoute = createRootRoute({
     const a = text(search.a);
     const b = text(search.b);
     const r = text(search.r);
+    const c = text(search.c);
     const lang = text(search.lang);
     if (a) out.a = a;
     if (b) out.b = b;
     if (r) out.r = r;
+    if (c) out.c = c;
     if (search.proj === '2d') out.proj = '2d';
     if (lang) out.lang = lang;
     return out;
@@ -46,8 +50,10 @@ export const ipRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ip
 export const prefixRoute = createRoute({ getParentRoute: () => rootRoute, path: '/prefix/$ip/$len' });
 // «Источники и атрибуция» (09 §3.3): панель поверх той же карты.
 export const sourcesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sources' });
+// Сравнение маршрутов набора c (09 §11): панель поверх той же карты.
+export const compareRoute = createRoute({ getParentRoute: () => rootRoute, path: '/compare' });
 
-const routeTree = rootRoute.addChildren([indexRoute, asRoute, ipRoute, prefixRoute, sourcesRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, asRoute, ipRoute, prefixRoute, sourcesRoute, compareRoute]);
 
 export const router = createRouter({
   routeTree,

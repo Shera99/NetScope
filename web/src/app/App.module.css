@@ -58,6 +58,36 @@
   border-left: 1px solid var(--border);
 }
 
+/* Набор сравнения над панелью маршрута (09 §11.4): сколько маршрутов, «Сравнить», «Очистить». */
+.compareTray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.compareTray span {
+  flex: 1;
+  color: var(--muted);
+}
+
+.compareTray button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.compareTray button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .focus {
   position: absolute;
   top: 16px;

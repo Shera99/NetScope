@@ -1,14 +1,17 @@
 // Оболочка экрана по утверждённому дизайну (09 §7, §10): поиск, карта с глобусом и 2D,
-// фокус на выбранном маршруте; в панели — маршрут или карточка AS, префикса, IP (Inspector).
+// фокус на выбранном маршруте; в панели — маршрут, карточка AS, префикса, IP (Inspector),
+// источники или сравнение набора маршрутов (?c=, /compare).
 // Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
+import { compareLimit, useCompare, useComparedRoutes } from '../compare/useCompare';
 import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
+import { ComparePanel } from '../panels/ComparePanel';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
 import { SourcesPanel } from '../panels/SourcesPanel';
 import { shortAsName } from '../routes/format';
@@ -33,6 +36,11 @@ export function App() {
   const byId = useRouteById(url.r || null);
   const params = useParams({ strict: false });
   const onSources = useLocation({ select: (location) => location.pathname === '/sources' });
+  const onCompare = useLocation({ select: (location) => location.pathname === '/compare' });
+  // Сравнение набора c: само сравнение и маршруты (для карты и имён AS) — только на /compare.
+  const comparison = useCompare(onCompare ? url.c : []);
+  const compared = useComparedRoutes(onCompare ? url.c : []);
+  const [limit] = useState(compareLimit);
   const mapRef = useRef<MapHandle>(null);
   // На телефоне атрибуция свёрнута в кнопку «©» (09 §10.1, доступна в одно касание).
   const [compact] = useState(() => window.matchMedia('(width < 768px)').matches);
@@ -52,11 +60,13 @@ export function App() {
     [items],
   );
   const visible = useMemo<VisibleRoute[]>(() => {
+    // На /compare — все маршруты набора, цвет по номеру в сравнении.
+    if (onCompare) return compared.flatMap((route, slot) => (route ? [{ route, slot }] : []));
     const chosen = showAll ? ready.map((item, slot) => ({ item, slot })) : ready.slice(selected, selected + 1).map((item) => ({ item, slot: selected }));
     return chosen
       .filter(({ item }) => item.route.final_level !== 'speculative' || revealed)
       .map(({ item, slot }) => ({ route: item.route, slot }));
-  }, [ready, selected, showAll, revealed]);
+  }, [onCompare, compared, ready, selected, showAll, revealed]);
   const drawing = useRouteDrawing(visible);
   const hidden = ready.length - visible.length;
 
@@ -77,6 +87,20 @@ export function App() {
             : { kind: 'loading' };
   const shownA = url.r ? (first?.source_endpoint.requested ?? '') : url.a;
   const shownB = url.r ? (first?.destination_endpoint.requested ?? '') : url.b;
+  const compareFor = (routeId: string) => ({
+    inSet: url.c.includes(routeId),
+    full: url.c.length >= limit,
+    onToggle: () => {
+      setUrl({ c: url.c.includes(routeId) ? url.c.filter((id) => id !== routeId) : [...url.c, routeId] });
+    },
+  });
+  const replaceCompare = useCallback(
+    (ids: string[]) => {
+      setUrl({ c: ids, compare: true });
+    },
+    [setUrl],
+  );
+  const shownMeta = onCompare ? comparison.data?.meta : meta;
   const copyLink = (routeId: string) => {
     const link = new URLSearchParams({ r: routeId });
     if (url.proj === 'mercator') link.set('proj', '2d');
@@ -111,7 +135,7 @@ export function App() {
             <MapView ref={mapRef} drawing={drawing} projection={url.proj} />
           </Suspense>
 
-          {ready.length > 1 && (
+          {ready.length > 1 && !onCompare && (
             <div className={styles.focus}>
               <span>
                 {showAll
@@ -166,7 +190,7 @@ export function App() {
           <details className={styles.attribution} open={!compact}>
             <summary aria-label={t`Sources and attribution`}>©</summary>
             <div className={styles.attributionList}>
-              {(meta?.attribution ?? []).map((a) => (
+              {(shownMeta?.attribution ?? []).map((a) => (
                 <a key={a.source_id} href={a.url} target="_blank" rel="noreferrer">
                   {a.text}
                 </a>
@@ -182,10 +206,21 @@ export function App() {
 
         <section
           className={styles.panel}
-          aria-label={onSources ? t`Sources and attribution` : params.asn || params.ip ? t`Details` : t`Routes`}
+          aria-label={
+            onSources ? t`Sources and attribution` : onCompare ? t`Comparison` : params.asn || params.ip ? t`Details` : t`Routes`
+          }
         >
           {onSources ? (
             <SourcesPanel hasRoute={Boolean(spec ?? url.r)} />
+          ) : onCompare ? (
+            <ComparePanel
+              ids={url.c}
+              routes={compared}
+              query={comparison}
+              hasRoute={Boolean(spec ?? url.r)}
+              onRemove={(routeId) => { replaceCompare(url.c.filter((id) => id !== routeId)); }}
+              onReplace={replaceCompare}
+            />
           ) : params.asn ? (
             <AsCardPanel
               key={params.asn}
@@ -204,18 +239,32 @@ export function App() {
               onRouteTo={(b) => { setUrl({ b, r: '', home: true }); }}
             />
           ) : (
-            <RoutePanel
-              state={panelState}
-              selected={selected}
-              showAll={showAll}
-              revealed={revealed}
-              b={shownB}
-              onSelect={select}
-              onReveal={reveal}
-              onPick={(a, b) => { setUrl({ a, b, r: '', home: true }); }}
-              onRetry={() => { void active.refetch(); }}
-              onCopyLink={copyLink}
-            />
+            <>
+              {url.c.length > 0 && (
+                <div className={styles.compareTray} role="region" aria-label={t`Comparison`}>
+                  <span>{plural(url.c.length, { one: '# route in comparison', other: '# routes in comparison' })}</span>
+                  <button type="button" disabled={url.c.length < 2} onClick={() => { setUrl({ compare: true }); }}>
+                    <Trans>Compare</Trans>
+                  </button>
+                  <button type="button" onClick={() => { setUrl({ c: [] }); }}>
+                    <Trans>Clear</Trans>
+                  </button>
+                </div>
+              )}
+              <RoutePanel
+                state={panelState}
+                selected={selected}
+                showAll={showAll}
+                revealed={revealed}
+                b={shownB}
+                onSelect={select}
+                onReveal={reveal}
+                onPick={(a, b) => { setUrl({ a, b, r: '', home: true }); }}
+                onRetry={() => { void active.refetch(); }}
+                onCopyLink={copyLink}
+                compareFor={compareFor}
+              />
+            </>
           )}
         </section>
       </div>

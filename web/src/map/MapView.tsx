@@ -6,6 +6,8 @@ import { LngLatBounds, Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSou
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
+import type { LngLat } from '../routes/geometry';
+import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
 import styles from './MapView.module.css';
 import { baseStyle } from './style';
 import type { DrawnMarker, MapDrawing, Projection } from './types';
@@ -53,8 +55,11 @@ function markerElement(marker: DrawnMarker): HTMLElement {
   return root;
 }
 
-function boundsOf(drawing: MapDrawing): LngLatBounds | null {
-  const points = [...drawing.lines.flatMap((l) => l.coords), ...drawing.markers.map((m) => m.lngLat)];
+function pointsOf(drawing: MapDrawing): LngLat[] {
+  return [...drawing.lines.flatMap((l) => l.coords), ...drawing.markers.map((m) => m.lngLat)];
+}
+
+function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   const first = points[0];
   if (!first) return null;
   const bounds = new LngLatBounds(first, first);
@@ -68,13 +73,26 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
   const markersRef = useRef<Marker[]>([]);
   const drawingRef = useRef(drawing);
   const readyRef = useRef(false);
+  const projectionRef = useRef(projection);
+  projectionRef.current = projection;
 
   const fit = () => {
     const map = mapRef.current;
-    const bounds = boundsOf(drawingRef.current);
-    if (!map || !bounds) return;
-    const padding = map.getContainer().clientWidth < 768 ? { top: 60, bottom: 40, left: 40, right: 70 } : 120;
-    map.fitBounds(bounds, { padding, maxZoom: 5, duration: 900 });
+    const points = pointsOf(drawingRef.current);
+    const center = sphericalCenter(points);
+    if (!map || !center) return;
+    const el = map.getContainer();
+    const compact = el.clientWidth < 768;
+    const padding = compact ? { top: 60, bottom: 40, left: 40, right: 70 } : 120;
+    if (projectionRef.current === 'globe') {
+      // Глобус: сферический центр и зум по угловому разбросу точек (camera.ts).
+      const pad = compact ? 70 : 120;
+      const available = Math.min(el.clientWidth, el.clientHeight) - 2 * pad;
+      map.easeTo({ center, zoom: globeZoom(points, center, Math.max(available, 120), 5), duration: 900 });
+      return;
+    }
+    const bounds = boundsOf(aroundLongitude(points, center[0]));
+    if (bounds) map.fitBounds(bounds, { padding, maxZoom: 5, duration: 900 });
   };
 
   useImperativeHandle(ref, () => ({

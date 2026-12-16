@@ -7,6 +7,7 @@
 import base64
 import binascii
 import json
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -51,7 +52,7 @@ from netscope.routes.public import (
     RouteResult,
     SubstitutionLevel,
     classify,
-    find_logical_route,
+    find_logical_routes,
 )
 from netscope.routing.public import DataRebuildingError
 from netscope.sources.public import SOURCES, SourceId, get_collector
@@ -128,7 +129,7 @@ async def get_route_set(
     элемент ``unavailable`` при статусе ``200``. Фаза 1a.
     """
     _validate_params(kinds, at, vantage)
-    result = await _compute(conn, a, b)
+    result = await compute_route(conn, a, b)
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
@@ -183,9 +184,9 @@ async def get_route(
     """
     spec, release = parse_route_id(route_id)
     a, b = spec["a"], spec["b"]
-    result = await _compute(conn, a, b)
+    result = await compute_route(conn, a, b)
     if result.status == "unavailable" or result.source is None or result.destination is None:
-        raise _route_not_found()
+        raise route_not_found()
 
     etag = strong_etag(result.release_id, POLICY_EPOCH, request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
@@ -199,7 +200,7 @@ async def get_route(
         if route.route_id == expected:
             break
     else:
-        raise _route_not_found()
+        raise route_not_found()
     superseded = route_id if release != result.release_id else None
     meta = _meta(request, result, sources, superseded_route_id=superseded)
     return Envelope[LogicalObserved](data=route, meta=meta, links=Links(self_=request.url.path))
@@ -209,23 +210,23 @@ def parse_route_id(raw: str) -> tuple[dict[str, str], int | None]:
     """Spec и выпуск из ``r1.<base64url(spec)>.<release_id>``; ошибка формата — 404 (07 §3.2)."""
     parts = raw.split(".")
     if len(parts) != 3 or parts[0] != "r1":
-        raise _route_not_found()
+        raise route_not_found()
     try:
         token = parts[1] + "=" * (-len(parts[1]) % 4)
         spec = json.loads(base64.urlsafe_b64decode(token))
         release = None if parts[2] == "None" else int(parts[2])
     except (ValueError, binascii.Error) as exc:
-        raise _route_not_found() from exc
+        raise route_not_found() from exc
     if (
         not isinstance(spec, dict)
         or spec.get("k") != "lo"
         or not all(isinstance(spec.get(key), str) and spec.get(key) for key in ("a", "b", "e"))
     ):
-        raise _route_not_found()
+        raise route_not_found()
     return {key: str(spec[key]) for key in ("a", "b", "e")}, release
 
 
-def _route_not_found() -> ApiError:
+def route_not_found() -> ApiError:
     return ApiError(
         404,
         TransportCode.NOT_FOUND,
@@ -234,10 +235,18 @@ def _route_not_found() -> ApiError:
     )
 
 
-async def _compute(conn: AsyncConn, a: str, b: str) -> RouteResult:
+async def compute_route(conn: AsyncConn, a: str, b: str) -> RouteResult:
     """Расчёт A→B: 503 при пересборке данных, 422 при неразрешимой точке."""
+    return (await compute_routes(conn, [(a, b)]))[0]
+
+
+async def compute_routes(conn: AsyncConn, pairs: Sequence[tuple[str, str]]) -> list[RouteResult]:
+    """Расчёт нескольких пар A→B на одной закреплённой версии RIB-вида.
+
+    503 — версии нет (пересборка); 422 — точка какой-либо пары не разрешается.
+    """
     try:
-        result = await find_logical_route(conn, a, b)
+        results = await find_logical_routes(conn, pairs)
     except DataRebuildingError as exc:
         raise ApiError(
             503,
@@ -246,9 +255,10 @@ async def _compute(conn: AsyncConn, a: str, b: str) -> RouteResult:
             "No published RIB view version; retry shortly.",
             retry_after=DATA_REBUILDING_RETRY_S,
         ) from exc
-    if result.status == "unavailable" and result.reason_code in _ENDPOINT_ERRORS:
-        raise _endpoint_error(result)
-    return result
+    for result in results:
+        if result.status == "unavailable" and result.reason_code in _ENDPOINT_ERRORS:
+            raise _endpoint_error(result)
+    return results
 
 
 def build_route_set(result: RouteResult, a: str, b: str) -> tuple[RouteSet, set[SourceId]]:
@@ -423,7 +433,7 @@ def _logical(
         raise RuntimeError("Готовый маршрут без достоверности")
     level = result.representativeness.level
     sources: set[SourceId] = {get_collector(c).source for c, _ in v.peers}
-    element = _element_key(level, v)
+    element = element_key(level, v)
     nodes, segments = _path(result, v, level)
     if any(n.name or n.registration_cc for n in nodes):
         sources.add(SourceId.IPTOASN)
@@ -431,7 +441,7 @@ def _logical(
         sources.add(SourceId.DBIP_LITE)
     # У общего хвоста S4 одной точки наблюдения нет: collector и peer_asn — null.
     first = v.peers[0] if v.peers and level is not SubstitutionLevel.S4 else None
-    observed = _observed_at(result, v)
+    observed = variant_observed_at(result, v)
     method = result.substitution.method if result.substitution else "BGP_SELF"
     route = LogicalObserved(
         kind="logical_observed",
@@ -487,7 +497,7 @@ def _logical(
     return route, sources
 
 
-def _element_key(level: SubstitutionLevel, v: PathVariant) -> str:
+def element_key(level: SubstitutionLevel, v: PathVariant) -> str:
     """Ключ элемента в route_id: peer, U (S2) или общий хвост (S4)."""
     peer = f"p:{v.peers[0][0]}:{v.peers[0][1]}" if v.peers else ""
     if v.attachment is not None:
@@ -547,7 +557,7 @@ def _node(
     )
 
 
-def _observed_at(result: RouteResult, v: PathVariant) -> datetime | None:
+def variant_observed_at(result: RouteResult, v: PathVariant) -> datetime | None:
     times = [result.dump_times[c] for c, _ in v.peers if c in result.dump_times]
     return min(times) if times else result.data_as_of
 

@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import type { LogicalObserved, Meta, ProblemError, RouteSetItem } from '../api/client';
 import { slotColor } from '../routes/drawing';
 import { levelLabel, problemMessage } from '../routes/format';
-import { RouteCard } from './RouteCard';
+import { RouteCard, type CompareControl } from './RouteCard';
 import styles from './RoutePanel.module.css';
 
 // Подписи примеров — географические названия, не переводятся.
@@ -45,10 +45,12 @@ interface Props {
   onPick: (a: string, b: string) => void;
   onRetry: () => void;
   onCopyLink: (routeId: string) => void;
+  /** Кнопка сравнения для маршрута с этим route_id. */
+  compareFor: (routeId: string) => CompareControl;
   b: string;
 }
 
-export function RoutePanel({ state, selected, showAll, revealed, onSelect, onReveal, onPick, onRetry, onCopyLink, b }: Props) {
+export function RoutePanel({ state, selected, showAll, revealed, onSelect, onReveal, onPick, onRetry, onCopyLink, compareFor, b }: Props) {
   const { t, i18n } = useLingui();
 
   if (state.kind === 'idle') {
@@ -181,6 +183,7 @@ export function RoutePanel({ state, selected, showAll, revealed, onSelect, onRev
         hiddenSpeculative={current.route.final_level === 'speculative' && !revealed}
         onReveal={onReveal}
         onCopyLink={() => { onCopyLink(current.route.route_id); }}
+        compare={compareFor(current.route.route_id)}
       />
     </>
   );

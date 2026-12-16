@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: url.c.length
+#: src/app/App.tsx:245
+msgid "{0, plural, one {# route in comparison} other {# routes in comparison}}"
+msgstr "{0, plural, one {# route in comparison} other {# routes in comparison}}"
+
 #. placeholder {0}: cityLabel(c.geo.city, c.geo.country)
 #: src/panels/CardPanels.tsx:287
 msgid "{0} · geo-IP, not verified"
@@ -14,20 +19,27 @@ msgstr "{0} · geo-IP, not verified"
 
 #. placeholder {0}: place(route.source_endpoint.place)
 #. placeholder {1}: place(route.destination_endpoint.place)
-#: src/panels/RouteCard.tsx:211
+#: src/panels/RouteCard.tsx:219
 msgid "{0} → {1}, DB-IP geo-IP, not verified"
 msgstr "{0} → {1}, DB-IP geo-IP, not verified"
 
-#: src/app/App.tsx:119
+#. placeholder {0}: data.routes.length
+#: src/panels/ComparePanel.tsx:122
+msgid "{0} routes"
+msgstr "{0} routes"
+
+#: src/app/App.tsx:143
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 
 #: src/panels/CardPanels.tsx:21
+#: src/panels/ComparePanel.tsx:38
 #: src/panels/SourcesPanel.tsx:17
 msgid "← Back to the route"
 msgstr "← Back to the route"
 
 #: src/panels/CardPanels.tsx:21
+#: src/panels/ComparePanel.tsx:38
 #: src/panels/SourcesPanel.tsx:17
 msgid "← Close"
 msgstr "← Close"
@@ -36,28 +48,40 @@ msgstr "← Close"
 msgid "A and B are in the same network: there is no path between networks."
 msgstr "A and B are in the same network: there is no path between networks."
 
-#: src/panels/RouteCard.tsx:208
+#: src/panels/RouteCard.tsx:216
 msgid "A and B places"
 msgstr "A and B places"
 
-#: src/app/App.tsx:162
+#: src/app/App.tsx:186
 msgid "A and B, placed by IP geolocation (not verified)"
 msgstr "A and B, placed by IP geolocation (not verified)"
+
+#: src/panels/ComparePanel.tsx:239
+msgid "A or B has no place (an AS number or an address without a city)"
+msgstr "A or B has no place (an AS number or an address without a city)"
 
 #: src/routes/format.ts:43
 msgid "A place is not a network. Enter an AS number, an IP address or a prefix."
 msgstr "A place is not a network. Enter an AS number, an IP address or a prefix."
 
-#: src/panels/RouteCard.tsx:103
+#: src/panels/RouteCard.tsx:111
 msgid "A speculative hypothesis is hidden"
 msgstr "A speculative hypothesis is hidden"
 
+#: src/panels/ComparePanel.tsx:77
+msgid "Add at least two routes: open a route and press “Add to comparison”."
+msgstr "Add at least two routes: open a route and press “Add to comparison”."
+
+#: src/panels/RouteCard.tsx:233
+msgid "Add to comparison"
+msgstr "Add to comparison"
+
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:118
+#: src/app/App.tsx:142
 msgid "All {0} routes shown"
 msgstr "All {0} routes shown"
 
-#: src/app/App.tsx:177
+#: src/app/App.tsx:201
 msgid "All sources and licenses"
 msgstr "All sources and licenses"
 
@@ -65,7 +89,7 @@ msgstr "All sources and licenses"
 msgid "Announced prefixes"
 msgstr "Announced prefixes"
 
-#: src/panels/RouteCard.tsx:68
+#: src/panels/RouteCard.tsx:76
 #: src/routes/format.ts:33
 msgid "another network"
 msgstr "another network"
@@ -91,11 +115,11 @@ msgstr "B is in the routing table, but no session gave a path we could show. Try
 msgid "B's prefix is announced by several networks (MOAS)."
 msgstr "B's prefix is announced by several networks (MOAS)."
 
-#: src/app/App.tsx:174
+#: src/app/App.tsx:198
 msgid "Borders: Natural Earth"
 msgstr "Borders: Natural Earth"
 
-#: src/panels/RoutePanel.tsx:84
+#: src/panels/RoutePanel.tsx:86
 msgid "Building the route…"
 msgstr "Building the route…"
 
@@ -111,36 +135,70 @@ msgstr "Built from"
 msgid "Check the input: {fields}"
 msgstr "Check the input: {fields}"
 
-#: src/panels/RoutePanel.tsx:98
+#: src/panels/RoutePanel.tsx:100
 msgid "Choose a network"
 msgstr "Choose a network"
+
+#: src/app/App.tsx:250
+msgid "Clear"
+msgstr "Clear"
 
 #: src/panels/SourcesPanel.tsx:98
 msgid "Collectors"
 msgstr "Collectors"
 
-#: src/panels/RoutePanel.tsx:154
+#: src/panels/RoutePanel.tsx:156
 msgid "common tail"
 msgstr "common tail"
 
 #. placeholder {0}: String(vp.observed_by)
-#: src/panels/RouteCard.tsx:63
+#: src/panels/RouteCard.tsx:71
 msgid "Common tail of paths to B, seen by {0} sessions"
 msgstr "Common tail of paths to B, seen by {0} sessions"
 
-#: src/panels/RouteCard.tsx:117
+#: src/app/App.tsx:247
+msgid "Compare"
+msgstr "Compare"
+
+#: src/panels/ComparePanel.tsx:74
+msgid "Compare routes"
+msgstr "Compare routes"
+
+#: src/panels/ComparePanel.tsx:87
+msgid "Comparing routes…"
+msgstr "Comparing routes…"
+
+#: src/app/App.tsx:210
+#: src/app/App.tsx:244
+msgid "Comparison"
+msgstr "Comparison"
+
+#: src/panels/ComparePanel.tsx:118
+msgid "Comparison · AS level"
+msgstr "Comparison · AS level"
+
+#: src/panels/ComparePanel.tsx:97
+msgid "Comparison is unavailable."
+msgstr "Comparison is unavailable."
+
+#: src/panels/ComparePanel.tsx:167
+msgid "Comparison views"
+msgstr "Comparison views"
+
+#: src/panels/ComparePanel.tsx:225
+#: src/panels/RouteCard.tsx:125
 msgid "Confidence"
 msgstr "Confidence"
 
-#: src/panels/RouteCard.tsx:219
+#: src/panels/RouteCard.tsx:237
 msgid "Copy link"
 msgstr "Copy link"
 
-#: src/panels/RouteCard.tsx:222
+#: src/panels/RouteCard.tsx:240
 msgid "Copy route ID"
 msgstr "Copy route ID"
 
-#: src/panels/RouteCard.tsx:157
+#: src/panels/RouteCard.tsx:165
 msgid "Country: where the network is registered, not where traffic went."
 msgstr "Country: where the network is registered, not where traffic went."
 
@@ -152,14 +210,15 @@ msgstr "Daily"
 msgid "Data"
 msgstr "Data"
 
-#: src/panels/RouteCard.tsx:194
+#: src/panels/RouteCard.tsx:202
 #: src/panels/SourcesPanel.tsx:88
 msgid "Data as of"
 msgstr "Data as of"
 
 #: src/panels/CardPanels.tsx:184
 #: src/panels/CardPanels.tsx:308
-#: src/panels/RouteCard.tsx:202
+#: src/panels/ComparePanel.tsx:196
+#: src/panels/RouteCard.tsx:210
 #: src/panels/SourcesPanel.tsx:181
 msgid "Dataset"
 msgstr "Dataset"
@@ -168,11 +227,15 @@ msgstr "Dataset"
 msgid "Destination endpoint B"
 msgstr "Destination endpoint B"
 
-#: src/app/App.tsx:185
+#: src/app/App.tsx:210
 msgid "Details"
 msgstr "Details"
 
-#: src/panels/RoutePanel.tsx:61
+#: src/panels/ComparePanel.tsx:108
+msgid "Differences"
+msgstr "Differences"
+
+#: src/panels/RoutePanel.tsx:63
 msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 msgstr "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 
@@ -186,23 +249,27 @@ msgstr "Every {0} h"
 msgid "Every {0} months"
 msgstr "Every {0} months"
 
+#: src/panels/ComparePanel.tsx:354
+msgid "Exchange points and cities are compared only between measured routes."
+msgstr "Exchange points and cities are compared only between measured routes."
+
 #: src/panels/SourcesPanel.tsx:157
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/app/App.tsx:139
+#: src/app/App.tsx:163
 msgid "Fit route"
 msgstr "Fit route"
 
-#: src/app/App.tsx:122
+#: src/app/App.tsx:146
 msgid "Focus"
 msgstr "Focus"
 
-#: src/app/App.tsx:130
+#: src/app/App.tsx:154
 msgid "Globe"
 msgstr "Globe"
 
-#: src/panels/RoutePanel.tsx:171
+#: src/panels/RoutePanel.tsx:173
 msgid "Hidden"
 msgstr "Hidden"
 
@@ -213,6 +280,19 @@ msgstr "High"
 #: src/panels/RouteCard.tsx:14
 msgid "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
 msgstr "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
+
+#. placeholder {0}: all.length
+#: src/panels/ComparePanel.tsx:318
+msgid "In all routes ({0})"
+msgstr "In all routes ({0})"
+
+#: src/panels/RouteCard.tsx:233
+msgid "In comparison ✓ (remove)"
+msgstr "In comparison ✓ (remove)"
+
+#: src/panels/ComparePanel.tsx:337
+msgid "In some routes"
+msgstr "In some routes"
 
 #: src/panels/CardPanels.tsx:227
 msgid "IP address"
@@ -226,7 +306,7 @@ msgstr "IP or prefix"
 msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
-#: src/app/App.tsx:148
+#: src/app/App.tsx:172
 msgid "Legend"
 msgstr "Legend"
 
@@ -234,7 +314,7 @@ msgstr "Legend"
 msgid "License"
 msgstr "License"
 
-#: src/app/App.tsx:110
+#: src/app/App.tsx:134
 msgid "Loading map…"
 msgstr "Loading map…"
 
@@ -244,11 +324,11 @@ msgstr "Loading map…"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/panels/RouteCard.tsx:87
+#: src/panels/RouteCard.tsx:95
 msgid "Logical path · AS level"
 msgstr "Logical path · AS level"
 
-#: src/app/App.tsx:151
+#: src/app/App.tsx:175
 msgid "Logical path (AS path) — schematic, not geography"
 msgstr "Logical path (AS path) — schematic, not geography"
 
@@ -260,13 +340,17 @@ msgstr "Low"
 msgid "Map"
 msgstr "Map"
 
-#: src/app/App.tsx:128
+#: src/app/App.tsx:152
 msgid "Map projection"
 msgstr "Map projection"
 
 #: src/routes/format.ts:18
 msgid "Medium"
 msgstr "Medium"
+
+#: src/panels/ComparePanel.tsx:107
+msgid "Metrics"
+msgstr "Metrics"
 
 #: src/sources/format.ts:13
 msgid "Monthly"
@@ -284,7 +368,15 @@ msgstr "Neighbors · prefixes"
 msgid "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
 msgstr "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
 
-#: src/app/App.tsx:158
+#: src/panels/ComparePanel.tsx:219
+msgid "Networks"
+msgstr "Networks"
+
+#: src/panels/ComparePanel.tsx:303
+msgid "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
+msgstr "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
+
+#: src/app/App.tsx:182
 msgid "Networks on the path, in order; their place on the line is schematic"
 msgstr "Networks on the path, in order; their place on the line is schematic"
 
@@ -296,11 +388,15 @@ msgstr "No — only the common tail of paths to B (S4)"
 msgid "No — substituted by a session in the same country (S3)"
 msgstr "No — substituted by a session in the same country (S3)"
 
-#: src/panels/RoutePanel.tsx:128
+#: src/panels/ComparePanel.tsx:322
+msgid "No network is shared by all routes."
+msgstr "No network is shared by all routes."
+
+#: src/panels/RoutePanel.tsx:130
 msgid "No route"
 msgstr "No route"
 
-#: src/panels/RouteCard.tsx:106
+#: src/panels/RouteCard.tsx:114
 msgid "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
 msgstr "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
 
@@ -325,9 +421,20 @@ msgstr "Not displayed"
 msgid "not required"
 msgstr "not required"
 
-#: src/panels/RouteCard.tsx:123
+#: src/panels/RouteCard.tsx:131
 msgid "Observation"
 msgstr "Observation"
+
+#. placeholder {0}: utc(observed.from, i18n.locale)
+#: src/panels/ComparePanel.tsx:126
+msgid "Observed {0}"
+msgstr "Observed {0}"
+
+#. placeholder {0}: utc(observed.from, i18n.locale)
+#. placeholder {1}: utc(observed.to, i18n.locale)
+#: src/panels/ComparePanel.tsx:128
+msgid "Observed {0} – {1}"
+msgstr "Observed {0} – {1}"
 
 #: src/panels/CardPanels.tsx:146
 msgid "Observed adjacency only: provider and customer relationships are not published yet. “×” — sessions that see the link."
@@ -335,11 +442,11 @@ msgstr "Observed adjacency only: provider and customer relationships are not pub
 
 #. placeholder {0}: String(vp.peer_asn ?? '?')
 #. placeholder {1}: vp.collector ?? '—'
-#: src/panels/RouteCard.tsx:64
+#: src/panels/RouteCard.tsx:72
 msgid "Observed at peer AS{0} on {1}"
 msgstr "Observed at peer AS{0} on {1}"
 
-#: src/panels/RouteCard.tsx:72
+#: src/panels/RouteCard.tsx:80
 #: src/routes/format.ts:31
 msgid "Only the common tail of paths to B is shown; the path from A is not claimed."
 msgstr "Only the common tail of paths to B is shown; the path from A is not claimed."
@@ -356,24 +463,28 @@ msgstr "Out of date"
 msgid "Partly — via A's neighbour; A's choice not seen (S2)"
 msgstr "Partly — via A's neighbour; A's choice not seen (S2)"
 
-#: src/panels/RouteCard.tsx:129
+#: src/panels/RouteCard.tsx:137
 msgid "Path from A?"
 msgstr "Path from A?"
 
 #. placeholder {0}: String(aAsn)
-#: src/panels/RouteCard.tsx:74
+#: src/panels/RouteCard.tsx:82
 msgid "Path shown from {vantage}, not from A (AS{0})."
 msgstr "Path shown from {vantage}, not from A (AS{0})."
 
-#: src/panels/RouteCard.tsx:75
+#: src/panels/RouteCard.tsx:83
 #: src/routes/format.ts:34
 msgid "Path shown from {vantage}, not from A."
 msgstr "Path shown from {vantage}, not from A."
 
 #. placeholder {0}: nodes.length
-#: src/panels/RouteCard.tsx:137
+#: src/panels/RouteCard.tsx:145
 msgid "Path: {0} networks"
 msgstr "Path: {0} networks"
+
+#: src/panels/ComparePanel.tsx:284
+msgid "Paths split after AS{div}. "
+msgstr "Paths split after AS{div}. "
 
 #: src/panels/CardPanels.tsx:284
 msgid "Place"
@@ -395,14 +506,21 @@ msgstr "Prefixes seen by up to {0} of {1} sessions"
 
 #. placeholder {0}: card.data.meta.dataset_version ?? '—'
 #. placeholder {0}: meta.dataset_version ?? '—'
+#. placeholder {0}: query.data?.meta.dataset_version ?? '—'
 #: src/panels/CardPanels.tsx:187
 #: src/panels/CardPanels.tsx:311
-#: src/panels/RouteCard.tsx:205
+#: src/panels/ComparePanel.tsx:199
+#: src/panels/RouteCard.tsx:213
 #: src/panels/SourcesPanel.tsx:184
 msgid "release {0}"
 msgstr "release {0}"
 
-#: src/panels/RoutePanel.tsx:115
+#. placeholder {0}: String(r.label_index)
+#: src/panels/ComparePanel.tsx:157
+msgid "Remove route {0} from comparison"
+msgstr "Remove route {0} from comparison"
+
+#: src/panels/RoutePanel.tsx:117
 msgid "Retry now"
 msgstr "Retry now"
 
@@ -410,8 +528,12 @@ msgstr "Retry now"
 msgid "Role in paths"
 msgstr "Role in paths"
 
+#: src/panels/ComparePanel.tsx:216
+msgid "Route"
+msgstr "Route"
+
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:119
+#: src/app/App.tsx:143
 msgid "Route {0} in focus"
 msgstr "Route {0} in focus"
 
@@ -419,18 +541,32 @@ msgstr "Route {0} in focus"
 msgid "Route to here (B)"
 msgstr "Route to here (B)"
 
-#: src/app/App.tsx:185
+#: src/app/App.tsx:210
 msgid "Routes"
 msgstr "Routes"
 
 #. placeholder {0}: ready.length
-#: src/panels/RoutePanel.tsx:149
+#: src/panels/RoutePanel.tsx:151
 msgid "Routes ({0})"
 msgstr "Routes ({0})"
 
 #: src/routes/format.ts:45
 msgid "Routing data is being rebuilt. Try again in a few seconds."
 msgstr "Routing data is being rebuilt. Try again in a few seconds."
+
+#: src/panels/ComparePanel.tsx:222
+msgid "RTT lower bound"
+msgstr "RTT lower bound"
+
+#: src/panels/ComparePanel.tsx:250
+msgid "RTT lower bound: distance between the places of A and B at two thirds of the speed of light — an estimate from below, not a measurement; places are by geo-IP. Hop count, measured RTT and reachability come with traceroute measurements."
+msgstr "RTT lower bound: distance between the places of A and B at two thirds of the speed of light — an estimate from below, not a measurement; places are by geo-IP. Hop count, measured RTT and reachability come with traceroute measurements."
+
+#. placeholder {0}: percent(p.similarity.lcs)
+#. placeholder {1}: percent(p.similarity.jaccard)
+#: src/panels/ComparePanel.tsx:277
+msgid "same order {0} · shared networks {1}"
+msgstr "same order {0} · shared networks {1}"
 
 #. placeholder {0}: String(c.visibility.peers_seen)
 #. placeholder {1}: String(c.visibility.peers_total)
@@ -450,11 +586,15 @@ msgstr "Several networks announce this prefix (MOAS)."
 msgid "share-alike"
 msgstr "share-alike"
 
-#: src/app/App.tsx:122
+#: src/panels/ComparePanel.tsx:109
+msgid "Shared"
+msgstr "Shared"
+
+#: src/app/App.tsx:146
 msgid "Show all"
 msgstr "Show all"
 
-#: src/panels/RoutePanel.tsx:58
+#: src/panels/RoutePanel.tsx:60
 msgid "Show how traffic gets from A to B"
 msgstr "Show how traffic gets from A to B"
 
@@ -463,7 +603,7 @@ msgstr "Show how traffic gets from A to B"
 msgid "Show more"
 msgstr "Show more"
 
-#: src/panels/RouteCard.tsx:109
+#: src/panels/RouteCard.tsx:117
 msgid "Show on map"
 msgstr "Show on map"
 
@@ -471,7 +611,7 @@ msgstr "Show on map"
 msgid "Show route"
 msgstr "Show route"
 
-#: src/panels/RouteCard.tsx:185
+#: src/panels/RouteCard.tsx:193
 msgid "Source"
 msgstr "Source"
 
@@ -481,11 +621,12 @@ msgstr "Source endpoint A"
 
 #: src/panels/CardPanels.tsx:180
 #: src/panels/CardPanels.tsx:304
+#: src/panels/ComparePanel.tsx:192
 msgid "Sources"
 msgstr "Sources"
 
-#: src/app/App.tsx:167
-#: src/app/App.tsx:185
+#: src/app/App.tsx:191
+#: src/app/App.tsx:210
 #: src/panels/SourcesPanel.tsx:145
 msgid "Sources and attribution"
 msgstr "Sources and attribution"
@@ -510,11 +651,15 @@ msgstr "Suggestions"
 msgid "Swap A and B"
 msgstr "Swap A and B"
 
+#: src/panels/RouteCard.tsx:230
+msgid "The comparison is full: remove a route first"
+msgstr "The comparison is full: remove a route first"
+
 #: src/panels/RouteCard.tsx:19
 msgid "The data is older than 10 hours."
 msgstr "The data is older than 10 hours."
 
-#: src/panels/RoutePanel.tsx:142
+#: src/panels/RoutePanel.tsx:144
 msgid "The link pointed to older data; the route was recalculated on the current dataset."
 msgstr "The link pointed to older data; the route was recalculated on the current dataset."
 
@@ -522,13 +667,22 @@ msgstr "The link pointed to older data; the route was recalculated on the curren
 msgid "The path contains an AS_SET: the order inside it is unknown."
 msgstr "The path contains an AS_SET: the order inside it is unknown."
 
-#: src/panels/RouteCard.tsx:161
+#: src/panels/RouteCard.tsx:169
 msgid "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
 msgstr "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
 
 #: src/panels/RouteCard.tsx:18
 msgid "The path looks like it may contain AS path poisoning."
 msgstr "The path looks like it may contain AS path poisoning."
+
+#. placeholder {0}: String(w.span_hours ?? '')
+#: src/panels/ComparePanel.tsx:137
+msgid "The routes were observed {0} h apart: paths may have changed in between. The comparison is still shown."
+msgstr "The routes were observed {0} h apart: paths may have changed in between. The comparison is still shown."
+
+#: src/panels/ComparePanel.tsx:285
+msgid "They join again at AS{conv}."
+msgstr "They join again at AS{conv}."
 
 #: src/routes/format.ts:41
 msgid "This prefix is announced by several networks. Choose one:"
@@ -571,7 +725,7 @@ msgstr "upstream?"
 msgid "Use as A"
 msgstr "Use as A"
 
-#: src/panels/RouteCard.tsx:59
+#: src/panels/RouteCard.tsx:67
 msgid "vantage"
 msgstr "vantage"
 
@@ -579,7 +733,7 @@ msgstr "vantage"
 msgid "Version"
 msgstr "Version"
 
-#: src/panels/RoutePanel.tsx:167
+#: src/panels/RoutePanel.tsx:169
 msgid "via AS{peer} · {collector}"
 msgstr "via AS{peer} · {collector}"
 
@@ -589,7 +743,7 @@ msgid "Visibility"
 msgstr "Visibility"
 
 #. placeholder {0}: route.confidence.basis.length
-#: src/panels/RouteCard.tsx:172
+#: src/panels/RouteCard.tsx:180
 msgid "Why this level ({0})"
 msgstr "Why this level ({0})"
 
@@ -605,10 +759,10 @@ msgstr "Yes — A's own BGP session (S0)"
 msgid "Yes — observed from A's network (S1)"
 msgstr "Yes — observed from A's network (S1)"
 
-#: src/app/App.tsx:137
+#: src/app/App.tsx:161
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/app/App.tsx:138
+#: src/app/App.tsx:162
 msgid "Zoom out"
 msgstr "Zoom out"

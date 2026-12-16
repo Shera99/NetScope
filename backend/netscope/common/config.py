@@ -51,6 +51,13 @@ class Settings(BaseSettings):
         le=60,
         description="Сколько ждать свободное соединение пула, секунды; дольше — 503.",
     )
+    app_origins: str = Field(
+        default="http://127.0.0.1:5173,http://localhost:5173",
+        description=(
+            "Origin приложения через запятую. Анонимный POST (compare) с заголовком Origin "
+            "не из списка отклоняется — 403 CSRF_FAILED (07 §5.3). В dev — адрес Vite."
+        ),
+    )
     data_dir: Path = Field(
         default=Path("data"),
         description=(
@@ -58,6 +65,11 @@ class Settings(BaseSettings):
             "В Docker Compose — /app/data (папка data/ репозитория, не коммитится)."
         ),
     )
+
+    @property
+    def app_origin_set(self) -> frozenset[str]:
+        """Origin приложения (``app_origins``) без пробелов и завершающего ``/``."""
+        return frozenset(o.strip().rstrip("/") for o in self.app_origins.split(",") if o.strip())
 
     @property
     def mrt_cache_dir(self) -> Path:
