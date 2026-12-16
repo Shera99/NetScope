@@ -270,10 +270,18 @@ make jobs                      # очередь: задачи за сутки и
 ```bash
 make check       # ruff, формат, mypy --strict, import-linter, pytest (с PostgreSQL)
 make test-unit   # только тесты без БД
-make web-check   # frontend: ESLint, tsc --noEmit, Vitest
+make web-check   # frontend: ESLint, tsc --noEmit, Vitest, бюджеты JS
+make web-budget  # бюджеты JS по продакшен-сборке: критический ≤ 180, до первого кадра карты ≤ 700 КБ gz
+make web-preview # продакшен-сборка на http://127.0.0.1:4173 для замера карты (?perf=1)
 make web-types   # обновить типы API frontend из /v1/openapi.json (нужен запущенный API)
 make help        # все команды
 ```
+
+### Замер производительности карты (G0-4)
+
+`make web-preview` поднимает продакшен-сборку на `http://127.0.0.1:4173`. Параметр `?perf=1` добавляет панель замера: кнопка запускает одинаковый на всех устройствах сценарий камеры (~30 с: глобус, перелёт к городу, панорама в 2D, отдаление) и показывает FPS (медиана и p5, норм. на 60 Гц) против бюджетов D-24, время до интерактивной карты, объём первой загрузки и кучу JS. Вкладка должна быть на переднем плане: прогон с задушенными кадрами помечается недействительным. Пример: `http://127.0.0.1:4173/?a=80.81.192.1&b=133.242.0.1&l=dc&perf=1`.
+
+С телефона в той же сети — `PREVIEW_BIND=0.0.0.0 make web-preview` и адрес Mac в сети вместо `127.0.0.1`; после замера остановить (`docker compose --profile perf stop web-preview`). Журнал замеров — [research/step1-g0-4.md](docs/architecture/research/step1-g0-4.md).
 
 ## Структура репозитория
 

@@ -200,6 +200,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
   // Карта создаётся один раз; проекция дальше меняется через setProjection.
   useEffect(() => {
     if (!container.current) return;
+    // ?perf=1 — замер G0-4 (perf/probe.ts, отдельный чанк): записи Resource Timing всех
+    // запросов тайлов, а не первых 250.
+    const perf = new URLSearchParams(window.location.search).has('perf');
+    if (perf) performance.setResourceTimingBufferSize(5000);
     const map = new MapLibreMap({
       container: container.current,
       style: baseStyle(projection),
@@ -216,6 +220,11 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
       syncIxp(map, ixpRef.current, ROUTE_LAYERS_START, absoluteTiles);
       syncOsm(map, osmRef.current, map.getLayer(IXP_POINTS) ? IXP_POINTS : ROUTE_LAYERS_START, absoluteTiles);
       render(map, drawingRef.current);
+      if (perf) {
+        void import('../perf/probe').then((m) => {
+          m.attachProbe(map);
+        });
+      }
     });
     // Наведение (09 §5.3): город — точка (feature-state hover) и название; IXP — название и
     // число участников. Одна подсказка на карту; IXP поверх городов.

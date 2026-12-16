@@ -88,6 +88,26 @@ services:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"
     command: ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]
 
+  # Продакшен-сборка SPA для замера G0-4 (make web-preview): vite build + vite preview с теми
+  # же прокси /v1 и /tiles. По умолчанию слушает только 127.0.0.1; для телефона в локальной
+  # сети — PREVIEW_BIND=0.0.0.0 (на время замера).
+  web-preview:
+    image: netscope/web-dev
+    profiles: ["perf"]
+    environment:
+      API_PROXY_TARGET: http://backend:8000
+      TILES_PROXY_TARGET: http://tiles:80
+      pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
+    volumes:
+      - ./web:/app/web
+      - web-node-modules:/app/web/node_modules
+    depends_on:
+      - backend
+      - tiles
+    ports:
+      - "${PREVIEW_BIND:-127.0.0.1}:${PREVIEW_PORT:-4173}:4173"
+    command: ["sh", "-c", "pnpm budget && pnpm exec vite preview --host 0.0.0.0 --port 4173 --strictPort"]
+
 volumes:
   pgdata:
   venv:

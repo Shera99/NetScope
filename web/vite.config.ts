@@ -23,6 +23,8 @@ export default defineConfig({
   build: {
     // Чанк карты — это MapLibre (~300 КБ gzip, 09 §3.4); он грузится отдельно от оболочки.
     chunkSizeWarningLimit: 1200,
+    // Манифест чанков читает проверка бюджетов JS (scripts/bundle-budget.ts, FF-10).
+    manifest: true,
   },
   test: {
     environment: 'jsdom',

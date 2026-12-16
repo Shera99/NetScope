@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -47,10 +47,17 @@ web-types: ## Типы API для frontend из /v1/openapi.json (нужен з�
 web-i18n: ## Обновить каталоги строк интерфейса (Lingui extract: en, ru)
 	$(WEB) pnpm i18n:extract
 
-web-check: ## Проверки frontend: ESLint, tsc --noEmit, Vitest
+web-check: ## Проверки frontend: ESLint, tsc --noEmit, Vitest, бюджеты JS
 	$(WEB) pnpm lint
 	$(WEB) pnpm typecheck
 	$(WEB) pnpm test
+	$(WEB) pnpm budget
+
+web-budget: ## Бюджеты JS по продакшен-сборке (FF-10): критический ≤ 180, до первого кадра ≤ 700 КБ gz
+	$(WEB) pnpm budget
+
+web-preview: ## Продакшен-сборка для замера G0-4 на http://127.0.0.1:4173/?perf=1 (телефон: PREVIEW_BIND=0.0.0.0)
+	$(COMPOSE) --profile perf up web-preview
 
 lock: ## Обновить uv.lock по pyproject.toml
 	$(RUN) uv lock

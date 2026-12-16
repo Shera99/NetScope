@@ -219,6 +219,15 @@ msgstr "Comparison views"
 msgid "Confidence"
 msgstr "Confidence"
 
+#: src/perf/probe.ts:178
+msgid "Copied"
+msgstr "Copied"
+
+#: src/perf/probe.ts:174
+#: src/perf/probe.ts:235
+msgid "Copy JSON"
+msgstr "Copy JSON"
+
 #: src/panels/RouteCard.tsx:237
 msgid "Copy link"
 msgstr "Copy link"
@@ -275,6 +284,10 @@ msgstr "Differences"
 #: src/app/App.tsx:215
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: src/perf/probe.ts:236
+msgid "Done. Press “Copy JSON” and paste the whole result into the chat."
+msgstr "Done. Press “Copy JSON” and paste the whole result into the chat."
 
 #: src/panels/RoutePanel.tsx:63
 msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
@@ -392,6 +405,14 @@ msgstr "Low"
 #: src/panels/SourcesPanel.tsx:187
 msgid "Map"
 msgstr "Map"
+
+#: src/perf/probe.ts:194
+msgid "Map is ready. Keep this tab in front and do not touch the map during the run (~30 s)."
+msgstr "Map is ready. Keep this tab in front and do not touch the map during the run (~30 s)."
+
+#: src/perf/probe.ts:164
+msgid "Map performance (G0-4)"
+msgstr "Map performance (G0-4)"
 
 #: src/app/App.tsx:235
 msgid "Map projection"
@@ -627,6 +648,15 @@ msgstr "RTT lower bound"
 msgid "RTT lower bound: distance between the places of A and B at two thirds of the speed of light — an estimate from below, not a measurement; places are by geo-IP. Hop count, measured RTT and reachability come with traceroute measurements."
 msgstr "RTT lower bound: distance between the places of A and B at two thirds of the speed of light — an estimate from below, not a measurement; places are by geo-IP. Hop count, measured RTT and reachability come with traceroute measurements."
 
+#: src/perf/probe.ts:166
+msgid "Run camera scenario"
+msgstr "Run camera scenario"
+
+#. placeholder {0}: phase.name
+#: src/perf/probe.ts:206
+msgid "Running: {0}"
+msgstr "Running: {0}"
+
 #. placeholder {0}: percent(p.similarity.lcs)
 #. placeholder {1}: percent(p.similarity.jaccard)
 #: src/panels/ComparePanel.tsx:277
@@ -810,6 +840,10 @@ msgstr "via AS{peer} · {collector}"
 #: src/panels/CardPanels.tsx:273
 msgid "Visibility"
 msgstr "Visibility"
+
+#: src/perf/probe.ts:165
+msgid "Waiting for the map to finish loading…"
+msgstr "Waiting for the map to finish loading…"
 
 #. placeholder {0}: route.confidence.basis.length
 #: src/panels/RouteCard.tsx:180
