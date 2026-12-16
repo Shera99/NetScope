@@ -1,4 +1,5 @@
 // Подсказки омнипоиска (07 §11.1): запрос с задержкой ~150 мс после ввода (09 §12).
+// Сети (AS, IP, префикс) подставляются в поле; город — не сеть: к нему перемещается карта.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -28,7 +29,7 @@ export function useSearch(text: string, enabled: boolean) {
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET('/v1/search', {
-        params: { query: { q, types: 'asn,ip,prefix', limit: 5 } },
+        params: { query: { q, types: 'asn,ip,prefix,city', limit: 5 } },
         signal,
       });
       return data?.data.results ?? [];

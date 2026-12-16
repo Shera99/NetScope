@@ -39,9 +39,10 @@ def test_layers_match_current_json_and_cache(migrated_db: str, tmp_path: Path) -
         r = client.get("/v1/map/layers")
         assert r.status_code == 200
         body = r.json()
-        # Та же запись; поля, которых у слоя нет, API отдаёт как null (в файле их нет).
+        # Та же запись; поля, которых у слоя нет, API отдаёт как null или [] (в файле их нет).
         layers = [
-            {k: v for k, v in layer.items() if v is not None} for layer in body["data"]["layers"]
+            {k: v for k, v in layer.items() if v is not None and v != []}
+            for layer in body["data"]["layers"]
         ]
         assert {**body["data"], "layers": layers} == current
         assert [s["id"] for s in body["meta"]["sources"]] == ["protomaps_basemap"]

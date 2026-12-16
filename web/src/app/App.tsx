@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import { compareLimit, useCompare, useComparedRoutes } from '../compare/useCompare';
+import { geonameId } from '../map/cities';
 import { availableLayer, layerAttribution, useLayerManifest } from '../map/manifest';
 import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
@@ -19,6 +20,7 @@ import { shortAsName } from '../routes/format';
 import { useRouteDrawing, type VisibleRoute } from '../routes/useRouteDrawing';
 import { useRouteById, useRouteSet } from '../routes/useRouteSet';
 import { SearchBar } from '../search/SearchBar';
+import type { SearchResult } from '../search/useSearch';
 import { useRouteView } from '../state/routeView';
 import styles from './App.module.css';
 import { applyPatch, useUrlState } from './useUrlState';
@@ -105,6 +107,19 @@ export function App() {
   // Манифест слоёв (09 §5.3): подложка и её атрибуция — пока слой на карте, всегда (09 §14).
   const manifest = useLayerManifest();
   const basemap = availableLayer(manifest.data, 'base');
+  const cities = availableLayer(manifest.data, 'open');
+  // Город из поиска: это не сеть (07 §11.1, 09 UI-4) — карта перемещается к нему, а над
+  // картой — пояснение, что указать как A или B. Кандидаты сетей города — с resolve.
+  const [place, setPlace] = useState<SearchResult | null>(null);
+  const showPlace = (result: SearchResult) => {
+    setPlace(result);
+    if (result.pos) mapRef.current?.flyTo([result.pos.lon, result.pos.lat], 6);
+    mapRef.current?.markCity(geonameId(result.id));
+  };
+  const hidePlace = () => {
+    setPlace(null);
+    mapRef.current?.markCity(null);
+  };
   const attribution = useMemo(() => {
     const seen = new Set<string>();
     return [...(shownMeta?.attribution ?? []), ...layerAttribution(manifest.data)].filter((a) => {
@@ -165,19 +180,35 @@ export function App() {
           hintA={hintA}
           hintB={hintB}
           onSubmit={(a, b) => {
+            hidePlace();
             setUrl({ a, b, r: '', home: true });
           }}
           onClear={clearEndpoint}
+          onPlace={showPlace}
         />
       </header>
 
       <div className={styles.body}>
         <main className={styles.map}>
           <Suspense fallback={<div className={styles.mapLoading}><Trans>Loading map…</Trans></div>}>
-            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} />
+            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} cities={cities} />
           </Suspense>
 
-          {ready.length > 1 && !onCompare && (
+          {place && (
+            <div className={styles.place} role="status">
+              <span>
+                <Trans>
+                  {place.label} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located
+                  there.
+                </Trans>
+              </span>
+              <button type="button" aria-label={t`Dismiss`} onClick={hidePlace}>
+                ×
+              </button>
+            </div>
+          )}
+
+          {ready.length > 1 && !onCompare && !place && (
             <div className={styles.focus}>
               <span>
                 {showAll

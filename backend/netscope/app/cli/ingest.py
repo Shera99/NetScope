@@ -25,6 +25,7 @@ from netscope.ingest.public import (
     fetch_basemap,
     fetch_latest_ribs,
     latest_ribs,
+    load_geonames_data,
     load_reference_data,
     prune_mrt_cache,
     select_path_sessions,
@@ -205,6 +206,20 @@ def reference_cmd(
         typer.echo(
             f"{r.source:10} {r.version:28} строк {r.rows:>10,}  {r.seconds:5.0f} с  {r.path}"
         )
+
+
+@ingest_app.command("geonames")
+def geonames_cmd(
+    refresh: bool = typer.Option(False, help="Скачать свежую выгрузку вместо последней в кеше."),
+) -> None:
+    """Загружает страны и города GeoNames в каталог (~250 МБ файлов, русские имена)."""
+    settings = get_settings()
+    r = load_geonames_data(psycopg_conninfo(settings), settings.data_dir / "ref", refresh)
+    tiers = ", ".join(f"{tier} {n:,}" for tier, n in r.catalog.cities.items())
+    typer.echo(
+        f"{r.version}: стран {r.catalog.countries}, городов {tiers}; "
+        f"русских имён {r.names_ru:,}; {r.seconds:.0f} с  {r.folder}"
+    )
 
 
 @ingest_app.command("basemap")

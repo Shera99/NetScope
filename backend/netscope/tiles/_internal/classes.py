@@ -12,8 +12,10 @@
   ``<класс>-<версия>.pmtiles``, ``manifest/<N>.json`` и указатель ``current.json``.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from netscope.sources.public import SourceId
 
@@ -25,13 +27,26 @@ class TileClass:
     layer_id: str  # id слоя в манифесте (07 §11.6)
     class_name: str  # класс D-08: base, open, open-osm, ixf, …
     source: SourceId  # набор, из которого собран класс (его атрибуция — в слое)
+    # extract — готовый файл от ingest (выборка Protomaps); vector — сборка Tippecanoe из БД.
+    kind: Literal["extract", "vector"] = "extract"
+    # Ревизия содержимого файла: меняются слои или свойства — новая ревизия, новый файл.
+    revision: str = ""
     incomplete: bool = False  # пометка «неполные данные» (IX-F, OSM telecom)
 
 
 BASE = TileClass(layer_id="base", class_name="base", source=SourceId.PROTOMAPS_BASEMAP)
 """Подложка: выборка сборки Protomaps (суша, вода, границы; ODbL Produced Work)."""
 
-CLASSES: tuple[TileClass, ...] = (BASE,)
+OPEN = TileClass(
+    layer_id="open",
+    class_name="open",
+    source=SourceId.GEONAMES,
+    kind="vector",
+    revision="c2",  # c2: без частей городов (PPLX) и исторических поселений
+)
+"""Открытые справочные слои (D-08 open-*): города GeoNames ``c5000`` — source-layer ``cities``."""
+
+CLASSES: tuple[TileClass, ...] = (BASE, OPEN)
 
 MANIFEST_FILE = "current.json"
 RETAINED_DAYS = 7  # прежние версии файлов и манифеста живут ≥ 7 суток (D-08)
@@ -47,6 +62,12 @@ def basemap_source_path(tiles_dir: Path, version_label: str) -> Path:
     return tiles_dir / "sources" / "protomaps" / f"protomaps-{version_label}.pmtiles"
 
 
-def class_file_name(tile_class: TileClass, version_label: str) -> str:
+def layer_version(tile_class: TileClass, dataset_label: str) -> str:
+    """Версия слоя: метка версии набора (только ``a–z0–9-``) и ревизия содержимого класса."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", dataset_label.lower()).strip("-")
+    return f"{slug}-{tile_class.revision}" if tile_class.revision else slug
+
+
+def class_file_name(tile_class: TileClass, version: str) -> str:
     """Имя файла класса: версия в имени, поэтому файлы неизменны и кешируются надолго."""
-    return f"{tile_class.class_name}-{version_label}.pmtiles"
+    return f"{tile_class.class_name}-{version}.pmtiles"

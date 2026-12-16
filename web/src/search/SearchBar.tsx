@@ -4,6 +4,7 @@ import { useState, type SubmitEvent } from 'react';
 
 import { EndpointField } from './EndpointField';
 import styles from './SearchBar.module.css';
+import type { SearchResult } from './useSearch';
 
 interface Props {
   a: string;
@@ -14,9 +15,11 @@ interface Props {
   onSubmit: (a: string, b: string) => void;
   /** «×» в поле: точка убирается из маршрута. */
   onClear: (side: 'A' | 'B') => void;
+  /** В подсказках выбран город (не сеть). */
+  onPlace: (result: SearchResult) => void;
 }
 
-export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear }: Props) {
+export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onPlace }: Props) {
   const { t } = useLingui();
   const [valueA, setValueA] = useState(a);
   const [valueB, setValueB] = useState(b);
@@ -48,6 +51,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear }: Props) {
         label={t`Source endpoint A`}
         hint={valueA === a ? hintA : null}
         onClear={() => { onClear('A'); }}
+        onPlace={onPlace}
       />
       <button type="button" className={styles.swap} onClick={swap} aria-label={t`Swap A and B`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -62,6 +66,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear }: Props) {
         label={t`Destination endpoint B`}
         hint={valueB === b ? hintB : null}
         onClear={() => { onClear('B'); }}
+        onPlace={onPlace}
       />
       <button type="submit" className={styles.submit} disabled={!valueA.trim() || !valueB.trim()}>
         <Trans>Show route</Trans>

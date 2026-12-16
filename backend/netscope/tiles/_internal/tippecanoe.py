@@ -33,9 +33,16 @@ class VectorLayer:
 
 
 def feature(
-    geometry: Mapping[str, Any], properties: Mapping[str, Any], feature_id: int | None = None
+    geometry: Mapping[str, Any],
+    properties: Mapping[str, Any],
+    feature_id: int | None = None,
+    minzoom: int | None = None,
 ) -> dict[str, Any]:
-    """GeoJSON Feature для сборщика (``id`` — целое: так его понимают MapLibre и Tippecanoe)."""
+    """GeoJSON Feature для сборщика.
+
+    ``id`` — целое: так его понимают MapLibre и Tippecanoe. ``minzoom`` — с какого zoom
+    объект в тайлах (расширение Tippecanoe ``"tippecanoe": {"minzoom": …}``).
+    """
     out: dict[str, Any] = {
         "type": "Feature",
         "geometry": dict(geometry),
@@ -43,6 +50,8 @@ def feature(
     }
     if feature_id is not None:
         out["id"] = feature_id
+    if minzoom is not None:
+        out["tippecanoe"] = {"minzoom": minzoom}
     return out
 
 

@@ -30,6 +30,7 @@ class SourceId(StrEnum):
     DBIP_LITE = "dbip_lite"
     NATURAL_EARTH = "natural_earth"
     PROTOMAPS_BASEMAP = "protomaps_basemap"
+    GEONAMES = "geonames"
 
 
 SourceKind = Literal["external", "derived"]
@@ -204,6 +205,28 @@ SOURCES: dict[SourceId, DataSource] = {
         license_name="Public domain",
         used_for="Basemap: land and water at low zoom (inside the Protomaps basemap)",
         cite_required=False,
+    ),
+    SourceId.GEONAMES: DataSource(
+        id=SourceId.GEONAMES,
+        license_code="CC-BY-4.0",
+        home_url="https://www.geonames.org/",
+        attribution_text="Cities: GeoNames",
+        kind="external",
+        # readme выгрузки: «licensed under a Creative Commons Attribution 4.0 License»
+        # (download.geonames.org/export/dump/readme.txt, проверено 2026-12-17).
+        title="GeoNames: города (cities500/1000/5000), страны, русские названия (alternateNamesV2)",
+        public_name="GeoNames",
+        license="CC BY 4.0",
+        terms_url="https://download.geonames.org/export/dump/readme.txt",
+        attribution="Ссылка на geonames.org рядом с городами: в поиске, на карте и в «Источниках»",
+        allowed_use=(
+            "Справочник городов и стран (catalog): поиск городов, слой городов (open-*), "
+            "привязка позиций IXP по городу"
+        ),
+        license_name="CC BY 4.0",
+        used_for="Cities and countries: city search, city layer, positions of IXPs by city",
+        update_cadence="1mo",
+        stale_after=timedelta(days=45),
     ),
     SourceId.PROTOMAPS_BASEMAP: DataSource(
         id=SourceId.PROTOMAPS_BASEMAP,

@@ -89,3 +89,19 @@
 .stopMarker {
   display: block;
 }
+
+/* Подсказка города при наведении (09 §5.3): тёмная, как подписи точек маршрута. */
+.cityPopup :global(.maplibregl-popup-content) {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: none;
+}
+
+.cityPopup :global(.maplibregl-popup-tip) {
+  display: none;
+}

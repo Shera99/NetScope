@@ -2,8 +2,9 @@
 
 Один шаг публикации (07 §12.2 п. 5):
 
-1. для каждого класса — файл ``public/<класс>-<версия>.pmtiles`` из входа ``sources/``
-   (жёсткая ссылка: файл не копируется) и артефакт с lineage в ``sources.artifact``;
+1. для каждого класса — файл ``public/<класс>-<версия>.pmtiles``: выборка из ``sources/``
+   (жёсткая ссылка, файл не копируется) или сборка Tippecanoe из БД (векторные классы, если
+   файла этой версии ещё нет); артефакт с lineage — в ``sources.artifact``;
 2. если слои не изменились — новая версия не создаётся (повтор безопасен);
 3. иначе в одной транзакции: прежняя версия — ``superseded`` с ``keep_until`` = +7 суток,
    новая — ``published``;
@@ -17,6 +18,7 @@
 
 import json
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -35,13 +37,19 @@ from netscope.tiles._internal.classes import (
     TileClass,
     basemap_source_path,
     class_file_name,
+    layer_version,
     public_dir,
 )
+from netscope.tiles._internal.open_class import build_open_class
 from netscope.tiles._internal.pmtiles import read_header
 
 # pg_advisory_lock публикации манифеста: публикация короткая, вторая ждёт первую.
 _PUBLISH_LOCK = 0x4E53_0003
 _HIDDEN_STATUSES = frozenset({"planned", "suspended", "withdrawn"})
+# Сборщики векторных классов: читают БД в транзакции публикации, пишут файл Tippecanoe.
+_VECTOR_BUILDERS: dict[str, Callable[[Connection[Any], Path], Path]] = {
+    "open": build_open_class,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,13 +118,17 @@ def _build_layer(
         return _unavailable(cls, "SOURCE_NOT_DISPLAYABLE"), None
     if version is None:
         return _unavailable(cls, "DATA_REBUILDING"), None
-    name = class_file_name(cls, version.version_label)
+    layer_ver = layer_version(cls, version.version_label)
+    name = class_file_name(cls, layer_ver)
     target = public_dir(tiles_dir) / name
     if not target.exists():
-        origin = basemap_source_path(tiles_dir, version.version_label)
-        if not origin.exists():
-            return _unavailable(cls, "DATA_REBUILDING"), None
-        _link_or_copy(origin, target)
+        if cls.kind == "vector":
+            _VECTOR_BUILDERS[cls.class_name](conn, target)
+        else:
+            origin = basemap_source_path(tiles_dir, version.version_label)
+            if not origin.exists():
+                return _unavailable(cls, "DATA_REBUILDING"), None
+            _link_or_copy(origin, target)
     header = read_header(target)
     artifact_id = register_artifact(
         conn, "pmtiles", name, "bulk", now, [version.dataset_version_id]
@@ -126,7 +138,7 @@ def _build_layer(
         "class": cls.class_name,
         "kind": "pmtiles",
         "url": f"{url_prefix.rstrip('/')}/{name}",
-        "version": version.version_label,
+        "version": layer_ver,
         "available": True,
         "incomplete": cls.incomplete,
         "data_as_of": version.data_as_of.astimezone(UTC).isoformat().replace("+00:00", "Z"),

@@ -2208,6 +2208,24 @@ export interface components {
             reason_code: "KIND_NOT_APPLICABLE" | null;
         };
         /**
+         * SearchPosition
+         * @description Координаты: объект, а не массив, чтобы не путать порядок (07 §3.1).
+         */
+        SearchPosition: {
+            /**
+             * Lon
+             * @description Долгота.
+             * @example 37.61556
+             */
+            lon: number;
+            /**
+             * Lat
+             * @description Широта.
+             * @example 55.75222
+             */
+            lat: number;
+        };
+        /**
          * SearchResultOut
          * @description Найденный объект.
          */
@@ -2233,7 +2251,7 @@ export interface components {
             label: string;
             /**
              * Sublabel
-             * @description Уточнение: имя AS и страна регистрации, origin префикса.
+             * @description Уточнение: имя AS и страна регистрации, origin префикса; у города — русское имя и страна.
              * @example HURRICANE - Hurricane Electric LLC · US
              */
             sublabel: string | null;
@@ -2251,6 +2269,14 @@ export interface components {
             links: {
                 [key: string]: string;
             };
+            /**
+             * @description Координаты объекта на карте — у городов (клиент перемещает к нему карту); у сетей нет.
+             * @example {
+             *       "lat": 55.75222,
+             *       "lon": 37.61556
+             *     }
+             */
+            pos?: components["schemas"]["SearchPosition"] | null;
         };
         /**
          * SearchResults

@@ -72,7 +72,7 @@ make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 
 - **Фокус:** если вариантов пути несколько, на карте только выбранный, «Show all» показывает все.
 - **Панель:** уровень подстановки S0–S4, достоверность и репрезентативность, сети по порядку со страной регистрации, основания уровня, источники и атрибуция.
 - **Состояния:** выбор сети при MOAS, цель вне таблицы маршрутов, пересборка данных, скрытая гипотеза S4.
-- **Подсказки поиска** в полях A и B: AS по имени и номеру, IP и префикс с origin. Управление с клавиатуры: стрелки, Enter, Escape.
+- **Подсказки поиска** в полях A и B: AS по имени и номеру, IP и префикс с origin, затем города (GeoNames, латиницей и по-русски, с пометкой «City»). Город — не сеть: его выбор перемещает карту к городу, подсвечивает его и подсказывает, что указать как A или B. При наведении на карту видно название города под курсором. Управление с клавиатуры: стрелки, Enter, Escape.
 - **Карточки (Inspector):** `/as/174`, `/ip/8.8.8.8`, `/prefix/8.8.8.0/24` открывают карточку в панели, маршрут остаётся на карте. Номера AS в пути — ссылки на карточки. Из карточки: «Use as A», «Route to here (B)».
 - **Ссылка на маршрут:** «Copy link» даёт `?r=<route_id>`, она открывает ровно этот вариант пути.
 - **Язык:** строки — через Lingui, каталоги `web/src/locales/{en,ru}`. Переключение — `?lang=ru`, русский каталог пока не переведён. Новые строки: `make web-i18n`.
@@ -197,10 +197,11 @@ docker compose run --rm backend uv run --frozen netscope ingest fetch-rib -c rrc
 docker compose run --rm backend uv run --frozen netscope ingest select-sessions --v4 20 --v6 10
 ```
 
-Справочники — реестр AS (iptoasn) и гео по IP (DB-IP Lite):
+Справочники — реестр AS (iptoasn) и гео по IP (DB-IP Lite), города и страны (GeoNames, ~250 МБ файлов, из них 205 МБ — русские имена):
 
 ```bash
 docker compose run --rm backend uv run --frozen netscope ingest reference
+docker compose run --rm backend uv run --frozen netscope ingest geonames
 ```
 
 `select-sessions` считает, сколько префиксов видит каждая сессия коллектора, и отбирает full-feed сессии для BGP-таблицы. Результат — `data/sessions.json`.
@@ -226,7 +227,7 @@ docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.
 make tiles    # = netscope ingest basemap [--max-zoom N] + netscope tiles publish
 ```
 
-`data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Сборщик векторных классов на Tippecanoe готов для следующих слоёв (города, ЦОД, IXP).
+Классы: `base` — подложка, `open` — города GeoNames (cities5000 без частей городов, Tippecanoe, ~7 МБ; появляется после `netscope ingest geonames`). `data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Сборщик векторных классов на Tippecanoe собирает города и готов для ЦОД и IXP.
 
 ### Обновление по расписанию (воркер)
 
@@ -245,6 +246,7 @@ make jobs                      # очередь: задачи за сутки и
 | `refresh_as_registry` | каждый час, :10 | iptoasn — только если у источника новая версия (проверка — HEAD) |
 | `refresh_ip_geo` | 04:00 | DB-IP Lite — только если вышел новый ежемесячный выпуск |
 | `refresh_basemap` | 1-е число, 05:00 | подложка Protomaps (последняя сборка) и манифест слоёв |
+| `refresh_geonames` | 2-е число, 05:00 | GeoNames — если выгрузка новее; затем слой городов и манифест |
 | `reconcile_rib` | каждые 10 мин | сверка версий RIB-вида: брошенные сборки удаляются, потерянные после аварии PostgreSQL данные — пересборка |
 | `requeue_stalled` | каждые 10 мин | задачи упавшего воркера — снова в очередь |
 | `prune_mrt_cache` | каждый час, :40 | дампы старше `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` |
@@ -280,6 +282,7 @@ backend/             Python-пакет netscope; миграции Alembic (SQL �
     app/cli/         CLI netscope: корень и группы ingest, routing, routes
     app/worker/      воркер procrastinate: задачи и расписание, запуск роли ingest
     tiles/           BC8: классы PMTiles, сборщик Tippecanoe, манифест слоёв карты
+    catalog/         BC2: страны и города GeoNames, поиск городов
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
 docker/              Dockerfile dev-образов backend (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов
 compose.yaml         dev-окружение

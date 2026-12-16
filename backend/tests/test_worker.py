@@ -24,6 +24,7 @@ HEAVY = (
     "refresh_as_registry",
     "refresh_ip_geo",
     "refresh_basemap",
+    "refresh_geonames",
 )
 LIGHT = ("reconcile_rib", "requeue_stalled", "prune_mrt_cache", "purge_finished_jobs")
 
@@ -37,6 +38,7 @@ def test_schedule_matches_infra_doc() -> None:
         "refresh_as_registry": "10 * * * *",
         "refresh_ip_geo": "0 4 * * *",
         "refresh_basemap": "0 5 1 * *",
+        "refresh_geonames": "0 5 2 * *",
         "reconcile_rib": "*/10 * * * *",
         "requeue_stalled": "*/10 * * * *",
         "prune_mrt_cache": "40 * * * *",

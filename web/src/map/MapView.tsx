@@ -7,16 +7,19 @@ import {
   LngLatBounds,
   Map as MapLibreMap,
   Marker,
+  Popup,
   setWorkerUrl,
   type GeoJSONSource,
+  type MapLayerMouseEvent,
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Protocol } from 'pmtiles';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 import type { LngLat } from '../routes/geometry';
-import { syncBasemap } from './basemap';
+import { pmtilesUrl, syncBasemap } from './basemap';
 import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
+import { CITIES_HIT, CITIES_SOURCE_LAYER, cityLabel, citySource, syncCities } from './cities';
 import type { MapLayer } from './manifest';
 import styles from './MapView.module.css';
 import { baseStyle, ROUTE_LAYERS_START } from './style';
@@ -33,13 +36,21 @@ export interface MapHandle {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
+  /** Перелёт к точке (город из поиска). */
+  flyTo: (lngLat: LngLat, zoom: number) => void;
+  /** Подсветить город слоя городов по geonameid (null — снять подсветку). */
+  markCity: (geonameid: number | null) => void;
 }
+
+const absoluteTiles = (path: string) => pmtilesUrl(path, window.location.origin);
 
 interface Props {
   drawing: MapDrawing;
   projection: Projection;
   /** Слой base из манифеста; нет — подложка не рисуется (только цвет моря). */
   basemap?: MapLayer;
+  /** Слой open (города) из манифеста; нет — наведения на города нет. */
+  cities?: MapLayer;
 }
 
 function markerElement(marker: DrawnMarker): HTMLElement {
@@ -82,12 +93,14 @@ function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   return bounds;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const drawingRef = useRef(drawing);
   const basemapRef = useRef(basemap);
+  const citiesRef = useRef(cities);
+  const pickedRef = useRef<number | null>(null);
   const readyRef = useRef(false);
   const projectionRef = useRef(projection);
   projectionRef.current = projection;
@@ -115,6 +128,19 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     zoomIn: () => mapRef.current?.zoomIn(),
     zoomOut: () => mapRef.current?.zoomOut(),
     fit,
+    flyTo: (lngLat, zoom) => mapRef.current?.flyTo({ center: lngLat, zoom, duration: 1200 }),
+    markCity: (geonameid) => {
+      const map = mapRef.current;
+      const source = map ? citySource(map) : null;
+      if (!map || !source) return;
+      if (pickedRef.current !== null) {
+        map.setFeatureState({ source, sourceLayer: CITIES_SOURCE_LAYER, id: pickedRef.current }, { picked: false });
+      }
+      pickedRef.current = geonameid;
+      if (geonameid !== null) {
+        map.setFeatureState({ source, sourceLayer: CITIES_SOURCE_LAYER, id: geonameid }, { picked: true });
+      }
+    },
   }));
 
   // Карта создаётся один раз; проекция дальше меняется через setProjection.
@@ -132,8 +158,31 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     map.on('load', () => {
       readyRef.current = true;
       syncBasemap(map, basemapRef.current, ROUTE_LAYERS_START);
+      syncCities(map, citiesRef.current, ROUTE_LAYERS_START, absoluteTiles);
       render(map, drawingRef.current);
     });
+    // Наведение на город: точка (feature-state hover) и подсказка с названием (09 §5.3).
+    const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 10, className: styles.cityPopup });
+    let hovered: { source: string; id: string | number } | null = null;
+    const clearHover = () => {
+      if (hovered) map.setFeatureState({ ...hovered, sourceLayer: CITIES_SOURCE_LAYER }, { hover: false });
+      hovered = null;
+      popup.remove();
+      map.getCanvas().style.cursor = '';
+    };
+    map.on('mousemove', CITIES_HIT, (event: MapLayerMouseEvent) => {
+      const feature = event.features?.[0];
+      const source = citySource(map);
+      const label = cityLabel(feature?.properties);
+      if (!feature || feature.id === undefined || !source || !label) return;
+      if (hovered?.id !== feature.id) {
+        clearHover();
+        hovered = { source, id: feature.id };
+        map.setFeatureState({ ...hovered, sourceLayer: CITIES_SOURCE_LAYER }, { hover: true });
+      }
+      popup.setLngLat(event.lngLat).setText(label).addTo(map);
+    });
+    map.on('mouseleave', CITIES_HIT, clearHover);
     return () => {
       readyRef.current = false;
       markersRef.current.forEach((m) => m.remove());
@@ -155,6 +204,13 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     if (map && readyRef.current) syncBasemap(map, basemap, ROUTE_LAYERS_START);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
   }, [basemap?.version, basemap?.url]);
+
+  useEffect(() => {
+    citiesRef.current = cities;
+    const map = mapRef.current;
+    if (map && readyRef.current) syncCities(map, cities, ROUTE_LAYERS_START, absoluteTiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
+  }, [cities?.version, cities?.url]);
 
   useEffect(() => {
     drawingRef.current = drawing;

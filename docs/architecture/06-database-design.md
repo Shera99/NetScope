@@ -782,6 +782,8 @@ CREATE INDEX ON catalog.ixp_lan_prefix USING gist (prefix inet_ops);
 | `entity_claim` | `(entity_type, entity_id, attribute, value jsonb, source_id, run_id, valid_from, valid_to, confidence)` | В MVP пустая; только для реально конфликтующих атрибутов |
 | `*_hist` (`ixp_hist`, `facility_hist`, `city_hist`) | SCD2: копия строки + `valid_from`, `valid_to`, `row_hash` | Пишется при изменении `row_hash` в ingest; текущая таблица хранит последнюю версию |
 
+*Реализация (шаг 1, 2026-12-17), миграция 0009:* `catalog.country` — код, имя, `name_ru`, `geonameid`, континент; `geom_display` нет: границы на карте даёт подложка, страна появится со слоем стран. `catalog.city` — как в эскизе, но вместо `geo_source` — `dataset_version_id` (версия GeoNames), `population bigint`. Тиры: `c5000` — города из `cities5000.zip`, `c1000`/`c500` — остальные из `cities1000/500.zip` (70 тыс., 102 тыс., 65 тыс. на выгрузке 2026-12-16). `name_ru` — предпочтительное русское имя без разговорных и исторических (у 33,7 тыс. городов `c5000`). Индексы поиска — частичные (`tier = 'c5000'`): B-tree `lower(...) text_pattern_ops` и GIN `gin_trgm_ops` по `name`, `asciiname`, `name_ru`. Части городов (`PPLX`) и исторические, заброшенные, разрушенные поселения (`PPLH`, `PPLQ`, `PPLW`) в каталоге есть, но в поиск и слой карты не идут.
+
 ### 7.1. Слой OSM: `osm_telecom_object` (S6-02)
 
 Минимальный слой A задан заранее: класс PMTiles `open-osm-*` — OSM `telecom=data_center` (≈ 4,9 тыс.) и станции высадки кабелей (≈ 62), **ODbL**, `display_scope` = {`per_object`, `bulk`}, подпись «OSM, неполно», с 1a при любом исходе G0-6/G0-9 (≈ 0,25–0,5 ИМ).

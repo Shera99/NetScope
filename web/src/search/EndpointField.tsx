@@ -17,6 +17,8 @@ interface Props {
   hint: string | null;
   /** «×»: точка убирается и из маршрута — карта и панель возвращаются к началу. */
   onClear: () => void;
+  /** Выбран город: это не сеть — поле не меняется, карта перемещается к городу. */
+  onPlace: (result: SearchResult) => void;
 }
 
 /** Что подставить в поле: номер AS как «AS6939», IP и префикс как есть. */
@@ -24,7 +26,7 @@ export function valueOf(result: SearchResult): string {
   return result.type === 'asn' ? `AS${result.id}` : result.id;
 }
 
-export function EndpointField({ tag, value, onChange, placeholder, label, hint, onClear }: Props) {
+export function EndpointField({ tag, value, onChange, placeholder, label, hint, onClear, onPlace }: Props) {
   const { t } = useLingui();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -34,7 +36,8 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint, 
   const results = open ? (search.data ?? []) : [];
 
   const pick = (result: SearchResult) => {
-    onChange(valueOf(result));
+    if (result.type === 'city') onPlace(result);
+    else onChange(valueOf(result));
     setOpen(false);
     setActive(-1);
   };
@@ -120,7 +123,10 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint, 
                 pick(result);
               }}
             >
-              <span className={styles.optionLabel}>{result.label}</span>
+              <span className={result.type === 'city' ? styles.optionPlace : styles.optionLabel}>
+                {result.label}
+                {result.type === 'city' && <span className={styles.kind}>{t`City`}</span>}
+              </span>
               {result.sublabel && <span className={styles.optionSub}>{result.sublabel}</span>}
             </li>
           ))}

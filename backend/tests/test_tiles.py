@@ -6,9 +6,13 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from test_catalog import CITIES, COUNTRIES
 
+from netscope.catalog.public import replace_geonames
 from netscope.sources.public import SourceId, sync_registry, upsert_dataset_version
+from netscope.tiles._internal.open_class import city_minzoom
 from netscope.tiles.public import (
+    OPEN,
     PmtilesFormatError,
     TileBuildError,
     VectorLayer,
@@ -127,7 +131,10 @@ def test_new_version_supersedes_old_and_files_expire(migrated_db: str, tmp_path:
 def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path: Path) -> None:
     """Нет выборки — DATA_REBUILDING; источник приостановлен — класс не собирается (fail-closed)."""
     empty = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
-    assert (empty.available, empty.unavailable) == ((), (("base", "DATA_REBUILDING"),))
+    assert (empty.available, empty.unavailable) == (
+        (),
+        (("base", "DATA_REBUILDING"), ("open", "DATA_REBUILDING")),
+    )
 
     _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
     with psycopg.connect(migrated_db, autocommit=True) as conn:
@@ -135,9 +142,38 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
             "UPDATE sources.data_source SET status = 'suspended' WHERE code = 'protomaps_basemap'"
         )
     denied = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1))
-    assert denied.unavailable == (("base", "SOURCE_NOT_DISPLAYABLE"),)
+    assert denied.unavailable[0] == ("base", "SOURCE_NOT_DISPLAYABLE")
     assert list(public_dir(tmp_path).glob("*.pmtiles")) == []
     current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
-    assert current["layers"] == [
-        {"id": "base", "class": "base", "available": False, "reason_code": "SOURCE_NOT_DISPLAYABLE"}
-    ]
+    assert current["layers"][0] == {
+        "id": "base",
+        "class": "base",
+        "available": False,
+        "reason_code": "SOURCE_NOT_DISPLAYABLE",
+    }
+
+
+@pytest.mark.integration
+def test_open_class_is_built_from_catalog(migrated_db: str, tmp_path: Path) -> None:
+    """Класс open собирается Tippecanoe из городов каталога; версия — GeoNames и ревизия."""
+    replace_geonames(migrated_db, COUNTRIES, CITIES, "geonames@2026-12-16", T0 - timedelta(days=1))
+    report = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    assert report.available == ("open",)
+    current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
+    layer = current["layers"][1]
+    assert (layer["id"], layer["class"], layer["version"]) == (
+        "open",
+        "open",
+        f"geonames-2026-12-16-{OPEN.revision}",
+    )
+    assert (layer["min_zoom"], layer["max_zoom"]) == (0, 9)
+    assert layer["attribution"][0]["text"] == "Cities: GeoNames"
+    assert (public_dir(tmp_path) / f"open-geonames-2026-12-16-{OPEN.revision}.pmtiles").exists()
+
+
+@pytest.mark.parametrize(
+    ("population", "zoom"), [(12_000_000, 1), (1_500_000, 3), (120_000, 5), (6_000, 7)]
+)
+def test_city_minzoom_by_population(population: int, zoom: int) -> None:
+    """Крупные города — с малых zoom, мелкие — при приближении."""
+    assert city_minzoom(population) == zoom

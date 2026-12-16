@@ -1,11 +1,14 @@
 """Омнипоиск: классификация ввода и контракт GET /v1/search (07 §11.1)."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from test_api_routes import INPUTS, SESSIONS, T0, _client, _problem, _rows
+from test_catalog import CITIES, COUNTRIES
 
+from netscope.catalog.public import replace_geonames
 from netscope.routing.public import AsRecord, build_rib_version, replace_as_registry
 from netscope.search.public import classify
 
@@ -77,6 +80,23 @@ def test_search_types_filter_and_limit(api: TestClient) -> None:
     assert [x["type"] for x in only_prefix["data"]["results"]] == ["prefix"]
     many = api.get("/v1/search", params={"q": "LLC", "limit": 1}).json()["data"]["results"]
     assert len(many) == 1
+
+
+@pytest.mark.integration
+def test_search_city_with_position_and_attribution(api: TestClient, migrated_db: str) -> None:
+    """Город: id gn_<geonameid>, русское имя и страна в подписи, координаты, атрибуция GeoNames."""
+    replace_geonames(
+        migrated_db, COUNTRIES, CITIES, "geonames@2026-12-16", datetime(2026, 12, 16, tzinfo=UTC)
+    )
+    body = api.get("/v1/search", params={"q": "москва", "types": "city"}).json()
+    first = body["data"]["results"][0]
+    assert (first["type"], first["id"], first["label"]) == ("city", "gn_524901", "Moscow")
+    assert first["sublabel"] == "Москва · Russia"
+    assert first["pos"] == {"lon": 37.6, "lat": 55.7}
+    assert [s["id"] for s in body["meta"]["sources"]] == ["geonames"]
+    assert body["meta"]["attribution"][0]["text"] == "Cities: GeoNames"
+    networks = api.get("/v1/search", params={"q": "google"}).json()["data"]["results"]
+    assert all(r.get("pos") is None for r in networks)
 
 
 @pytest.mark.integration

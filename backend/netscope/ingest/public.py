@@ -17,6 +17,7 @@ import httpx
 from netscope.ingest._internal import download as _download
 from netscope.ingest._internal.basemap import BasemapReport, extract_basemap
 from netscope.ingest._internal.download import DownloadError, RibFile
+from netscope.ingest._internal.geonames import GeonamesReport, load_geonames
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
 from netscope.ingest._internal.reference import ReferenceReport, load_reference, refresh_if_new
@@ -37,6 +38,7 @@ __all__ = [
     "BasemapReport",
     "BuildInProgressError",
     "DownloadError",
+    "GeonamesReport",
     "PeerStats",
     "ReferenceReport",
     "RibBuildReport",
@@ -50,8 +52,10 @@ __all__ = [
     "fetch_basemap",
     "fetch_latest_ribs",
     "latest_ribs",
+    "load_geonames_data",
     "load_reference_data",
     "prune_mrt_cache",
+    "refresh_geonames_if_new",
     "refresh_reference_if_new",
     "select_path_sessions",
 ]
@@ -174,6 +178,29 @@ def fetch_basemap(conninfo: str, tiles_dir: Path, max_zoom: int) -> BasemapRepor
     """
     with _client() as client:
         return extract_basemap(conninfo, tiles_dir, client, max_zoom)
+
+
+def load_geonames_data(conninfo: str, cache_dir: Path, refresh: bool = False) -> GeonamesReport:
+    """Загружает страны и города GeoNames в каталог (из кеша ``<data>/ref``; ``refresh`` — с сайта).
+
+    Raises:
+        DownloadError: файл выгрузки не скачан.
+    """
+    with _client() as client:
+        report = load_geonames(conninfo, cache_dir, client, refresh)
+    if report is None:  # без if_new отчёт есть всегда
+        raise RuntimeError("GeoNames: загрузка не вернула отчёт")
+    return report
+
+
+def refresh_geonames_if_new(conninfo: str, cache_dir: Path) -> GeonamesReport | None:
+    """Загружает GeoNames, только если выгрузка у источника новее версии в работе (HEAD).
+
+    Returns:
+        Итог загрузки или ``None``: версия та же.
+    """
+    with _client() as client:
+        return load_geonames(conninfo, cache_dir, client, refresh=False, if_new=True)
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

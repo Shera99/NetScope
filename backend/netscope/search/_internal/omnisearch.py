@@ -1,9 +1,10 @@
 """Омнипоиск (07 §11.1, 09 §12): классификация ввода и результаты по типам.
 
-Сейчас есть данные для типов ``asn`` (номер или имя AS — реестр iptoasn), ``ip`` и
-``prefix`` (покрывающий префикс и его origin — LPM по RIB-виду). Города, страны, IXP и
-организации появятся вместе с каталогом (BC2) — до тех пор их типы принимаются, но
-результатов не дают. Hostname не резолвится: DNS только в ``endpoints/resolve``.
+Есть данные для типов ``asn`` (номер или имя AS — реестр iptoasn), ``ip`` и ``prefix``
+(покрывающий префикс и его origin — LPM по RIB-виду) и ``city`` (города GeoNames из
+каталога, латиницей и по-русски, D-23). Страны, IXP и организации появятся вместе с их
+данными — до тех пор их типы принимаются, но результатов не дают. Hostname не резолвится:
+DNS только в ``endpoints/resolve``.
 """
 
 import ipaddress
@@ -11,6 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from netscope.catalog.public import CityMatch, search_cities
 from netscope.common.db import AsyncConn
 from netscope.routing.public import (
     AsMatch,
@@ -21,7 +23,7 @@ from netscope.routing.public import (
 )
 
 SearchType = Literal["asn", "ip", "prefix", "city", "country", "ixp", "org", "facility", "cable"]
-SUPPORTED: frozenset[SearchType] = frozenset({"asn", "ip", "prefix"})
+SUPPORTED: frozenset[SearchType] = frozenset({"asn", "ip", "prefix", "city"})
 MAX_ASN = 4_294_967_295
 _ASN = re.compile(r"^(?:as\s*)?(\d{1,10})$", re.IGNORECASE)
 
@@ -35,6 +37,7 @@ class SearchHit:
     label: str
     sublabel: str | None
     score: float
+    pos: tuple[float, float] | None = None  # (lon, lat) — у городов: карта перемещается к ним
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +67,14 @@ def classify(query: str) -> Literal["asn", "ip", "prefix", "text"]:
     return "text"
 
 
+def _city_hit(city: CityMatch) -> SearchHit:
+    """Город: русское имя — в подписи, если оно есть; id — ``gn_<geonameid>`` (07 §11.1)."""
+    sublabel = " · ".join(x for x in (city.name_ru, city.country_name) if x)
+    return SearchHit(
+        "city", f"gn_{city.geonameid}", city.name, sublabel, city.score, (city.lon, city.lat)
+    )
+
+
 def _as_hit(match: AsMatch) -> SearchHit:
     sublabel = " · ".join(x for x in (match.name, match.registration_cc) if x) or None
     return SearchHit("asn", str(match.asn), f"AS{match.asn}", sublabel, match.score)
@@ -88,8 +99,14 @@ async def search(
     elif kind in ("ip", "prefix") and types & {"ip", "prefix"}:
         hits_ip, release = await _network_hits(conn, value, kind, types)
         hits.extend(hits_ip)
-    elif kind == "text" and "asn" in types:
-        hits.extend(_as_hit(m) for m in await search_as_names(conn, value, limit))
+    elif kind == "text":
+        # Сначала сети (их можно указать как A или B), затем города — каждая группа по
+        # близости. Оценки разных типов несравнимы (у AS — близость ко всему имени), поэтому
+        # группы между собой не смешиваются.
+        if "asn" in types:
+            hits.extend(_as_hit(m) for m in await search_as_names(conn, value, limit))
+        if "city" in types:
+            hits.extend(_city_hit(c) for c in await search_cities(conn, value, limit))
     return SearchResult(hits=_limit(hits, limit), release_id=release)
 
 

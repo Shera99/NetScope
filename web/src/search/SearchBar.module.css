@@ -48,6 +48,26 @@
   font-weight: 500;
 }
 
+/* Город — обычным шрифтом (не идентификатор сети) и с пометкой «City». */
+.optionPlace {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.kind {
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .optionSub {
   font-size: 12px;
   color: var(--muted);

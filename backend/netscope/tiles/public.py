@@ -5,13 +5,15 @@
 - ``current_manifest`` — опубликованная запись манифеста для ``GET /v1/map/layers``
   (путь чтения API, ``AsyncConnection`` от вызывающего);
 - ``basemap_source_path`` — куда ``ingest`` кладёт выборку подложки Protomaps;
-- ``build_vector_tiles`` — сборка векторного класса через Tippecanoe (города, ЦОД, IXP).
+- ``build_vector_tiles`` — сборка векторного класса через Tippecanoe (города, ЦОД, IXP);
+  класс ``open`` (города GeoNames) собирается им при публикации.
 """
 
 from netscope.tiles._internal.classes import (
     BASE,
     CLASSES,
     MANIFEST_FILE,
+    OPEN,
     RETAINED_DAYS,
     TileClass,
     basemap_source_path,
@@ -30,6 +32,7 @@ __all__ = [
     "BASE",
     "CLASSES",
     "MANIFEST_FILE",
+    "OPEN",
     "RETAINED_DAYS",
     "PmtilesFormatError",
     "PmtilesHeader",

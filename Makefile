@@ -34,7 +34,7 @@ worker: ## Запустить воркер загрузок по расписа�
 jobs: ## Очередь воркера: задачи за сутки и ждущие, по статусам
 	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-netscope} $${POSTGRES_DB:-netscope} -c "SELECT j.task_name, j.status, count(*), max(e.at)::timestamp(0) AS last_event_utc FROM procrastinate.procrastinate_jobs j LEFT JOIN LATERAL (SELECT max(at) AS at FROM procrastinate.procrastinate_events WHERE job_id = j.id) e ON true WHERE e.at > now() - interval '1 day' OR j.status IN ('todo', 'doing') GROUP BY 1, 2 ORDER BY 1, 2"
 
-tiles: ## Подложка карты: выборка Protomaps до NETSCOPE_BASEMAP_MAX_ZOOM (z7 ≈ 191 МБ) и манифест слоёв
+tiles: ## Тайлы карты: подложка Protomaps (z7 ≈ 191 МБ) и манифест; города — после ingest geonames
 	$(RUN_DB) uv run --frozen netscope ingest basemap
 	$(RUN_DB) uv run --frozen netscope tiles publish
 

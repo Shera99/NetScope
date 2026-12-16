@@ -7,6 +7,7 @@
 | ``refresh_as_registry`` | ingest | каждый час, :10 | iptoasn, если у источника новая версия |
 | ``refresh_ip_geo`` | ingest | 04:00 | DB-IP Lite, если вышел новый месяц |
 | ``refresh_basemap`` | ingest | 1-е число, 05:00 | подложка Protomaps и манифест слоёв (D-08) |
+| ``refresh_geonames`` | ingest | 2-е число, 05:00 | GeoNames, если выгрузка новее; слой городов |
 | ``reconcile_rib`` | default | каждые 10 мин | сверка версий RIB-вида; потеря данных → пересборка |
 | ``requeue_stalled`` | default | каждые 10 мин | задачи упавшего воркера — снова в очередь |
 | ``prune_mrt_cache`` | default | каждый час, :40 | дампы старше ``mrt_cache_max_age_hours`` |
@@ -40,6 +41,7 @@ from netscope.ingest.public import (
     build_rib,
     build_topology,
     fetch_basemap,
+    refresh_geonames_if_new,
     refresh_reference_if_new,
 )
 from netscope.ingest.public import prune_mrt_cache as prune_cache_files
@@ -182,6 +184,43 @@ def refresh_basemap(timestamp: int | None = None) -> None:
             "reused": basemap.reused,
             "manifest_version": manifest.manifest_version,
             "manifest_changed": manifest.changed,
+        },
+    )
+
+
+@app.periodic(cron="0 5 2 * *", periodic_id="refresh_geonames")
+@app.task(
+    name="refresh_geonames",
+    queue=QUEUE_INGEST,
+    lock=HEAVY_LOCK,
+    queueing_lock="refresh_geonames",
+    retry=_NETWORK_RETRY,
+)
+def refresh_geonames(timestamp: int | None = None) -> None:
+    """Города и страны GeoNames — если выгрузка у источника новее версии в работе (HEAD).
+
+    Раз в месяц: выгрузка ежедневная, но ~250 МБ файлов (``alternateNamesV2``) ради
+    редких изменений городов качать каждый день незачем. После загрузки слой городов
+    (класс ``open``) пересобирается и публикуется новый манифест.
+    """
+    settings = get_settings()
+    conninfo = psycopg_conninfo(settings)
+    report = refresh_geonames_if_new(conninfo, settings.data_dir / "ref")
+    if report is None:
+        logger.info(
+            "Справочник не изменился", extra={"action": "reference_unchanged", "source": "geonames"}
+        )
+        return
+    manifest = publish_manifest(conninfo, settings.tiles_dir, settings.tiles_url_prefix)
+    logger.info(
+        "GeoNames загружен",
+        extra={
+            "action": "geonames_loaded",
+            "version": report.version,
+            "countries": report.catalog.countries,
+            "cities": report.catalog.cities,
+            "seconds": round(report.seconds),
+            "manifest_version": manifest.manifest_version,
         },
     )
 

@@ -137,10 +137,20 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "tiles видит sources только через public"
+name = "tiles видит sources и catalog только через public"
 type = "forbidden"
 source_modules = ["netscope.tiles"]
-forbidden_modules = ["netscope.sources._internal"]
+forbidden_modules = ["netscope.sources._internal", "netscope.catalog._internal"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "catalog зависит только от sources (05 §4.3)"
+type = "forbidden"
+source_modules = ["netscope.catalog"]
+forbidden_modules = [
+    "netscope.ingest", "netscope.routing", "netscope.routes", "netscope.geo",
+    "netscope.search", "netscope.tiles", "netscope.app", "netscope.sources._internal",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -156,10 +166,12 @@ source_modules = ["netscope.search"]
 forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.geo", "netscope.app"]
 
 [[tool.importlinter.contracts]]
-name = "search видит routing и sources только через public"
+name = "search видит routing, sources и catalog только через public"
 type = "forbidden"
 source_modules = ["netscope.search"]
-forbidden_modules = ["netscope.routing._internal", "netscope.sources._internal"]
+forbidden_modules = [
+    "netscope.routing._internal", "netscope.sources._internal", "netscope.catalog._internal",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -173,6 +185,7 @@ source_modules = [
     "netscope.geo",
     "netscope.search",
     "netscope.tiles",
+    "netscope.catalog",
     "netscope.app.api",
 ]
 forbidden_modules = ["httpx"]
@@ -197,6 +210,7 @@ forbidden_modules = [
     "netscope.geo._internal",
     "netscope.search._internal",
     "netscope.tiles._internal",
+    "netscope.catalog._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true
@@ -207,7 +221,7 @@ type = "forbidden"
 source_modules = ["netscope.ingest"]
 forbidden_modules = [
     "netscope.routing._internal", "netscope.geo._internal", "netscope.sources._internal",
-    "netscope.tiles._internal",
+    "netscope.tiles._internal", "netscope.catalog._internal",
 ]
 allow_indirect_imports = true
 
