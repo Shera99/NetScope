@@ -27,11 +27,11 @@ services:
       context: .
       dockerfile: docker/backend/Dockerfile
     image: netscope/backend-dev
-    environment:
+    environment: &backend-env
       NETSCOPE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-netscope}:${POSTGRES_PASSWORD:-netscope}@db:5432/${POSTGRES_DB:-netscope}
       NETSCOPE_ENV: dev
       NETSCOPE_DATA_DIR: /app/data
-    volumes:
+    volumes: &backend-volumes
       - ./backend:/app/backend
       - ./data:/app/data
       - venv:/opt/venv
@@ -43,6 +43,30 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     command: ["uv", "run", "--frozen", "netscope", "api", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
+  # Воркер роли ingest (10 §6.1): загрузки по расписанию 10 §6.2 и догонялка при старте.
+  # Тот же образ, что у backend. С make web не стартует: запуск — make worker.
+  worker:
+    image: netscope/backend-dev
+    environment:
+      <<: *backend-env
+      # Срок MRT-кеша, часы (08 §5.1: ≤ 72 ч); набор дампов — около 1,6 ГБ каждые 8 ч.
+      NETSCOPE_MRT_CACHE_MAX_AGE_HOURS: ${MRT_CACHE_MAX_AGE_HOURS:-72}
+    volumes: *backend-volumes
+    depends_on:
+      db:
+        condition: service_healthy
+    # SIGTERM: текущие задачи дорабатывают; не успевшая вернётся в очередь при старте.
+    stop_grace_period: 60s
+    command: ["uv", "run", "--frozen", "netscope", "worker", "--role", "ingest"]
+
+  # Раздача тайлов (dev): data/tiles/public как статические файлы с Range — так же, как
+  # R2 за CDN на шаге 2 (D-08). Vite проксирует на неё /tiles.
+  tiles:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./data/tiles/public:/srv/tiles:ro
+      - ./docker/tiles/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
   web:
     build:
       context: .
@@ -51,6 +75,7 @@ services:
     environment:
       # Vite проксирует /v1 на backend: SPA и API на одном origin, как в проде (07 §13.1).
       API_PROXY_TARGET: http://backend:8000
+      TILES_PROXY_TARGET: http://tiles:80
       # Хранилище pnpm — в том же томе, что node_modules: жёсткие ссылки вместо копий.
       pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
     volumes:
@@ -58,6 +83,7 @@ services:
       - web-node-modules:/app/web/node_modules
     depends_on:
       - backend
+      - tiles
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"
     command: ["pnpm", "dev", "--host", "0.0.0.0", "--port", "5173"]

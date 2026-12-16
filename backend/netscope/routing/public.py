@@ -5,7 +5,12 @@
 - ``TopologyAccumulator`` / ``publish_topology`` — топологический набор: соседство
   AS с интервалами и позиции AS по всем сессиям (08 §5.5);
 - ``replace_as_registry``, ``refresh_current_prefix_origin`` — замена реестра AS и
-  догрузка интервалов origin.
+  догрузка интервалов origin;
+- ``reconcile_rib_versions`` — сверка реестра версий с данными: брошенные сборки и
+  версии, потерянные после аварийного рестарта PostgreSQL (10 §6.1).
+
+Сборки RIB-вида и публикации топологии не идут параллельно: вторая сразу получает
+``BuildInProgressError`` (блокировка ``pg_advisory_lock``).
 
 Пакетная запись — синхронный psycopg. Чтение в пути API — ``AsyncConnection``, которое
 даёт вызывающий (ADF R5):
@@ -34,6 +39,7 @@ from netscope.routing._internal.as_registry import (
     replace_as_registry,
     search_as_names,
 )
+from netscope.routing._internal.build_lock import BuildInProgressError
 from netscope.routing._internal.lookup import (
     AsInfo,
     DataRebuildingError,
@@ -57,8 +63,10 @@ from netscope.routing._internal.rib_store import (
     RawRibRow,
     RibBuildReport,
     RibInput,
+    RibReconcileReport,
     RibValidationError,
     build_rib_version,
+    reconcile_rib_versions,
 )
 from netscope.routing._internal.sanitize import PathFlag, SanitizedPath, sanitize_path
 from netscope.routing._internal.topology import (
@@ -76,6 +84,7 @@ __all__ = [
     "AsPositionInfo",
     "AsProfile",
     "AsRecord",
+    "BuildInProgressError",
     "DataRebuildingError",
     "Neighbor",
     "OriginReport",
@@ -90,6 +99,7 @@ __all__ = [
     "RibBuildReport",
     "RibInput",
     "RibReader",
+    "RibReconcileReport",
     "RibValidationError",
     "SanitizedPath",
     "TopologyAccumulator",
@@ -106,6 +116,7 @@ __all__ = [
     "path_set_size",
     "pin_rib",
     "publish_topology",
+    "reconcile_rib_versions",
     "refresh_current_prefix_origin",
     "replace_as_registry",
     "sanitize_path",

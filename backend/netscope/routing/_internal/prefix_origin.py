@@ -16,6 +16,7 @@ import psycopg
 from psycopg import Connection, sql
 
 from netscope.common.db import AsyncConn, fetch_all, fetch_one
+from netscope.routing._internal.build_lock import RIB_BUILD_LOCK, acquire_build_lock
 from netscope.sources.public import SourceId, source_db_id
 
 
@@ -122,8 +123,12 @@ def refresh_current_prefix_origin(conninfo: str) -> OriginReport:
     """Дифф по текущей опубликованной версии RIB-вида (догрузка после миграции 0006).
 
     Момент данных — самый поздний дамп коллекторов версии.
+
+    Raises:
+        BuildInProgressError: идёт сборка RIB-вида — она сама обновит интервалы.
     """
     with psycopg.connect(conninfo, autocommit=True) as conn:
+        acquire_build_lock(conn, RIB_BUILD_LOCK, "интервалы origin")
         row = conn.execute(
             "SELECT c.dataset_version_id, c.table_suffix, v.collector_dump_times "
             "FROM routing.current_rib_version c JOIN routing.rib_version v USING (table_suffix)"

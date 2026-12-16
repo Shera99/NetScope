@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web web-install web-basemap web-types web-i18n web-check
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -28,11 +28,18 @@ api: ## Запустить API на http://127.0.0.1:8000 (Swagger — /v1/docs)
 web: ## Запустить API и frontend: http://127.0.0.1:5173 (/v1 проксируется на API)
 	$(COMPOSE) up backend web
 
+worker: ## Запустить воркер загрузок по расписанию (в фоне: docker compose up -d worker)
+	$(COMPOSE) up worker
+
+jobs: ## Очередь воркера: задачи за сутки и ждущие, по статусам
+	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-netscope} $${POSTGRES_DB:-netscope} -c "SELECT j.task_name, j.status, count(*), max(e.at)::timestamp(0) AS last_event_utc FROM procrastinate.procrastinate_jobs j LEFT JOIN LATERAL (SELECT max(at) AS at FROM procrastinate.procrastinate_events WHERE job_id = j.id) e ON true WHERE e.at > now() - interval '1 day' OR j.status IN ('todo', 'doing') GROUP BY 1, 2 ORDER BY 1, 2"
+
+tiles: ## Подложка карты: выборка Protomaps до NETSCOPE_BASEMAP_MAX_ZOOM (z7 ≈ 191 МБ) и манифест слоёв
+	$(RUN_DB) uv run --frozen netscope ingest basemap
+	$(RUN_DB) uv run --frozen netscope tiles publish
+
 web-install: ## Установить зависимости frontend в том node_modules (после изменения package.json)
 	$(WEB) pnpm install --frozen-lockfile
-
-web-basemap: ## Подложка карты: границы стран Natural Earth 1:50m (общественное достояние)
-	$(WEB) sh -c 'mkdir -p public/basemap && wget -q -U "NetScope/0.1 (BGP research prototype)" -O /tmp/ne.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson && node scripts/slim-basemap.mjs /tmp/ne.geojson public/basemap/countries.geojson'
 
 web-types: ## Типы API для frontend из /v1/openapi.json (нужен запущенный API)
 	$(COMPOSE) run --rm web pnpm gen:api

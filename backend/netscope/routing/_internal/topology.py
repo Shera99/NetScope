@@ -28,6 +28,7 @@ from typing import Any
 import psycopg
 from psycopg import Connection, sql
 
+from netscope.routing._internal.build_lock import TOPOLOGY_BUILD_LOCK, acquire_build_lock
 from netscope.routing._internal.rib_store import RibInput
 from netscope.routing._internal.sanitize import PathFlag, sanitize_path
 from netscope.sources.public import (
@@ -176,34 +177,17 @@ def publish_topology(
     now: datetime,
     inputs: Sequence[RibInput],
 ) -> TopologyReport:
-    """Публикует топологический набор за сутки ``day``: интервалы рёбер, позиции, выпуск."""
+    """Публикует топологический набор за сутки ``day``: интервалы рёбер, позиции, выпуск.
+
+    Raises:
+        BuildInProgressError: другой процесс уже публикует топологический набор.
+    """
     started = time.monotonic()
     kept = list(acc.kept_edges())
-    with psycopg.connect(conninfo, autocommit=True) as conn, conn.transaction():
-        sync_registry(conn)
-        dv_id = upsert_dataset_version(
-            conn, SourceId.NETSCOPE_TOPOLOGY.value, f"{day:%Y-%m-%d}", now, "building"
-        )
-        input_ids = [
-            upsert_dataset_version(
-                conn,
-                i.source.value,
-                archive_version_label(i.collector, i.file_name),
-                i.dump_time,
-                "published",
-            )
-            for i in inputs
-        ]
-        link_inputs(conn, dv_id, input_ids)
-        _write_edges(conn, kept, day, dv_id)
-        _write_positions(conn, acc, dv_id)
-        release_id = _release(conn, dv_id, inputs)
-        set_dataset_status(
-            conn,
-            [dv_id],
-            "published",
-            {"edges": len(kept), "as": len(acc.positions), "paths": acc.paths},
-        )
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        acquire_build_lock(conn, TOPOLOGY_BUILD_LOCK, "топологический набор")
+        with conn.transaction():
+            dv_id, release_id = _publish(conn, acc, kept, day, now, inputs)
     return TopologyReport(
         dataset_version_id=dv_id,
         release_id=release_id,
@@ -217,6 +201,46 @@ def publish_topology(
         seconds_parse=acc.seconds,
         seconds_publish=time.monotonic() - started,
     )
+
+
+def _publish(
+    conn: Connection[Any],
+    acc: TopologyAccumulator,
+    kept: Sequence[tuple[int, int, int, int, int, int]],
+    day: date,
+    now: datetime,
+    inputs: Sequence[RibInput],
+) -> tuple[int, int | None]:
+    """Запись набора (вызывается в транзакции): версия, входы, рёбра, позиции, выпуск.
+
+    Returns:
+        ``dataset_version_id`` набора и номер выпуска данных (если он создан).
+    """
+    sync_registry(conn)
+    dv_id = upsert_dataset_version(
+        conn, SourceId.NETSCOPE_TOPOLOGY.value, f"{day:%Y-%m-%d}", now, "building"
+    )
+    input_ids = [
+        upsert_dataset_version(
+            conn,
+            i.source.value,
+            archive_version_label(i.collector, i.file_name),
+            i.dump_time,
+            "published",
+        )
+        for i in inputs
+    ]
+    link_inputs(conn, dv_id, input_ids)
+    _write_edges(conn, kept, day, dv_id)
+    _write_positions(conn, acc, dv_id)
+    release_id = _release(conn, dv_id, inputs)
+    set_dataset_status(
+        conn,
+        [dv_id],
+        "published",
+        {"edges": len(kept), "as": len(acc.positions), "paths": acc.paths},
+    )
+    return dv_id, release_id
 
 
 # Фрагменты SQL — константы модуля (не ввод), собираются через psycopg.sql.

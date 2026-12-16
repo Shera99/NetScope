@@ -21,6 +21,9 @@ export interface UrlPatch extends Partial<UrlState> {
   home?: boolean;
   /** Открыть сравнение набора c. */
   compare?: boolean;
+  /** Заменить текущую запись истории, а не добавить: для настроек вида (проекция,
+   *  набор сравнения), чтобы «назад» возвращал к прошлому экрану, а не к прошлой настройке. */
+  replace?: boolean;
 }
 
 export function applyPatch(prev: AppSearch, patch: UrlPatch): AppSearch {
@@ -56,7 +59,7 @@ export function useUrlState(): [UrlState, (patch: UrlPatch) => void] {
   const update = useCallback(
     (patch: UrlPatch) => {
       const to = patch.compare ? '/compare' : patch.home ? '/' : '.';
-      void navigate({ to, search: (prev: AppSearch) => applyPatch(prev, patch) });
+      void navigate({ to, search: (prev: AppSearch) => applyPatch(prev, patch), replace: patch.replace });
     },
     [navigate],
   );

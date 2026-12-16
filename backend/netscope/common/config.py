@@ -65,11 +65,51 @@ class Settings(BaseSettings):
             "В Docker Compose — /app/data (папка data/ репозитория, не коммитится)."
         ),
     )
+    mrt_cache_max_age_hours: float = Field(
+        default=72.0,
+        gt=0,
+        le=24 * 30,
+        description=(
+            "Воркер удаляет из MRT-кеша дампы старше этого срока, часы (08 §5.1: ≤ 72 ч). "
+            "Набор дампов 11 коллекторов — около 1,6 ГБ, новый — каждые 8 ч."
+        ),
+    )
+    basemap_max_zoom: int = Field(
+        default=7,
+        ge=0,
+        le=12,
+        description=(
+            "Верхний zoom выборки подложки Protomaps (D-08: в проде z0–10 через Worker). "
+            "Размер по сборке 2026-12-16: z6 — 45 МБ, z7 — 191 МБ, z8 — 566 МБ, z9 — 1,6 ГБ, "
+            "z10 — 3,8 ГБ. Выше верхнего zoom карта показывает подложку с овер-зумом."
+        ),
+    )
+    tiles_url_prefix: str = Field(
+        default="/tiles",
+        description=(
+            "Префикс URL файлов тайлов в манифесте: локально — статический сервер tiles за "
+            "прокси Vite, на шаге 2 — домен тайлов (R2 за CDN)."
+        ),
+    )
+    worker_concurrency: int = Field(
+        default=2,
+        ge=1,
+        le=8,
+        description=(
+            "Сколько задач воркер выполняет одновременно. Тяжёлые загрузки (очередь ingest) "
+            "всё равно идут по одной — у них общая блокировка (D-02, 10 §6.1)."
+        ),
+    )
 
     @property
     def app_origin_set(self) -> frozenset[str]:
         """Origin приложения (``app_origins``) без пробелов и завершающего ``/``."""
         return frozenset(o.strip().rstrip("/") for o in self.app_origins.split(",") if o.strip())
+
+    @property
+    def tiles_dir(self) -> Path:
+        """Каталог тайлов: входы классов (sources/) и раздаваемые файлы (public/)."""
+        return self.data_dir / "tiles"
 
     @property
     def mrt_cache_dir(self) -> Path:

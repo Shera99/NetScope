@@ -8,6 +8,7 @@ import pytest
 
 from netscope.routes.public import RouteResult, find_logical_route
 from netscope.routing.public import (
+    BuildInProgressError,
     DataRebuildingError,
     PathLookup,
     PathSession,
@@ -17,8 +18,9 @@ from netscope.routing.public import (
     build_rib_version,
     lookup_paths,
     pin_rib,
+    reconcile_rib_versions,
 )
-from netscope.sources.public import SourceId
+from netscope.sources.public import SourceId, upsert_dataset_version
 
 pytestmark = pytest.mark.integration
 
@@ -167,3 +169,71 @@ async def _lookup(conninfo: str, target: str) -> PathLookup:
 async def _route(conninfo: str, source: str, destination: str) -> RouteResult:
     async with await psycopg.AsyncConnection.connect(conninfo, autocommit=True) as conn:
         return await find_logical_route(conn, source, destination, T0)
+
+
+# Ключ блокировки сборки RIB-вида (routing/_internal/build_lock.py).
+_RIB_BUILD_LOCK = 0x4E53_0001
+
+
+def test_second_build_refused_while_first_runs(migrated_db: str) -> None:
+    """Пока блокировку сборки держит другой процесс, новая сборка сразу отказывает."""
+    with psycopg.connect(migrated_db, autocommit=True) as other:
+        other.execute("SELECT pg_advisory_lock(%s)", (_RIB_BUILD_LOCK,))
+        with pytest.raises(BuildInProgressError, match="RIB-вид"):
+            _build(migrated_db)
+        with pytest.raises(BuildInProgressError):
+            reconcile_rib_versions(migrated_db)
+    assert _statuses(migrated_db) == {}
+    version = _build(migrated_db)  # блокировка снята — сборка проходит
+    assert _statuses(migrated_db) == {version: "published"}
+
+
+def test_reconcile_noop_on_consistent_state(migrated_db: str) -> None:
+    """Опубликованная версия с данными и без брошенных сборок — сверка ничего не меняет."""
+    v1 = _build(migrated_db)
+    report = reconcile_rib_versions(migrated_db)
+    assert (report.abandoned, report.lost, report.needs_rebuild) == ((), (), False)
+    assert _statuses(migrated_db) == {v1: "published"}
+
+
+async def test_reconcile_drops_abandoned_build(migrated_db: str) -> None:
+    """Сборка, убитая посреди работы (status building), удаляется вместе с таблицами."""
+    v1 = _build(migrated_db)
+    with psycopg.connect(migrated_db, autocommit=True) as conn, conn.transaction():
+        dv = upsert_dataset_version(
+            conn, SourceId.NETSCOPE_RIB.value, "killed", T0 + timedelta(hours=1), "building"
+        )
+        conn.execute(
+            "INSERT INTO routing.rib_version (dataset_version_id, table_suffix, status) "
+            "VALUES (%s, 999, 'building')",
+            (dv,),
+        )
+        conn.execute("CREATE UNLOGGED TABLE routing.rib_view_v999 (x int)")
+    report = reconcile_rib_versions(migrated_db)
+    assert (report.abandoned, report.lost) == ((999,), ())
+    assert _statuses(migrated_db) == {v1: "published", 999: "dropped"}
+    with psycopg.connect(migrated_db) as conn:
+        assert conn.execute("SELECT to_regclass('routing.rib_view_v999')").fetchone() == (None,)
+        status = conn.execute(
+            "SELECT status FROM sources.dataset_version WHERE dataset_version_id = %s", (dv,)
+        ).fetchone()
+    assert status == ("failed",)
+    assert (await _lookup(migrated_db, "8.8.8.8")).table_suffix == v1
+
+
+async def test_reconcile_marks_lost_after_unlogged_truncate(migrated_db: str) -> None:
+    """Аварийный рестарт PG обнуляет UNLOGGED: версия — lost, API — DATA_REBUILDING."""
+    v1, v2 = _build(migrated_db, 0), _build(migrated_db, 1)
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        # Так выглядит БД после crash recovery: UNLOGGED-таблицы и указатель пусты.
+        for suffix in (v1, v2):
+            conn.execute(f"TRUNCATE routing.rib_view_v{suffix}")
+        conn.execute("TRUNCATE routing.current_rib_version")
+    report = reconcile_rib_versions(migrated_db)
+    assert report.lost == (v1, v2)
+    assert report.needs_rebuild
+    assert _statuses(migrated_db) == {v1: "lost", v2: "lost"}
+    with pytest.raises(DataRebuildingError):
+        await _lookup(migrated_db, "8.8.8.8")
+    v3 = _build(migrated_db, 2)
+    assert (await _lookup(migrated_db, "8.8.8.8")).table_suffix == v3

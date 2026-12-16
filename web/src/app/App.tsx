@@ -4,11 +4,12 @@
 // Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link, useLocation, useParams } from '@tanstack/react-router';
+import { Link, useCanGoBack, useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import { compareLimit, useCompare, useComparedRoutes } from '../compare/useCompare';
+import { availableLayer, layerAttribution, useLayerManifest } from '../map/manifest';
 import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
 import { ComparePanel } from '../panels/ComparePanel';
@@ -91,7 +92,7 @@ export function App() {
     inSet: url.c.includes(routeId),
     full: url.c.length >= limit,
     onToggle: () => {
-      setUrl({ c: url.c.includes(routeId) ? url.c.filter((id) => id !== routeId) : [...url.c, routeId] });
+      setUrl({ c: url.c.includes(routeId) ? url.c.filter((id) => id !== routeId) : [...url.c, routeId], replace: true });
     },
   });
   const replaceCompare = useCallback(
@@ -101,6 +102,38 @@ export function App() {
     [setUrl],
   );
   const shownMeta = onCompare ? comparison.data?.meta : meta;
+  // Манифест слоёв (09 §5.3): подложка и её атрибуция — пока слой на карте, всегда (09 §14).
+  const manifest = useLayerManifest();
+  const basemap = availableLayer(manifest.data, 'base');
+  const attribution = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(shownMeta?.attribution ?? []), ...layerAttribution(manifest.data)].filter((a) => {
+      if (seen.has(a.source_id)) return false;
+      seen.add(a.source_id);
+      return true;
+    });
+  }, [shownMeta, manifest.data]);
+  // «×» в поле: точка убирается из маршрута (и ссылка ?r=), вторая остаётся в своём поле.
+  const clearEndpoint = (side: 'A' | 'B') => {
+    setUrl(side === 'A' ? { a: '', b: shownB, r: '' } : { a: shownA, b: '', r: '' });
+  };
+  // «← Back»: как «назад» браузера — к прошлому экрану; если истории нет (ссылку открыли
+  // сразу), — к началу со списком примеров. Проекция — настройка вида, а не экран: после
+  // возврата она остаётся текущей.
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  const goBack = () => {
+    if (!canGoBack) {
+      setUrl({ a: '', b: '', r: '', home: true });
+      return;
+    }
+    const proj = url.proj;
+    const unsubscribe = router.subscribe('onResolved', () => {
+      unsubscribe();
+      setUrl({ proj, replace: true });
+    });
+    router.history.back();
+  };
   const copyLink = (routeId: string) => {
     const link = new URLSearchParams({ r: routeId });
     if (url.proj === 'mercator') link.set('proj', '2d');
@@ -134,13 +167,14 @@ export function App() {
           onSubmit={(a, b) => {
             setUrl({ a, b, r: '', home: true });
           }}
+          onClear={clearEndpoint}
         />
       </header>
 
       <div className={styles.body}>
         <main className={styles.map}>
           <Suspense fallback={<div className={styles.mapLoading}><Trans>Loading map…</Trans></div>}>
-            <MapView ref={mapRef} drawing={drawing} projection={url.proj} />
+            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} />
           </Suspense>
 
           {ready.length > 1 && !onCompare && (
@@ -158,10 +192,10 @@ export function App() {
 
           <div className={styles.controls}>
             <div role="radiogroup" aria-label={t`Map projection`} className={styles.segmented}>
-              <button type="button" role="radio" aria-checked={url.proj === 'globe'} onClick={() => { setUrl({ proj: 'globe' }); }}>
+              <button type="button" role="radio" aria-checked={url.proj === 'globe'} onClick={() => { setUrl({ proj: 'globe', replace: true }); }}>
                 <Trans>Globe</Trans>
               </button>
-              <button type="button" role="radio" aria-checked={url.proj === 'mercator'} onClick={() => { setUrl({ proj: 'mercator' }); }}>
+              <button type="button" role="radio" aria-checked={url.proj === 'mercator'} onClick={() => { setUrl({ proj: 'mercator', replace: true }); }}>
                 2D
               </button>
             </div>
@@ -198,12 +232,11 @@ export function App() {
           <details className={styles.attribution} open={!compact}>
             <summary aria-label={t`Sources and attribution`}>©</summary>
             <div className={styles.attributionList}>
-              {(shownMeta?.attribution ?? []).map((a) => (
-                <a key={a.source_id} href={a.url} target="_blank" rel="noreferrer">
+              {attribution.map((a) => (
+                <a key={a.source_id} href={a.url} target="_blank" rel="noopener noreferrer">
                   {a.text}
                 </a>
               ))}
-              <span><Trans>Borders: Natural Earth</Trans></span>
               <a href="https://maplibre.org" target="_blank" rel="noreferrer">MapLibre</a>
               <Link to="/sources" search={(prev) => prev}>
                 <Trans>All sources and licenses</Trans>
@@ -248,13 +281,18 @@ export function App() {
             />
           ) : (
             <>
+              {panelState.kind !== 'idle' && (
+                <button type="button" className={styles.back} onClick={goBack} title={canGoBack ? t`Back to the previous screen` : t`Back to the start`}>
+                  <Trans>← Back</Trans>
+                </button>
+              )}
               {url.c.length > 0 && (
                 <div className={styles.compareTray} role="region" aria-label={t`Comparison`}>
                   <span>{plural(url.c.length, { one: '# route in comparison', other: '# routes in comparison' })}</span>
                   <button type="button" disabled={url.c.length < 2} onClick={() => { setUrl({ compare: true }); }}>
                     <Trans>Compare</Trans>
                   </button>
-                  <button type="button" onClick={() => { setUrl({ c: [] }); }}>
+                  <button type="button" onClick={() => { setUrl({ c: [], replace: true }); }}>
                     <Trans>Clear</Trans>
                   </button>
                 </div>

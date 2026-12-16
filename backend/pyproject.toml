@@ -128,6 +128,22 @@ source_modules = ["netscope.routes"]
 forbidden_modules = ["netscope.ingest", "netscope.app"]
 
 [[tool.importlinter.contracts]]
+name = "tiles зависит только от sources (05 §4.3: tiles → sources, catalog)"
+type = "forbidden"
+source_modules = ["netscope.tiles"]
+forbidden_modules = [
+    "netscope.ingest", "netscope.routing", "netscope.routes", "netscope.geo",
+    "netscope.search", "netscope.app",
+]
+
+[[tool.importlinter.contracts]]
+name = "tiles видит sources только через public"
+type = "forbidden"
+source_modules = ["netscope.tiles"]
+forbidden_modules = ["netscope.sources._internal"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "geo зависит только от sources, routing и ниже (05 §4.3)"
 type = "forbidden"
 source_modules = ["netscope.geo"]
@@ -156,9 +172,18 @@ source_modules = [
     "netscope.routes",
     "netscope.geo",
     "netscope.search",
+    "netscope.tiles",
     "netscope.app.api",
 ]
 forbidden_modules = ["httpx"]
+
+[[tool.importlinter.contracts]]
+name = "Воркер сам наружу не ходит (FF-02): загрузки — только через ingest.public"
+type = "forbidden"
+source_modules = ["netscope.app.worker"]
+forbidden_modules = ["httpx"]
+# Косвенно httpx приходит через ingest.public — так и задумано, как у CLI.
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Внутренности модулей не импортируются извне (05 §4.2)"
@@ -171,16 +196,18 @@ forbidden_modules = [
     "netscope.routes._internal",
     "netscope.geo._internal",
     "netscope.search._internal",
+    "netscope.tiles._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "ingest видит routing, geo и sources только через public"
+name = "ingest видит routing, geo, sources и tiles только через public"
 type = "forbidden"
 source_modules = ["netscope.ingest"]
 forbidden_modules = [
     "netscope.routing._internal", "netscope.geo._internal", "netscope.sources._internal",
+    "netscope.tiles._internal",
 ]
 allow_indirect_imports = true
 

@@ -665,6 +665,8 @@ CREATE TABLE sources.artifact_lineage (
 CREATE INDEX ON sources.artifact_lineage (dataset_version_id);   -- «что построено из этой версии»
 ```
 
+*Реализация (шаг 1, 2026-12-17):* `sources.artifact` и `artifact_lineage` — миграция 0008, как здесь; PMTiles регистрирует публикация манифеста (`tiles.publish_manifest`). `tiles.tile_manifest` в той же миграции: `manifest_version` (identity), `status` ∈ {`published`, `superseded`, `withdrawn`} (опубликована одна — частичный уникальный индекс), `body jsonb` — запись `current.json`, `artifact_ids bigint[]` (без FK — чужая схема), `published_at`, `keep_until` = +7 суток у прежней версии.
+
 Тип артефакта в ADF — `artifact_type` ∈ PMTiles, MV, snapshot; `artifact_lineage` — ровно три поля (ADF §3.5). Snapshot регистрируется как артефакт в той же транзакции, что и `route_snapshot`: при ≈ 10⁵ snapshot'ов и ≤ 10 версиях на snapshot это ≤ 10⁶ строк `[E]`.
 
 **Purge CDN по lineage (S5-51).** У snapshot неизменно содержимое (закреплённый `release_id`), а не срок жизни в CDN: политика применяется при каждом чтении. При отзыве источника `artifact_lineage` snapshot'ов (6.4) — источник списка URL для purge (`/v1/snapshots/{snap_id}`, `ref` = `snap_id` в hex). Заголовки ответа — `Cache-Control: public, max-age=300`, `Cloudflare-CDN-Cache-Control: max-age=3600, stale-if-error=14400`, `ETag(snap_id, policy_epoch)` (07, 11.1).
@@ -1668,6 +1670,7 @@ CREATE INDEX ON history.path_epoch (prefix, first_seen);
 4. **Данные-как-код:** справочники (`cloud_region_metro`, `cloud_provider_asn`, начальные `license_profile` с `display_scope` по режимам, стартовые `target_policy_range`) — seed-миграции с идемпотентным `INSERT … ON CONFLICT`. Таблицы `display_scope_class` и `route_spec` не создаются (S5-15, S5-47).
 5. **QA-схемы** живут вне Alembic prod-цепочки: отдельная ветка (`branch_labels = qa`) и отдельный запуск `ns_qa`.
 6. **procrastinate**: схему и её миграции ведёт сама библиотека; запуск — тем же контейнером миграций, до выката кода.
+   - *Реализация (шаг 1, 2026-12-17):* миграция Alembic `0007_procrastinate_queue` применяет закреплённую копию `procrastinate/sql/schema.sql` версии 3.12.0 (`backend/migrations/sql/procrastinate-3.12.0.sql`) в схеме `procrastinate`. Библиотека обращается к своим объектам без схемы, поэтому `search_path = procrastinate` закреплён на всех функциях схемы (триггеры работают в любом соединении), а соединения воркера открываются с тем же `search_path`. Обновление procrastinate — новая миграция с SQL-миграциями библиотеки между версиями и повтором закрепления `search_path` (`CREATE OR REPLACE FUNCTION` его сбрасывает).
 
 ---
 

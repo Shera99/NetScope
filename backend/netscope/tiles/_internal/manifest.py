@@ -1,0 +1,233 @@
+"""Публикация манифеста слоёв карты (D-08, 07 §11.6, 06 §1.1).
+
+Один шаг публикации (07 §12.2 п. 5):
+
+1. для каждого класса — файл ``public/<класс>-<версия>.pmtiles`` из входа ``sources/``
+   (жёсткая ссылка: файл не копируется) и артефакт с lineage в ``sources.artifact``;
+2. если слои не изменились — новая версия не создаётся (повтор безопасен);
+3. иначе в одной транзакции: прежняя версия — ``superseded`` с ``keep_until`` = +7 суток,
+   новая — ``published``;
+4. после фиксации — ``manifest/<N>.json`` и атомарная замена ``current.json``;
+5. файлы версий, срок которых истёк и на которые не ссылается ни один живой манифест,
+   удаляются.
+
+``current.json`` всегда переписывается из опубликованной записи БД: если процесс упал
+между фиксацией и записью файла, следующий запуск восстановит указатель.
+"""
+
+import json
+import shutil
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import psycopg
+from psycopg import Connection
+from psycopg.types.json import Jsonb
+
+from netscope.common.db import AsyncConn, fetch_one, required_row
+from netscope.sources.public import SOURCES, published_version, register_artifact, sync_registry
+from netscope.tiles._internal.classes import (
+    CLASSES,
+    MANIFEST_FILE,
+    RETAINED_DAYS,
+    TileClass,
+    basemap_source_path,
+    class_file_name,
+    public_dir,
+)
+from netscope.tiles._internal.pmtiles import read_header
+
+# pg_advisory_lock публикации манифеста: публикация короткая, вторая ждёт первую.
+_PUBLISH_LOCK = 0x4E53_0003
+_HIDDEN_STATUSES = frozenset({"planned", "suspended", "withdrawn"})
+
+
+@dataclass(frozen=True, slots=True)
+class PublishReport:
+    """Итог публикации манифеста."""
+
+    manifest_version: int
+    changed: bool  # False — слои не изменились, осталась прежняя версия
+    available: tuple[str, ...]  # id доступных слоёв
+    unavailable: tuple[tuple[str, str], ...]  # (id слоя, reason_code)
+    removed_files: tuple[str, ...]  # файлы истёкших версий
+
+
+def publish_manifest(
+    conninfo: str, tiles_dir: Path, url_prefix: str, now: datetime | None = None
+) -> PublishReport:
+    """Собирает классы, публикует манифест и чистит истёкшие версии (см. модуль)."""
+    moment = now or datetime.now(UTC)
+    public = public_dir(tiles_dir)
+    (public / "manifest").mkdir(parents=True, exist_ok=True)
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        conn.execute("SELECT pg_advisory_lock(%s)", (_PUBLISH_LOCK,))
+        with conn.transaction():
+            sync_registry(conn)
+            built = [_build_layer(conn, cls, tiles_dir, url_prefix, moment) for cls in CLASSES]
+            layers = [layer for layer, _ in built]
+            artifact_ids = sorted({a for _, a in built if a is not None})
+            current = conn.execute(
+                "SELECT manifest_version, body FROM tiles.tile_manifest WHERE status = 'published'"
+            ).fetchone()
+            if current is not None and current[1].get("layers") == layers:
+                changed = False
+                version, body = int(current[0]), dict(current[1])
+            else:
+                changed = True
+                version, body = _insert_version(conn, layers, artifact_ids, moment)
+        _write_files(public, version, body)
+        removed = _prune(conn, public, moment)
+    return PublishReport(
+        manifest_version=version,
+        changed=changed,
+        available=tuple(layer["id"] for layer in layers if layer["available"]),
+        unavailable=tuple(
+            (layer["id"], layer["reason_code"]) for layer in layers if not layer["available"]
+        ),
+        removed_files=removed,
+    )
+
+
+async def current_manifest(conn: AsyncConn) -> dict[str, Any] | None:
+    """Опубликованная запись манифеста — та же, что в ``current.json``; ``None`` — её ещё нет."""
+    row = await fetch_one(conn, "SELECT body FROM tiles.tile_manifest WHERE status = 'published'")
+    return dict(row[0]) if row else None
+
+
+def _build_layer(
+    conn: Connection[Any], cls: TileClass, tiles_dir: Path, url_prefix: str, now: datetime
+) -> tuple[dict[str, Any], int | None]:
+    """Слой манифеста класса и артефакт его файла; недоступный слой — без артефакта.
+
+    Fail-closed (D-08): источник не публичен или приостановлен — класс не собирается.
+    """
+    source = SOURCES[cls.source]
+    version = published_version(conn, cls.source.value)
+    if not source.displayed or (version is not None and version.source_status in _HIDDEN_STATUSES):
+        return _unavailable(cls, "SOURCE_NOT_DISPLAYABLE"), None
+    if version is None:
+        return _unavailable(cls, "DATA_REBUILDING"), None
+    name = class_file_name(cls, version.version_label)
+    target = public_dir(tiles_dir) / name
+    if not target.exists():
+        origin = basemap_source_path(tiles_dir, version.version_label)
+        if not origin.exists():
+            return _unavailable(cls, "DATA_REBUILDING"), None
+        _link_or_copy(origin, target)
+    header = read_header(target)
+    artifact_id = register_artifact(
+        conn, "pmtiles", name, "bulk", now, [version.dataset_version_id]
+    )
+    layer: dict[str, Any] = {
+        "id": cls.layer_id,
+        "class": cls.class_name,
+        "kind": "pmtiles",
+        "url": f"{url_prefix.rstrip('/')}/{name}",
+        "version": version.version_label,
+        "available": True,
+        "incomplete": cls.incomplete,
+        "data_as_of": version.data_as_of.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        "tile_distribution": "static",
+        "min_zoom": header.min_zoom,
+        "max_zoom": header.max_zoom,
+        "attribution": [
+            {
+                "source_id": source.id.value,
+                "text": source.attribution_text,
+                "url": source.home_url,
+            }
+        ],
+    }
+    return layer, artifact_id
+
+
+def _unavailable(cls: TileClass, reason_code: str) -> dict[str, Any]:
+    return {
+        "id": cls.layer_id,
+        "class": cls.class_name,
+        "available": False,
+        "reason_code": reason_code,
+    }
+
+
+def _link_or_copy(origin: Path, target: Path) -> None:
+    """Жёсткая ссылка на вход (тот же том); иначе копия через временный файл."""
+    try:
+        target.hardlink_to(origin)
+    except OSError:
+        tmp = target.with_name(f".{target.name}.copy")
+        shutil.copyfile(origin, tmp)
+        tmp.replace(target)
+
+
+def _insert_version(
+    conn: Connection[Any], layers: list[dict[str, Any]], artifact_ids: list[int], now: datetime
+) -> tuple[int, dict[str, Any]]:
+    """Новая опубликованная версия; прежняя — ``superseded`` и живёт ещё 7 суток."""
+    conn.execute(
+        "UPDATE tiles.tile_manifest SET status = 'superseded', keep_until = %s "
+        "WHERE status = 'published'",
+        (now + timedelta(days=RETAINED_DAYS),),
+    )
+    row = conn.execute(
+        "INSERT INTO tiles.tile_manifest (status, body, artifact_ids, published_at) "
+        "VALUES ('published', '{}'::jsonb, %s, %s) RETURNING manifest_version",
+        (artifact_ids, now),
+    ).fetchone()
+    version = int(required_row(row, "tile_manifest RETURNING")[0])
+    body: dict[str, Any] = {
+        "manifest_version": version,
+        "published_at": now.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        "layers": layers,
+        "retained_versions_days": RETAINED_DAYS,
+    }
+    conn.execute(
+        "UPDATE tiles.tile_manifest SET body = %s WHERE manifest_version = %s",
+        (Jsonb(body), version),
+    )
+    return version, body
+
+
+def _write_files(public: Path, version: int, body: dict[str, Any]) -> None:
+    """``manifest/<N>.json`` и атомарная замена ``current.json`` той же записью."""
+    text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+    _atomic_write(public / "manifest" / f"{version}.json", text)
+    _atomic_write(public / MANIFEST_FILE, text)
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
+def _prune(conn: Connection[Any], public: Path, now: datetime) -> tuple[str, ...]:
+    """Удаляет файлы версий старше срока хранения, если на них не ссылается живой манифест."""
+    rows = conn.execute(
+        "SELECT manifest_version, body, status = 'published' OR keep_until > %s "
+        "FROM tiles.tile_manifest WHERE status <> 'withdrawn'",
+        (now,),
+    ).fetchall()
+    alive_files: set[str] = set()
+    expired_versions: list[int] = []
+    for version, body, alive in rows:
+        if alive:
+            alive_files.update(
+                Path(layer["url"]).name for layer in body.get("layers", []) if layer.get("url")
+            )
+        else:
+            expired_versions.append(int(version))
+    removed: list[str] = []
+    for path in sorted(public.glob("*.pmtiles")):
+        if path.name not in alive_files:
+            path.unlink()
+            removed.append(path.name)
+    for version in expired_versions:
+        manifest = public / "manifest" / f"{version}.json"
+        if manifest.exists():
+            manifest.unlink()
+            removed.append(f"manifest/{version}.json")
+    return tuple(removed)

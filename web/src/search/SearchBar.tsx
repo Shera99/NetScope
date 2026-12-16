@@ -12,9 +12,11 @@ interface Props {
   hintA: string | null;
   hintB: string | null;
   onSubmit: (a: string, b: string) => void;
+  /** «×» в поле: точка убирается из маршрута. */
+  onClear: (side: 'A' | 'B') => void;
 }
 
-export function SearchBar({ a, b, hintA, hintB, onSubmit }: Props) {
+export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear }: Props) {
   const { t } = useLingui();
   const [valueA, setValueA] = useState(a);
   const [valueB, setValueB] = useState(b);
@@ -45,6 +47,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit }: Props) {
         placeholder={t`IP, prefix or AS`}
         label={t`Source endpoint A`}
         hint={valueA === a ? hintA : null}
+        onClear={() => { onClear('A'); }}
       />
       <button type="button" className={styles.swap} onClick={swap} aria-label={t`Swap A and B`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -58,6 +61,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit }: Props) {
         placeholder={t`IP or prefix`}
         label={t`Destination endpoint B`}
         hint={valueB === b ? hintB : null}
+        onClear={() => { onClear('B'); }}
       />
       <button type="submit" className={styles.submit} disabled={!valueA.trim() || !valueB.trim()}>
         <Trans>Show route</Trans>

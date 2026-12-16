@@ -29,6 +29,7 @@ class SourceId(StrEnum):
     IPTOASN = "iptoasn"
     DBIP_LITE = "dbip_lite"
     NATURAL_EARTH = "natural_earth"
+    PROTOMAPS_BASEMAP = "protomaps_basemap"
 
 
 SourceKind = Literal["external", "derived"]
@@ -198,11 +199,31 @@ SOURCES: dict[SourceId, DataSource] = {
         public_name="Natural Earth",
         license="Общественное достояние",
         terms_url="https://www.naturalearthdata.com/about/terms-of-use/",
-        attribution="Не требуется (общественное достояние); указываем на карте и в «Источниках»",
-        allowed_use="Подложка карты (границы стран) до конвейера тайлов Protomaps",
+        attribution="Не требуется (общественное достояние); указываем в «Источниках»",
+        allowed_use="В составе подложки Protomaps: суша и вода на малых zoom (z0–5)",
         license_name="Public domain",
-        used_for="Basemap: country borders (1:50m) until the vector tile pipeline",
+        used_for="Basemap: land and water at low zoom (inside the Protomaps basemap)",
         cite_required=False,
+    ),
+    SourceId.PROTOMAPS_BASEMAP: DataSource(
+        id=SourceId.PROTOMAPS_BASEMAP,
+        license_code="ODbL-1.0",
+        home_url="https://www.openstreetmap.org/copyright",
+        attribution_text="Protomaps © OpenStreetMap",
+        kind="external",
+        title="Protomaps Basemap — ежедневная сборка планеты (схема v4), выборка по zoom",
+        public_name="Protomaps Basemap (OpenStreetMap)",
+        # Сборки — ODbL Produced Work данных OSM; «© OpenStreetMap» обязательно и видимо,
+        # «Protomaps» — просьба проекта. Хотлинк сборок не рекомендован: храним свою копию
+        # (docs.protomaps.com/basemaps/downloads, README github.com/protomaps/basemaps,
+        # проверено 2026-12-17).
+        license="ODbL 1.0, Produced Work данных OpenStreetMap",
+        terms_url="https://docs.protomaps.com/basemaps/downloads",
+        attribution="«Protomaps © OpenStreetMap» в углу карты всегда, скрыть нельзя (09 §14)",
+        allowed_use="Подложка карты (класс base-*): суша, вода, границы; своя копия выборки",
+        license_name="ODbL 1.0 (Produced Work)",
+        used_for="Basemap tiles: land, water and borders",
+        share_alike=True,
     ),
 }
 

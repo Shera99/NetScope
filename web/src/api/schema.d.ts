@@ -264,6 +264,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/map/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Слои карты
+         * @description Манифест слоёв карты (D-08): для каждого лицензионного класса PMTiles — URL файла,
+         *     версия, диапазон zoom, момент данных и атрибуция; недоступный слой — с ``reason_code``
+         *     (``SOURCE_NOT_DISPLAYABLE`` по условиям лицензии, ``DATA_REBUILDING`` — файл ещё не
+         *     собран). Каноническая запись — ``current.json`` рядом с тайлами; ответ совпадает с ним.
+         *     Манифест ещё не публиковался — ``layers`` пуст. Фаза 1a.
+         */
+        get: operations["map_layers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -950,6 +974,15 @@ export interface components {
             /** @description Ссылки. */
             links: components["schemas"]["Links"];
         };
+        /** Envelope[MapLayers] */
+        Envelope_MapLayers_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["MapLayers"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
         /** Envelope[RouteSet] */
         Envelope_RouteSet_: {
             /** @description Полезная нагрузка. */
@@ -1095,6 +1128,30 @@ export interface components {
             name: string;
         };
         /**
+         * LayerAttribution
+         * @description Атрибуция слоя: текст со ссылкой, не HTML (07 §8.3); показывается, пока слой виден.
+         */
+        LayerAttribution: {
+            /**
+             * Source Id
+             * @description Источник из `GET /v1/sources`.
+             * @example protomaps_basemap
+             */
+            source_id: string;
+            /**
+             * Text
+             * @description Текст атрибуции (английский).
+             * @example Protomaps © OpenStreetMap
+             */
+            text: string;
+            /**
+             * Url
+             * @description Ссылка атрибуции.
+             * @example https://www.openstreetmap.org/copyright
+             */
+            url: string;
+        };
+        /**
          * LicenseOut
          * @description Лицензия или условия использования источника.
          */
@@ -1231,6 +1288,145 @@ export interface components {
             evidence_class: "observed_at_peer";
             /** @description Флаги: prepending, AS_SET, стабильность потока. */
             flags: components["schemas"]["FlagsOut"];
+        };
+        /**
+         * MapLayer
+         * @description Слой карты: файл PMTiles лицензионного класса (D-08) или причина, почему его нет.
+         */
+        MapLayer: {
+            /**
+             * Id
+             * @description Идентификатор слоя.
+             * @example base
+             */
+            id: string;
+            /**
+             * Class
+             * @description Лицензионный класс PMTiles (D-08): `base`, `open`, `open-osm`, `ixf` …
+             * @example base
+             */
+            class: string;
+            /**
+             * Available
+             * @description Слой можно показывать. `false` — клиент убирает его source и слои.
+             * @example true
+             */
+            available: boolean;
+            /**
+             * Reason Code
+             * @description Почему слоя нет: `SOURCE_NOT_DISPLAYABLE` — источник нельзя показывать по условиям лицензии; `DATA_REBUILDING` — файл ещё не собран.
+             * @example null
+             */
+            reason_code?: ("SOURCE_NOT_DISPLAYABLE" | "DATA_REBUILDING") | null;
+            /**
+             * Kind
+             * @description Формат: `pmtiles` — один файл, клиент читает его Range-запросами.
+             * @example pmtiles
+             */
+            kind?: "pmtiles" | null;
+            /**
+             * Url
+             * @description URL файла. Версия — в имени: файл не меняется и кешируется надолго.
+             * @example /tiles/base-20261216-z8.pmtiles
+             */
+            url?: string | null;
+            /**
+             * Version
+             * @description Версия слоя; новая версия — новый source на клиенте (09 §5.3).
+             * @example 20261216-z8
+             */
+            version?: string | null;
+            /**
+             * Incomplete
+             * @description Пометка «неполные данные» (IX-F, OSM telecom).
+             * @example false
+             */
+            incomplete?: boolean | null;
+            /**
+             * Data As Of
+             * @description Момент данных слоя (UTC).
+             * @example 2026-12-16T09:03:12Z
+             */
+            data_as_of?: string | null;
+            /**
+             * Tile Distribution
+             * @description Как раздаётся: `static` — файл за CDN (локально — статический сервер).
+             * @example static
+             */
+            tile_distribution?: "static" | null;
+            /**
+             * Min Zoom
+             * @description Нижний zoom.
+             * @example 0
+             */
+            min_zoom?: number | null;
+            /**
+             * Max Zoom
+             * @description Верхний zoom файла; выше клиент показывает тайлы с овер-зумом.
+             * @example 8
+             */
+            max_zoom?: number | null;
+            /**
+             * Attribution
+             * @description Атрибуция слоя: клиент показывает её, пока слой на карте (09 §14).
+             */
+            attribution?: components["schemas"]["LayerAttribution"][];
+        };
+        /**
+         * MapLayers
+         * @description Манифест слоёв карты — запись ``current.json`` (07 §11.6).
+         * @example {
+         *       "layers": [
+         *         {
+         *           "attribution": [
+         *             {
+         *               "source_id": "protomaps_basemap",
+         *               "text": "Protomaps © OpenStreetMap",
+         *               "url": "https://www.openstreetmap.org/copyright"
+         *             }
+         *           ],
+         *           "available": true,
+         *           "class": "base",
+         *           "data_as_of": "2026-12-16T09:03:12Z",
+         *           "id": "base",
+         *           "incomplete": false,
+         *           "kind": "pmtiles",
+         *           "max_zoom": 8,
+         *           "min_zoom": 0,
+         *           "tile_distribution": "static",
+         *           "url": "/tiles/base-20261216-z8.pmtiles",
+         *           "version": "20261216-z8"
+         *         }
+         *       ],
+         *       "manifest_version": 3,
+         *       "published_at": "2026-12-17T08:00:00Z",
+         *       "retained_versions_days": 7
+         *     }
+         */
+        MapLayers: {
+            /**
+             * Manifest Version
+             * @description Версия манифеста; `null` — манифест ещё не публиковался.
+             * @example 3
+             */
+            manifest_version: number | null;
+            /**
+             * Published At
+             * @description Когда опубликована эта версия (UTC).
+             * @example 2026-12-17T08:00:00Z
+             */
+            published_at: string | null;
+            /**
+             * Layers
+             * @description Слои по лицензионным классам PMTiles.
+             */
+            layers: components["schemas"]["MapLayer"][];
+            /**
+             * Retained Versions Days
+             * @description Сколько суток живут файлы прежних версий (D-08): открытые сессии дочитывают тайлы.
+             * @example 7
+             */
+            retained_versions_days: number;
         };
         /**
          * Meta
@@ -3058,6 +3254,33 @@ export interface operations {
                     "application/problem+json": unknown;
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    map_layers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Манифест слоёв: файлы PMTiles по лицензионным классам и атрибуция. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_MapLayers_"];
+                };
+            };
+            /** @description Не изменилось. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

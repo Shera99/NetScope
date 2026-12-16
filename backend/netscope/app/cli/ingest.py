@@ -1,11 +1,13 @@
 """``netscope ingest`` — загрузка данных (BC1): RIB-дампы, набор путей, RIB-вид, справочники.
 
-Каждая загрузка доступна как CLI-команда (05 §4.5); воркер по расписанию вызовет те же
-функции ``ingest.public``.
+Каждая загрузка доступна как CLI-команда (05 §4.5); воркер по расписанию
+(``netscope.app.worker``) вызывает те же функции ``ingest.public``.
 """
 
 import resource
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import typer
@@ -14,10 +16,13 @@ from pydantic import TypeAdapter
 from netscope.common.config import get_settings
 from netscope.common.db import psycopg_conninfo
 from netscope.ingest.public import (
+    DEFAULT_COLLECTORS,
+    BuildInProgressError,
     PeerStats,
     build_rib,
     build_topology,
     collector_peer_stats,
+    fetch_basemap,
     fetch_latest_ribs,
     latest_ribs,
     load_reference_data,
@@ -31,27 +36,20 @@ ingest_app = typer.Typer(
     no_args_is_help=True,
 )
 
-# Коллекторы по умолчанию: RIS multihop (rrc00) и RouteViews для IPv4 и IPv6, плюс
-# региональные коллекторы RIS — разнообразие точек наблюдения поднимает охват S0–S3
-# (research/step0-measurements §7): Токио, Нью-Йорк, Пало-Альто, Сан-Паулу,
-# Йоханнесбург, Сингапур, Монтевидео, Дубай.
-DEFAULT_COLLECTORS = [
-    "rrc00",
-    "rrc06",
-    "rrc11",
-    "rrc14",
-    "rrc15",
-    "rrc19",
-    "rrc23",
-    "rrc24",
-    "rrc26",
-    "route-views2",
-    "route-views6",
-]
 _COLLECTOR_OPTION = typer.Option(
-    DEFAULT_COLLECTORS, "--collector", "-c", help="Коллектор: rrcNN (RIS) или route-views* ."
+    list(DEFAULT_COLLECTORS), "--collector", "-c", help="Коллектор: rrcNN (RIS) или route-views* ."
 )
 _PEER_STATS = TypeAdapter(list[PeerStats])
+
+
+@contextmanager
+def _one_build_at_a_time() -> Iterator[None]:
+    """Сборку уже ведёт другой процесс (воркер или CLI) — сообщение и код 1 без трассировки."""
+    try:
+        yield
+    except BuildInProgressError as exc:
+        typer.echo(f"{exc}; повторите после её окончания.", err=True)
+        raise typer.Exit(1) from exc
 
 
 @ingest_app.command("fetch-rib")
@@ -140,9 +138,10 @@ def build_rib_cmd(
     """Собирает и публикует версию RIB-вида по набору путей (шаг 0.3)."""
     settings = get_settings()
     sessions_file = sessions or settings.data_dir / "sessions.json"
-    report = build_rib(
-        psycopg_conninfo(settings), sessions_file, settings.mrt_cache_dir, refresh=refresh
-    )
+    with _one_build_at_a_time():
+        report = build_rib(
+            psycopg_conninfo(settings), sessions_file, settings.mrt_cache_dir, refresh=refresh
+        )
     typer.echo(
         f"Версия v{report.table_suffix} опубликована (dataset_version {report.dataset_version_id}, "
         f"release {report.release_id})\n"
@@ -161,7 +160,8 @@ def build_rib_cmd(
 @ingest_app.command("build-origins")
 def build_origins_cmd() -> None:
     """Интервалы prefix → origin по текущей версии RIB-вида (догрузка, 06 §8.2)."""
-    report = refresh_current_prefix_origin(psycopg_conninfo(get_settings()))
+    with _one_build_at_a_time():
+        report = refresh_current_prefix_origin(psycopg_conninfo(get_settings()))
     _echo_origins(report)
 
 
@@ -179,9 +179,10 @@ def build_topology_cmd(
 ) -> None:
     """Собирает топологический набор: соседство AS по всем сессиям коллекторов (08 §5.5)."""
     settings = get_settings()
-    r = build_topology(
-        psycopg_conninfo(settings), collector, settings.mrt_cache_dir, refresh=refresh
-    )
+    with _one_build_at_a_time():
+        r = build_topology(
+            psycopg_conninfo(settings), collector, settings.mrt_cache_dir, refresh=refresh
+        )
     typer.echo(
         f"Топология опубликована (dataset_version {r.dataset_version_id}, release {r.release_id})\n"
         f"  сессий {r.sessions}, строк {r.rows:,}, уникальных путей {r.paths:,}, "
@@ -204,6 +205,28 @@ def reference_cmd(
         typer.echo(
             f"{r.source:10} {r.version:28} строк {r.rows:>10,}  {r.seconds:5.0f} с  {r.path}"
         )
+
+
+@ingest_app.command("basemap")
+def basemap_cmd(
+    max_zoom: int | None = typer.Option(
+        None,
+        "--max-zoom",
+        min=0,
+        max=12,
+        help="Верхний zoom выборки (по умолчанию NETSCOPE_BASEMAP_MAX_ZOOM, 7 ≈ 191 МБ).",
+    ),
+) -> None:
+    """Выборка последней сборки подложки Protomaps до zoom (D-08); публикация — tiles publish."""
+    settings = get_settings()
+    report = fetch_basemap(
+        psycopg_conninfo(settings), settings.tiles_dir, max_zoom or settings.basemap_max_zoom
+    )
+    state = "уже была" if report.reused else f"скачана за {report.seconds:.0f} с"
+    typer.echo(
+        f"Protomaps {report.version_label} (схема {report.build.schema_version}): "
+        f"{report.size_bytes / 1e6:.0f} МБ, {state}  {report.path}"
+    )
 
 
 def _peak_rss_mb() -> float:

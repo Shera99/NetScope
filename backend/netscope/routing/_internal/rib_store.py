@@ -31,6 +31,7 @@ from psycopg import Connection, sql
 from psycopg.types.json import Jsonb
 
 from netscope.common.db import required_row
+from netscope.routing._internal.build_lock import RIB_BUILD_LOCK, acquire_build_lock
 from netscope.routing._internal.prefix_origin import OriginReport, refresh_prefix_origin
 from netscope.routing._internal.sanitize import PathFlag, sanitize_path
 from netscope.sources.public import (
@@ -131,12 +132,14 @@ def build_rib_version(
     """Собирает, проверяет и публикует новую версию RIB-вида.
 
     Raises:
+        BuildInProgressError: другая сборка RIB-вида ещё идёт (ничего не изменено).
         RibValidationError: версия не прошла валидацию (таблицы удалены, указатель прежний).
     """
     started = time.monotonic()
     # autocommit: каждый явный блок conn.transaction() — настоящая транзакция, а не
     # точка сохранения внутри неявной; ANALYZE и служебные запросы идут вне транзакций.
     with psycopg.connect(conninfo, autocommit=True) as conn:
+        acquire_build_lock(conn, RIB_BUILD_LOCK, "RIB-вид")
         with conn.transaction():
             sync_registry(conn)
             peer_ids = _upsert_sessions(conn, sessions, now)
@@ -195,6 +198,77 @@ def build_rib_version(
         edge_count=stats.edges,
         origins=origins,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class RibReconcileReport:
+    """Итог сверки реестра версий RIB-вида с данными (10 §6.1)."""
+
+    abandoned: tuple[int, ...]  # table_suffix брошенных сборок (status building) — удалены
+    lost: tuple[int, ...]  # table_suffix опубликованных версий без данных — status lost
+
+    @property
+    def needs_rebuild(self) -> bool:
+        """Опубликованных данных не осталось: нужна новая сборка."""
+        return bool(self.lost)
+
+
+def reconcile_rib_versions(conninfo: str) -> RibReconcileReport:
+    """Сверяет реестр ``routing.rib_version`` с таблицами (при старте воркера и раз в 10 мин).
+
+    - ``building`` без живой сборки — процесс убит посреди сборки (перезапуск воркера,
+      OOM): таблицы удаляются, версия — ``dropped``, набор — ``failed``. Живую сборку
+      исключает блокировка сборки: пока она взята здесь, никто не строит.
+    - ``published`` без данных — после аварийного рестарта PostgreSQL обнуляет UNLOGGED
+      таблицы, и указатель ``current_rib_version`` тоже: версия — ``lost``, её таблицы
+      удаляются, указатель снимается (API отвечает 503 ``DATA_REBUILDING``, а не пустым
+      маршрутом). Пересборку ставит вызывающий (``needs_rebuild``).
+
+    Raises:
+        BuildInProgressError: идёт сборка — сверять нечего, повторить позже.
+    """
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        acquire_build_lock(conn, RIB_BUILD_LOCK, "сверка RIB-вида")
+        building = conn.execute(
+            "SELECT dataset_version_id, table_suffix FROM routing.rib_version "
+            "WHERE status = 'building' ORDER BY table_suffix"
+        ).fetchall()
+        for dv_id, suffix in building:
+            _abandon(conn, int(dv_id), int(suffix))
+        published = conn.execute(
+            "SELECT dataset_version_id, table_suffix FROM routing.rib_version "
+            "WHERE status = 'published' ORDER BY table_suffix"
+        ).fetchall()
+        lost = [(int(dv), int(sfx)) for dv, sfx in published if _is_empty(conn, int(sfx))]
+        for dv_id, suffix in lost:
+            _mark_lost(conn, dv_id, suffix)
+    return RibReconcileReport(
+        abandoned=tuple(int(s) for _, s in building), lost=tuple(s for _, s in lost)
+    )
+
+
+def _is_empty(conn: Connection[Any], suffix: int) -> bool:
+    """Таблицы версии нет или в ней ни одной строки (UNLOGGED после аварийного рестарта)."""
+    rib_view = table_names(suffix)[0]
+    exists = conn.execute(
+        "SELECT to_regclass(%s) IS NOT NULL", (f"routing.rib_view_v{suffix}",)
+    ).fetchone()
+    if exists is None or not exists[0]:
+        return True
+    row = conn.execute(sql.SQL("SELECT NOT EXISTS (SELECT 1 FROM {})").format(rib_view)).fetchone()
+    return bool(row and row[0])
+
+
+def _mark_lost(conn: Connection[Any], dv_id: int, suffix: int) -> None:
+    """Версия без данных: таблицы удаляются, указатель на неё снимается, статус — lost."""
+    with conn.transaction():
+        conn.execute("DELETE FROM routing.current_rib_version WHERE table_suffix = %s", (suffix,))
+        for table in _all_tables(suffix):
+            conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(table))
+        conn.execute(
+            "UPDATE routing.rib_version SET status = 'lost' WHERE dataset_version_id = %s",
+            (dv_id,),
+        )
 
 
 def table_names(suffix: int) -> tuple[sql.Identifier, sql.Identifier, sql.Identifier]:

@@ -6,6 +6,7 @@
 """
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -125,6 +126,78 @@ def latest_graph_version(conn: Connection[Any]) -> int | None:
         "SELECT graph_version FROM sources.data_release ORDER BY release_id DESC LIMIT 1"
     ).fetchone()
     return int(row[0]) if row and row[0] is not None else None
+
+
+def published_version_label(conn: Connection[Any], code: str) -> str | None:
+    """Метка версии набора в работе — последней опубликованной по моменту данных.
+
+    Тот же порядок, что у каталога источников (``_LATEST_PUBLISHED``); ``None`` — набор
+    ещё не загружался.
+    """
+    row = conn.execute(
+        "SELECT dv.version_label FROM sources.dataset_version dv "
+        "JOIN sources.data_source ds USING (source_id) "
+        "WHERE ds.code = %s AND dv.status = 'published' "
+        "ORDER BY dv.data_as_of DESC, dv.dataset_version_id DESC LIMIT 1",
+        (code,),
+    ).fetchone()
+    return str(row[0]) if row else None
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedVersion:
+    """Версия набора в работе и состояние его источника в реестре БД."""
+
+    dataset_version_id: int
+    version_label: str
+    data_as_of: datetime
+    source_status: str  # sources.data_source.status: active, suspended, withdrawn, planned
+
+
+def published_version(conn: Connection[Any], code: str) -> PublishedVersion | None:
+    """Версия набора в работе (последняя опубликованная) со статусом источника; ``None`` — нет."""
+    row = conn.execute(
+        "SELECT dv.dataset_version_id, dv.version_label, dv.data_as_of, ds.status "
+        "FROM sources.dataset_version dv JOIN sources.data_source ds USING (source_id) "
+        "WHERE ds.code = %s AND dv.status = 'published' "
+        "ORDER BY dv.data_as_of DESC, dv.dataset_version_id DESC LIMIT 1",
+        (code,),
+    ).fetchone()
+    if row is None:
+        return None
+    return PublishedVersion(int(row[0]), str(row[1]), row[2], str(row[3]))
+
+
+def register_artifact(
+    conn: Connection[Any],
+    artifact_type: str,
+    ref: str,
+    output_class: str,
+    built_at: datetime,
+    input_ids: Iterable[int],
+) -> int:
+    """Регистрирует артефакт (PMTiles, MV, snapshot) и его lineage (06 §6.2); повтор безопасен.
+
+    Returns:
+        ``artifact_id``.
+    """
+    row = conn.execute(
+        """
+        INSERT INTO sources.artifact (artifact_type, ref, output_class, built_at)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (artifact_type, ref) DO UPDATE SET output_class = EXCLUDED.output_class
+        RETURNING artifact_id
+        """,
+        (artifact_type, ref, output_class, built_at),
+    ).fetchone()
+    artifact_id = int(required_row(row, "artifact RETURNING")[0])
+    for dv_id in input_ids:
+        conn.execute(
+            "INSERT INTO sources.artifact_lineage (artifact_id, dataset_version_id) "
+            "VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (artifact_id, dv_id),
+        )
+    return artifact_id
 
 
 def source_db_id(conn: Connection[Any], code: str) -> int:

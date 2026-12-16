@@ -1,10 +1,12 @@
-"""Корень CLI ``netscope`` (05 §4.5): версия, API, миграции, проверка БД и группы команд.
+"""Корень CLI ``netscope`` (05 §4.5): версия, API, воркер, миграции, проверка БД и группы.
 
 Группы — в соседних файлах: ``ingest`` (загрузка данных), ``routing`` (RIB-вид),
-``routes`` (маршрут A→B). Воркеры появятся вместе с задачами procrastinate.
+``routes`` (маршрут A→B), ``tiles`` (тайлы карты). Точки входа одного образа: ``netscope api``,
+``netscope worker --role ingest``, ``netscope migrate``.
 """
 
 import asyncio
+from enum import StrEnum
 from pathlib import Path
 
 import typer
@@ -16,6 +18,7 @@ from netscope import __version__
 from netscope.app.cli.ingest import ingest_app
 from netscope.app.cli.routes import routes_app
 from netscope.app.cli.routing import routing_app
+from netscope.app.cli.tiles import tiles_app
 from netscope.common.config import get_settings
 from netscope.common.db import DatabaseInfo, connect, probe_database
 
@@ -29,6 +32,7 @@ app = typer.Typer(
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(routing_app, name="routing")
 app.add_typer(routes_app, name="routes")
+app.add_typer(tiles_app, name="tiles")
 
 
 @app.command()
@@ -51,6 +55,27 @@ def api(
         port=port,
         reload=reload,
     )
+
+
+class WorkerRole(StrEnum):
+    """Роль воркера (10 §6.1). ``measure`` (Globalping) появится на шаге 3."""
+
+    INGEST = "ingest"
+
+
+@app.command()
+def worker(
+    role: WorkerRole = typer.Option(WorkerRole.INGEST, help="Роль воркера."),
+) -> None:
+    """Запускает воркер procrastinate (runtime-роль ``worker-ingest``, 10 §6.1).
+
+    Загрузки по расписанию (10 §6.2), при старте — догонялка пропущенных. Остановка —
+    SIGTERM или Ctrl+C: текущие задачи дорабатывают.
+    """
+    from netscope.app.worker.runner import run_ingest
+
+    if role is WorkerRole.INGEST:
+        asyncio.run(run_ingest(get_settings()))
 
 
 @app.command("db-check")

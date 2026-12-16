@@ -4,12 +4,20 @@ import gzip
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import psycopg
 import pytest
 
 from netscope.geo.public import DbipRow, GeoReader, replace_dbip
-from netscope.ingest._internal.reference import iter_dbip, parse_iptoasn
+from netscope.ingest._internal.reference import (
+    DBIP_URL,
+    IPTOASN_URL,
+    iter_dbip,
+    parse_iptoasn,
+    refresh_if_new,
+)
 from netscope.routing.public import AsRecord, replace_as_registry
+from netscope.sources.public import SourceId
 
 AS_OF = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -104,3 +112,71 @@ async def test_dbip_swap_and_country_lookup(migrated_db: str) -> None:
         "1.1.1.1": None,  # прежняя версия удалена целиком
         "2001:4860:4860:0:0:0:0:8888": "US",  # другая запись того же адреса
     }
+
+
+def _gz_bytes(text: str) -> bytes:
+    return gzip.compress(text.encode("utf-8"))
+
+
+class _Source:
+    """Источник справочника для httpx.MockTransport: отвечает на HEAD и GET, считает GET."""
+
+    def __init__(self, files: dict[str, tuple[str, bytes]]) -> None:
+        self.files = files  # url → (Last-Modified, содержимое)
+        self.downloads: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url not in self.files:
+            return httpx.Response(404)
+        modified, body = self.files[url]
+        headers = {"last-modified": modified, "content-length": str(len(body))}
+        if request.method == "HEAD":
+            return httpx.Response(200, headers=headers)
+        self.downloads.append(url)
+        return httpx.Response(200, headers=headers, content=body)
+
+
+@pytest.mark.integration
+def test_refresh_if_new_loads_iptoasn_once(migrated_db: str, tmp_path: Path) -> None:
+    """Новая версия у источника грузится; та же — пропускается без скачивания (HEAD)."""
+    source = _Source(
+        {
+            IPTOASN_URL: (
+                "Sun, 01 Nov 2026 03:00:00 GMT",
+                _gz_bytes("8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n"),
+            )
+        }
+    )
+    with httpx.Client(transport=httpx.MockTransport(source)) as client:
+        first = refresh_if_new(migrated_db, tmp_path, client, AS_OF, SourceId.IPTOASN)
+        second = refresh_if_new(migrated_db, tmp_path, client, AS_OF, SourceId.IPTOASN)
+    assert first is not None
+    assert (first.version, first.rows) == ("ip2asn-combined@2026-11-01", 1)
+    assert second is None
+    assert source.downloads == [IPTOASN_URL]
+
+
+@pytest.mark.integration
+def test_refresh_if_new_dbip_falls_back_to_previous_month(migrated_db: str, tmp_path: Path) -> None:
+    """Выпуска текущего месяца ещё нет — берётся прошлый; повторная проверка его не качает."""
+    november = DBIP_URL.format(month="2026-11")
+    row = "8.8.8.0,8.8.8.255,NA,US,California,Mountain View,37.4,-122.1\n"
+    source = _Source({november: ("Sun, 01 Nov 2026 00:00:00 GMT", _gz_bytes(row))})
+    now = datetime(2026, 12, 2, tzinfo=UTC)
+    with httpx.Client(transport=httpx.MockTransport(source)) as client:
+        first = refresh_if_new(migrated_db, tmp_path, client, now, SourceId.DBIP_LITE)
+        second = refresh_if_new(migrated_db, tmp_path, client, now, SourceId.DBIP_LITE)
+    assert first is not None
+    assert (first.version, first.rows) == ("dbip-city-lite-2026-11", 1)
+    assert second is None
+    assert source.downloads == [november]
+
+
+def test_refresh_if_new_rejects_non_reference(tmp_path: Path) -> None:
+    """Обновлять «если новое» можно только справочники."""
+    with (
+        httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(404))) as client,
+        pytest.raises(ValueError, match="не справочник"),
+    ):
+        refresh_if_new("postgresql://unused", tmp_path, client, AS_OF, SourceId.RIPE_RIS)

@@ -3,6 +3,9 @@
 RIB-дампы RIS и RouteViews скачиваются в MRT-кеш, по ним считается статистика
 сессий и отбирается набор путей (шаг 0.2); по набору путей собирается версия
 RIB-вида — её таблицами владеет ``netscope.routing`` (шаг 0.3).
+
+Каждая загрузка доступна и CLI ``netscope ingest …``, и воркеру по расписанию
+(``netscope.app.worker``, 10 §6.2); повторный запуск безопасен.
 """
 
 from collections.abc import Sequence
@@ -12,17 +15,27 @@ from pathlib import Path
 import httpx
 
 from netscope.ingest._internal import download as _download
+from netscope.ingest._internal.basemap import BasemapReport, extract_basemap
 from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.peer_stats import peer_stats_from_file
-from netscope.ingest._internal.reference import ReferenceReport, load_reference
+from netscope.ingest._internal.reference import ReferenceReport, load_reference, refresh_if_new
 from netscope.ingest._internal.rib_build import build_from_selection, build_topology_from_cache
 from netscope.ingest._internal.selection import select_path_sessions as _select
-from netscope.routing.public import RibBuildReport, RibValidationError, TopologyReport
-from netscope.sources.public import get_collector
+from netscope.routing.public import (
+    BuildInProgressError,
+    RibBuildReport,
+    RibValidationError,
+    TopologyReport,
+)
+from netscope.sources.public import SourceId, get_collector
 
 __all__ = [
+    "DEFAULT_COLLECTORS",
+    "TRANSIENT_ERRORS",
     "AfiSelection",
+    "BasemapReport",
+    "BuildInProgressError",
     "DownloadError",
     "PeerStats",
     "ReferenceReport",
@@ -34,12 +47,36 @@ __all__ = [
     "build_rib",
     "build_topology",
     "collector_peer_stats",
+    "fetch_basemap",
     "fetch_latest_ribs",
     "latest_ribs",
     "load_reference_data",
     "prune_mrt_cache",
+    "refresh_reference_if_new",
     "select_path_sessions",
 ]
+
+# Коллекторы по умолчанию (CLI и воркер): RIS multihop (rrc00) и RouteViews для IPv4 и
+# IPv6, плюс региональные коллекторы RIS — разнообразие точек наблюдения поднимает охват
+# S0–S3 (research/step0-measurements §7): Токио, Нью-Йорк, Пало-Альто, Сан-Паулу,
+# Йоханнесбург, Сингапур, Монтевидео, Дубай.
+DEFAULT_COLLECTORS: tuple[str, ...] = (
+    "rrc00",
+    "rrc06",
+    "rrc11",
+    "rrc14",
+    "rrc15",
+    "rrc19",
+    "rrc23",
+    "rrc24",
+    "rrc26",
+    "route-views2",
+    "route-views6",
+)
+
+# Сбои загрузки, после которых повтор имеет смысл: сеть, архив недоступен, дамп не докачан.
+# Воркер повторяет такие задачи (10 §6.2), остальные ошибки — нет.
+TRANSIENT_ERRORS: tuple[type[Exception], ...] = (DownloadError, httpx.HTTPError)
 
 # Нейтральный User-Agent: без личных данных владельца (имени, аккаунтов, адресов).
 _USER_AGENT = "NetScope/0.1 (BGP research prototype)"
@@ -109,6 +146,34 @@ def load_reference_data(
     """
     with _client() as client:
         return load_reference(conninfo, cache_dir, client, now or datetime.now(UTC), refresh)
+
+
+def refresh_reference_if_new(
+    conninfo: str, cache_dir: Path, source: SourceId, now: datetime | None = None
+) -> ReferenceReport | None:
+    """Загружает справочник (iptoasn или DB-IP Lite), только если у источника новая версия.
+
+    Returns:
+        Итог загрузки или ``None``: версия у источника та же, что в работе.
+
+    Raises:
+        ValueError: ``source`` — не справочник.
+        DownloadError: источник недоступен или файл скачан не полностью.
+    """
+    with _client() as client:
+        return refresh_if_new(conninfo, cache_dir, client, now or datetime.now(UTC), source)
+
+
+def fetch_basemap(conninfo: str, tiles_dir: Path, max_zoom: int) -> BasemapReport:
+    """Выборка последней сборки подложки Protomaps до ``max_zoom`` (D-08); повтор безопасен.
+
+    Публикует подложку на карте ``tiles.public.publish_manifest``.
+
+    Raises:
+        DownloadError: сборка недоступна или выборка не удалась.
+    """
+    with _client() as client:
+        return extract_basemap(conninfo, tiles_dir, client, max_zoom)
 
 
 def collector_peer_stats(rib: RibFile) -> list[PeerStats]:

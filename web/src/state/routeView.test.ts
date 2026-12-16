@@ -34,6 +34,21 @@ describe('url patch', () => {
     expect(applyPatch(prev, { a: '', b: '', r: '' })).toEqual({ c: 'r1.a.1,r1.b.1', proj: '2d', lang: 'ru' });
   });
 
+  it('clearing one endpoint drops it and the route link, the other stays', () => {
+    const prev = { a: '80.81.192.1', b: '133.242.0.1', proj: '2d' as const };
+    expect(applyPatch(prev, { a: '', b: '133.242.0.1', r: '' })).toEqual({ b: '133.242.0.1', proj: '2d' });
+    // Маршрут по ссылке ?r=: вторая точка берётся из маршрута и остаётся в URL.
+    expect(applyPatch({ r: 'r1.x.1' }, { a: 'AS8551', b: '', r: '' })).toEqual({ a: 'AS8551' });
+  });
+
+  it('view settings do not change the screen', () => {
+    expect(applyPatch({ a: 'AS1', b: '8.8.8.8' }, { proj: 'mercator', replace: true })).toEqual({
+      a: 'AS1',
+      b: '8.8.8.8',
+      proj: '2d',
+    });
+  });
+
   it('writes and clears the comparison set', () => {
     expect(applyPatch({}, { c: ['r1.a.1', 'r1.b.1'] })).toEqual({ c: 'r1.a.1,r1.b.1' });
     expect(applyPatch({ c: 'r1.a.1' }, { c: [] })).toEqual({});

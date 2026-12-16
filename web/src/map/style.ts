@@ -1,10 +1,13 @@
-// Стиль карты: тёмная тема, суша и границы стран (Natural Earth), слои маршрутов.
+// Стиль карты: тёмная тема, цвет моря и слои маршрутов. Подложку (суша, вода, границы)
+// добавляет basemap.ts по манифесту слоёв — под слои маршрутов (ROUTE_LAYERS_START).
 // Подписей городов из подложки нет: подписываются только точки маршрута (09 §5.3).
 import type { StyleSpecification } from 'maplibre-gl';
 
+import { SEA } from './basemap';
 import type { Projection } from './types';
 
-export const BASEMAP_URL = '/basemap/countries.geojson';
+/** Первый слой маршрутов: подложка вставляется перед ним. */
+export const ROUTE_LAYERS_START = 'route-connector';
 
 export function baseStyle(projection: Projection): StyleSpecification {
   return {
@@ -17,20 +20,12 @@ export function baseStyle(projection: Projection): StyleSpecification {
       'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 5, 0.4, 7, 0],
     },
     sources: {
-      countries: { type: 'geojson', data: BASEMAP_URL },
       routes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
-      { id: 'sea', type: 'background', paint: { 'background-color': '#060F1C' } },
-      { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#16293F' } },
+      { id: 'sea', type: 'background', paint: { 'background-color': SEA } },
       {
-        id: 'borders',
-        type: 'line',
-        source: 'countries',
-        paint: { 'line-color': '#36608A', 'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1.2] },
-      },
-      {
-        id: 'route-connector',
+        id: ROUTE_LAYERS_START,
         type: 'line',
         source: 'routes',
         filter: ['in', ['get', 'style'], ['literal', ['attachment', 'substitution']]],

@@ -1037,6 +1037,7 @@ Hostname в поиске **не резолвится** (DNS только в `res
 }
 ```
 
+- *Реализация (шаг 1, 2026-12-17):* запись дополнена полями `manifest_version` (номер версии в `tiles.tile_manifest`, `null` — манифест не публиковался, тогда `layers` пуст) и `published_at`. В `current.json` у слоя только его поля; в ответе API отсутствующие поля — `null`. `reason_code` недоступного слоя: `SOURCE_NOT_DISPLAYABLE` или `DATA_REBUILDING` (файл ещё не собран). Локально URL — `/tiles/<класс>-<версия>.pmtiles` (`NETSCOPE_TILES_URL_PREFIX`).
 - Классы PMTiles: `base-*`, `open-*`, `ixf-*`, `pdb-*` (только при `bulk`), `cables-<src>-*`, `agg-*` (Phase 2). URL тайлов и пути в примере иллюстративные (раздел зоны тайлов — [10](10-infrastructure-devops.md)).
 - Старые версии хранятся ≥ 7 суток (D-08), чтобы клиенты с кешированным манифестом дочитали тайлы.
 - Слой, снятый по лицензии, получает `available: false`; тайлы удаляются из R2 ≤ 4 ч.

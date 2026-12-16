@@ -10,7 +10,8 @@
 через этот интерфейс.
 
 - Запись (пакетная загрузка, синхронный psycopg): ``sync_registry``, версии, выпуски,
-  ``latest_graph_version``, ``source_db_id``.
+  ``latest_graph_version``, ``source_db_id``, ``published_version_label``,
+  ``published_version``; артефакты (PMTiles) и их lineage — ``register_artifact`` (06 §6.2).
 - Чтение в пути API (``AsyncConnection``): ``latest_release``, ``source_catalog`` — каталог
   для страницы «Источники и атрибуция» (версии в работе, свежесть, статус).
 """
@@ -34,9 +35,13 @@ from netscope.sources._internal.registry import (
     split_archive_label,
 )
 from netscope.sources._internal.store import (
+    PublishedVersion,
     insert_data_release,
     latest_graph_version,
     link_inputs,
+    published_version,
+    published_version_label,
+    register_artifact,
     set_dataset_status,
     source_db_id,
     sync_registry,
@@ -48,6 +53,7 @@ __all__ = [
     "BgpCollector",
     "DataSource",
     "DatasetStatus",
+    "PublishedVersion",
     "SourceId",
     "SourceKind",
     "SourceState",
@@ -58,6 +64,9 @@ __all__ = [
     "latest_graph_version",
     "latest_release",
     "link_inputs",
+    "published_version",
+    "published_version_label",
+    "register_artifact",
     "set_dataset_status",
     "source_catalog",
     "source_db_id",

@@ -25,6 +25,7 @@ from netscope.app.api.envelope import new_request_id
 from netscope.app.api.errors import install_problem_handlers
 from netscope.app.api.routers.cards import router as cards_router
 from netscope.app.api.routers.compare import router as compare_router
+from netscope.app.api.routers.map import router as map_router
 from netscope.app.api.routers.routes import router as routes_router
 from netscope.app.api.routers.search import router as search_router
 from netscope.app.api.routers.sources import router as sources_router
@@ -109,6 +110,18 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
         ),
         "externalDocs": {
             "description": "Контракт API, раздел 11.14",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+    {
+        "name": "map",
+        "description": (
+            "Слои карты: манифест файлов PMTiles по лицензионным классам (подложка и "
+            "справочные слои), их версии, диапазон zoom и атрибуция. SPA читает тот же "
+            "манифест файлом current.json рядом с тайлами"
+        ),
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.6",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
         },
     },
@@ -205,6 +218,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(compare_router)
     app.include_router(routes_router)
     app.include_router(sources_router)
+    app.include_router(map_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> ServiceStatus:

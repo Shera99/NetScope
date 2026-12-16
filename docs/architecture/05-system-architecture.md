@@ -362,8 +362,8 @@ backend/
         routers/     # эндпоинты /v1 — только разбор запроса, вызов сценария, кеш
         schemas/     # Pydantic-схемы ответов
         presenters/  # результат модуля → схема ответа (чистые функции)
-      cli/           # CLI netscope: main (корень) и группы ingest, routing, routes
-      worker/        # точки входа worker-ingest и worker-measure, регистрация задач
+      cli/           # CLI netscope: main (корень) и группы ingest, routing, routes, tiles
+      worker/        # procrastinate: app (очереди), tasks (задачи и периодика 10 §6.2), runner (старт роли ingest)
   migrations/        # Alembic expand/contract
 web/                 # SPA
 ```

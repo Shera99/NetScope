@@ -62,12 +62,12 @@ make api        # API на http://127.0.0.1:8000
 
 ```bash
 make web-install   # зависимости frontend (pnpm) в Docker-том
-make web-basemap   # подложка карты: границы стран Natural Earth (один раз, ~1,7 МБ)
+make tiles         # подложка карты: выборка Protomaps до z7 (~191 МБ) и манифест слоёв
 make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 проксируются на API
 ```
 
 Экран маршрута — по утверждённому дизайну (тёмная тема):
-- **Карта:** глобус по умолчанию, 2D (Mercator) переключателем. Суша и границы стран — Natural Earth, тёмную подложку Protomaps подключим вместе с конвейером тайлов.
+- **Карта:** глобус по умолчанию, 2D (Mercator) переключателем. Подложка — суша, вода и границы стран из выборки Protomaps (PMTiles, класс `base`); спорные границы — пунктиром. Слои и их файлы SPA берёт из манифеста `/tiles/current.json`, атрибуция «Protomaps © OpenStreetMap» видна всегда, пока подложка на карте.
 - **Логический путь:** светящаяся точечная дуга от A к B. Все сети пути пронумерованы, у транзитных их место на линии схематично.
 - **Фокус:** если вариантов пути несколько, на карте только выбранный, «Show all» показывает все.
 - **Панель:** уровень подстановки S0–S4, достоверность и репрезентативность, сети по порядку со страной регистрации, основания уровня, источники и атрибуция.
@@ -100,11 +100,17 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
 | `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
+| `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` | backend, worker | `72` | Воркер удаляет из MRT-кеша дампы старше этого срока, часы (08 §5.1: ≤ 72 ч). Набор дампов 11 коллекторов — около 1,6 ГБ каждые 8 ч, за 72 ч — до ~15 ГБ |
+| `NETSCOPE_BASEMAP_MAX_ZOOM` | backend, worker | `7` | Верхний zoom выборки подложки Protomaps: z6 — 45 МБ, z7 — 191 МБ, z8 — 566 МБ, z10 — 3,8 ГБ (сборка 2026-12-16); выше — овер-зум |
+| `NETSCOPE_TILES_URL_PREFIX` | backend, worker | `/tiles` | Префикс URL файлов тайлов в манифесте (на шаге 2 — домен тайлов) |
+| `NETSCOPE_WORKER_CONCURRENCY` | worker | `2` | Сколько задач воркер выполняет одновременно; тяжёлые загрузки всё равно идут по одной |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
 | `DB_PORT` | compose | `55432` | Порт PostgreSQL на localhost |
 | `API_PORT` | compose | `8000` | Порт API на localhost |
+| `MRT_CACHE_MAX_AGE_HOURS` | compose | `72` | Передаётся воркеру как `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` |
 | `WEB_PORT` | compose | `5173` | Порт dev-сервера frontend на localhost |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
+| `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
 
 Пример — [.env.example](.env.example). Файл `.env` не коммитится.
 
@@ -125,6 +131,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}` | Карточки префикса и IP: LPM, origin (MOAS), видимость, место по geo-IP | 1a |
 | `GET /v1/sources` | Источники и атрибуция: лицензия, атрибуция, версия в работе, момент данных, частота обновления, статус свежести (курсор, `limit` ≤ 100) | 1a |
 | `GET /v1/sources/{source_id}` | Один источник из списка; неизвестный — `404` | 1a |
+| `GET /v1/map/layers` | Манифест слоёв карты — та же запись, что `/tiles/current.json`: файлы PMTiles по лицензионным классам, версии, zoom, атрибуция; недоступный слой — с `reason_code` | 1a |
 | `GET /v1/routes/compare?ids=…` | Сравнение 2–8 маршрутов по `route_id` на уровне AS: число AS, нижняя граница RTT, общие AS, Jaccard и LCS-выравнивание пар, окно `observed_at` | 1a |
 | `POST /v1/routes/compare` | То же по спецификациям `{a, b}` или `{route_id}` (когда URL длиннее 2 КБ); `no-store` | 1a |
 | `GET /healthz` | Процесс жив; зависимости не проверяются. Вне публичной схемы | — |
@@ -211,6 +218,42 @@ docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.
 
 `routes path A B` строит логический путь: если AS(A) — сессия коллектора, показывается её собственный путь (S0); если AS(A) встречается транзитом — суффикс от неё (S1); если AS(A) — тупиковая сеть, пути её upstream-кандидатов (S2); иначе — только общий хвост путей к B (S4). Рядом — уровень достоверности и его основания.
 
+### Тайлы и подложка карты
+
+Подложка — выборка ежедневной сборки [Protomaps](https://docs.protomaps.com/basemaps/downloads) (ODbL Produced Work данных OpenStreetMap): `pmtiles extract` берёт из сборки планеты только zoom 0–7, хотлинка нет — копия лежит у нас. Тайлы раздаёт сервис `tiles` (nginx, Range-запросы), Vite проксирует на него `/tiles`:
+
+```bash
+make tiles    # = netscope ingest basemap [--max-zoom N] + netscope tiles publish
+```
+
+`data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Сборщик векторных классов на Tippecanoe готов для следующих слоёв (города, ЦОД, IXP).
+
+### Обновление по расписанию (воркер)
+
+Воркер `netscope worker --role ingest` (procrastinate на PostgreSQL) пересобирает данные сам. Это те же функции, что у CLI выше:
+
+```bash
+make worker                    # воркер в терминале (Ctrl+C — остановка)
+docker compose up -d worker    # или в фоне; логи — docker compose logs -f worker
+make jobs                      # очередь: задачи за сутки и ждущие, по статусам
+```
+
+| Задача | Расписание, UTC | Что делает |
+|---|---|---|
+| `refresh_rib` | 00:20, 08:20, 16:20 | свежие дампы коллекторов набора путей → новая версия RIB-вида |
+| `refresh_topology` | 03:00 | топологический набор по всем сессиям 11 коллекторов |
+| `refresh_as_registry` | каждый час, :10 | iptoasn — только если у источника новая версия (проверка — HEAD) |
+| `refresh_ip_geo` | 04:00 | DB-IP Lite — только если вышел новый ежемесячный выпуск |
+| `refresh_basemap` | 1-е число, 05:00 | подложка Protomaps (последняя сборка) и манифест слоёв |
+| `reconcile_rib` | каждые 10 мин | сверка версий RIB-вида: брошенные сборки удаляются, потерянные после аварии PostgreSQL данные — пересборка |
+| `requeue_stalled` | каждые 10 мин | задачи упавшего воркера — снова в очередь |
+| `prune_mrt_cache` | каждый час, :40 | дампы старше `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` |
+| `purge_finished_jobs` | 06:00 | успешные задачи старше 72 ч, неудачные — 14 сут |
+
+Загрузки (`refresh_*`) идут по одной, обслуживание — параллельно с ними. Сбой сети повторяется до 3 раз через 15 мин. Пропущенные запуски воркер догоняет при старте: если воркер был остановлен или Mac спал, а RIB-вид старше 8 ч (топология — старше суток), сборка ставится сразу. Справочники проверяются при каждом старте. Сборку, которую уже ведёт CLI, воркер пропускает. CLI во время сборки воркера сообщает, что сборка уже идёт, и выходит с кодом 1.
+
+Набор путей (`data/sessions.json`) воркер не пересчитывает: его отбор — решение, а не расписание.
+
 ## Тесты и проверки
 
 ```bash
@@ -224,9 +267,9 @@ make help        # все команды
 ## Структура репозитория
 
 ```text
-backend/             Python-пакет netscope; миграции Alembic, тесты, tools (замеры); pyproject.toml, uv.lock
+backend/             Python-пакет netscope; миграции Alembic (SQL схемы очереди — migrations/sql), тесты, tools; pyproject.toml, uv.lock
   netscope/
-    common/          ядро: настройки, пул БД (psycopg 3 async)
+    common/          ядро: настройки, пул БД (psycopg 3 async), JSON-логи
     sources/ routing/ geo/ search/ routes/ ingest/
                      модули по предметным областям: public.py — интерфейс, _internal/ — реализация;
                      сценарии модуля (маршрут, сравнение) — _internal/service.py
@@ -235,8 +278,10 @@ backend/             Python-пакет netscope; миграции Alembic, те�
       schemas/       Pydantic-схемы ответов
       presenters/    результат модуля → схема ответа
     app/cli/         CLI netscope: корень и группы ingest, routing, routes
+    app/worker/      воркер procrastinate: задачи и расписание, запуск роли ingest
+    tiles/           BC8: классы PMTiles, сборщик Tippecanoe, манифест слоёв карты
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
-docker/              Dockerfile dev-образов backend и frontend, образа PostgreSQL 18 + PostGIS
+docker/              Dockerfile dev-образов backend (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов
 compose.yaml         dev-окружение
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
@@ -256,4 +301,4 @@ scripts/check-mermaid.sh
 
 ## Источники данных
 
-RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Подложка карты до конвейера тайлов — границы стран Natural Earth (общественное достояние). Используемые сейчас наборы с лицензиями, версиями и свежестью — на странице «Источники и атрибуция» (`/sources`) и в `GET /v1/sources`. Гео по IP — [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).
+RIPE RIS, RouteViews, IX-F, iptoasn, DB-IP Lite, GeoNames, OpenStreetMap; измерения — Globalping. Подложка карты — Protomaps Basemap: данные OpenStreetMap (ODbL, «© OpenStreetMap» на карте всегда) и Natural Earth на малых zoom (общественное достояние). Используемые сейчас наборы с лицензиями, версиями и свежестью — на странице «Источники и атрибуция» (`/sources`) и в `GET /v1/sources`. Гео по IP — [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0). Условия и атрибуция каждого источника — в [03-data-sources.md](docs/architecture/03-data-sources.md).

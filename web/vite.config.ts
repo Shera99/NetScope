@@ -1,10 +1,12 @@
-// Сборка и dev-сервер frontend NetScope. Запросы /v1 проксируются на backend,
-// поэтому SPA и API живут на одном origin — как в проде (07 §13.1).
+// Сборка и dev-сервер frontend NetScope. Запросы /v1 проксируются на backend, /tiles —
+// на раздачу тайлов, поэтому SPA, API и тайлы на одном origin — как в проде (07 §13.1).
 import { lingui } from '@lingui/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000';
+// Тайлы и манифест слоёв раздаёт статический сервер (в dev — nginx, на шаге 2 — R2 за CDN).
+const tilesTarget = process.env.TILES_PROXY_TARGET ?? 'http://127.0.0.1:8080';
 
 export default defineConfig({
   // Макросы Lingui (<Trans>, t``) и каталоги .po компилирует плагин lingui() — без Babel.
@@ -12,6 +14,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': { target: apiTarget },
+      '/tiles': { target: tilesTarget },
     },
     // Исходники примонтированы в контейнер с macOS: события файловой системы доходят
     // ненадёжно, поэтому Vite опрашивает файлы сам.

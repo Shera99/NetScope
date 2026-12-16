@@ -2,19 +2,32 @@
 // Экземпляр Map живёт в ref, а не в состоянии React (09 §3.2): иначе ре-рендер на каждый кадр.
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import { LngLatBounds, Map as MapLibreMap, Marker, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
+import {
+  addProtocol,
+  LngLatBounds,
+  Map as MapLibreMap,
+  Marker,
+  setWorkerUrl,
+  type GeoJSONSource,
+} from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { Protocol } from 'pmtiles';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 import type { LngLat } from '../routes/geometry';
+import { syncBasemap } from './basemap';
 import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
+import type { MapLayer } from './manifest';
 import styles from './MapView.module.css';
-import { baseStyle } from './style';
+import { baseStyle, ROUTE_LAYERS_START } from './style';
 import type { DrawnMarker, MapDrawing, Projection } from './types';
 
 // MapLibre ищет свой воркер рядом с файлом библиотеки, а Vite перекладывает библиотеку
 // в кеш зависимостей; поэтому адрес воркера задаётся явно (файл воркера самодостаточен).
 setWorkerUrl(workerUrl);
+// Файлы PMTiles читаются Range-запросами через протокол pmtiles:// (09 §5.2). Метаданные
+// файла не запрашиваются: атрибуция и диапазон zoom — из манифеста.
+addProtocol('pmtiles', new Protocol({ metadata: false }).tile);
 
 export interface MapHandle {
   zoomIn: () => void;
@@ -25,6 +38,8 @@ export interface MapHandle {
 interface Props {
   drawing: MapDrawing;
   projection: Projection;
+  /** Слой base из манифеста; нет — подложка не рисуется (только цвет моря). */
+  basemap?: MapLayer;
 }
 
 function markerElement(marker: DrawnMarker): HTMLElement {
@@ -67,11 +82,12 @@ function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   return bounds;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap }, ref) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const drawingRef = useRef(drawing);
+  const basemapRef = useRef(basemap);
   const readyRef = useRef(false);
   const projectionRef = useRef(projection);
   projectionRef.current = projection;
@@ -115,6 +131,7 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     mapRef.current = map;
     map.on('load', () => {
       readyRef.current = true;
+      syncBasemap(map, basemapRef.current, ROUTE_LAYERS_START);
       render(map, drawingRef.current);
     });
     return () => {
@@ -130,6 +147,14 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     const map = mapRef.current;
     if (map && readyRef.current) map.setProjection({ type: projection });
   }, [projection]);
+
+  // Новая версия подложки в манифесте — новый source, прежний удаляется (09 §5.3).
+  useEffect(() => {
+    basemapRef.current = basemap;
+    const map = mapRef.current;
+    if (map && readyRef.current) syncBasemap(map, basemap, ROUTE_LAYERS_START);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
+  }, [basemap?.version, basemap?.url]);
 
   useEffect(() => {
     drawingRef.current = drawing;

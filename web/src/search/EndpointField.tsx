@@ -1,5 +1,6 @@
 // Поле точки A или B с подсказками поиска — combobox по образцу APG (09 §3.1, §13):
-// стрелки выбирают подсказку, Enter подставляет, Escape закрывает список; «×» очищает поле.
+// стрелки выбирают подсказку, Enter подставляет, Escape закрывает список; «×» очищает поле
+// и сбрасывает точку в маршруте (onClear).
 import { useLingui } from '@lingui/react/macro';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -14,6 +15,8 @@ interface Props {
   label: string;
   /** Во что разрешена точка по ответу API, когда поле не меняли. */
   hint: string | null;
+  /** «×»: точка убирается и из маршрута — карта и панель возвращаются к началу. */
+  onClear: () => void;
 }
 
 /** Что подставить в поле: номер AS как «AS6939», IP и префикс как есть. */
@@ -21,7 +24,7 @@ export function valueOf(result: SearchResult): string {
   return result.type === 'asn' ? `AS${result.id}` : result.id;
 }
 
-export function EndpointField({ tag, value, onChange, placeholder, label, hint }: Props) {
+export function EndpointField({ tag, value, onChange, placeholder, label, hint, onClear }: Props) {
   const { t } = useLingui();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,6 +98,7 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint }
           onClick={() => {
             onChange('');
             setOpen(false);
+            onClear();
             inputRef.current?.focus();
           }}
         >
