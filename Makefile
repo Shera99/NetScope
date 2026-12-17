@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down backup-test
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ prod-smoke: ## Поднять продакшен-стек локально (бе
 
 prod-down: ## Остановить локальный продакшен-стек (тома netscope-prod сохраняются)
 	POSTGRES_PASSWORD=unused APP_ORIGIN=unused docker compose -f compose.prod.yaml down
+
+backup-test: ## Бэкап dev-БД и восстановление в чистый PostgreSQL со сверкой (restore-test, ~10 мин)
+	scripts/backup-test.sh
 
 down: ## Остановить окружение (данные БД сохраняются в томе)
 	$(COMPOSE) down

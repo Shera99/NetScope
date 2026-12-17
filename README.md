@@ -66,6 +66,8 @@ make api        # API на http://127.0.0.1:8000
 docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 ```
 
+**Бэкап БД** — сервис `backup` (образ `docker/backup`, команда `netscope-db`): `pg_dump` раз в сутки в `BACKUP_AT` (UTC) без данных UNLOGGED (RIB-вид пересобирается воркером), шифрование age, выгрузка rclone в бакет R2, хранение `BACKUP_RETENTION_DAYS` (14) суток. Восстановление — [docs/runbooks/restore.md](docs/runbooks/restore.md); `make backup-test` проверяет бэкап и восстановление на dev-БД (сверка ревизии Alembic и числа строк, пустые UNLOGGED, `503 DATA_REBUILDING` до пересборки).
+
 Локально без Tunnel и данных: `make prod-smoke` поднимает стек на `http://127.0.0.1:8088` и проверяет SPA, маршруты SPA и `/v1`; `make prod-down` останавливает (тома `netscope-prod` сохраняются).
 
 **Frontend** (React + Vite, тоже в Docker; зависимости — в Docker-томе `node_modules`):
