@@ -27,7 +27,13 @@ HEAVY = (
     "refresh_geonames",
     "refresh_ixf",
 )
-LIGHT = ("reconcile_rib", "requeue_stalled", "prune_mrt_cache", "purge_finished_jobs")
+LIGHT = (
+    "reconcile_rib",
+    "requeue_stalled",
+    "prune_mrt_cache",
+    "purge_finished_jobs",
+    "ensure_audit_partitions",
+)
 
 
 def test_schedule_matches_infra_doc() -> None:
@@ -45,6 +51,7 @@ def test_schedule_matches_infra_doc() -> None:
         "requeue_stalled": "*/10 * * * *",
         "prune_mrt_cache": "40 * * * *",
         "purge_finished_jobs": "0 6 * * *",
+        "ensure_audit_partitions": "15 0 * * *",
     }
 
 

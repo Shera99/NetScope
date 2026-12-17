@@ -33,7 +33,8 @@ from procrastinate.tasks import Task
 
 from netscope.app.worker.app import HEAVY_LOCK, QUEUE_DEFAULT, QUEUE_INGEST, app
 from netscope.common.config import get_settings
-from netscope.common.db import psycopg_conninfo
+from netscope.common.db import connect, psycopg_conninfo
+from netscope.edge.public import ensure_partitions
 from netscope.ingest.public import (
     DEFAULT_COLLECTORS,
     TRANSIENT_ERRORS,
@@ -286,6 +287,27 @@ def prune_mrt_cache(timestamp: int | None = None) -> None:
                 "files": len(removed),
                 "mb": round(sum(size for _, size in removed) / 1e6),
             },
+        )
+
+
+@app.periodic(cron="15 0 * * *", periodic_id="ensure_audit_partitions")
+@app.task(
+    name="ensure_audit_partitions", queue=QUEUE_DEFAULT, queueing_lock="ensure_audit_partitions"
+)
+async def ensure_audit_partitions(timestamp: int | None = None) -> None:
+    """Секции журнала ``edge.audit_event`` на текущий и два следующих месяца (06 §12).
+
+    Раз в сутки: пропуск запусков на месяц не оставляет журнал без секции.
+    """
+    conn = await connect(get_settings())
+    try:
+        created = await ensure_partitions(conn)
+    finally:
+        await conn.close()
+    if created:
+        logger.info(
+            "Секции журнала аудита созданы",
+            extra={"action": "audit_partitions_created", "partitions": created},
         )
 
 

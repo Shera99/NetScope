@@ -25,7 +25,30 @@ check /as/13335 200 '<div id="root">'
 check /v1/sources 200 '"data"'
 check /v1/openapi.json 200 '"openapi"'
 check /healthz 200 '<div id="root">'   # /healthz api наружу не маршрутизируется
-echo "== заголовки /assets"
+header() { # header <путь> <заголовок> <строка в значении>
+  local value
+  value="$(curl -s -D - -o /dev/null "${BASE}$1" | tr -d '\r' | grep -i "^$2:" | head -1)"
+  [[ "$value" == *"$3"* ]] || { echo "FAIL $1: $2 без «$3»: ${value:-нет}" >&2; exit 1; }
+  echo "ok   $1 $2 ∋ $3"
+}
+
+echo "== конфигурация nginx"
+"${COMPOSE[@]}" exec -T web nginx -t
+echo "== заголовки безопасности (11 §10.1)"
 asset="$(curl -s "${BASE}/" | grep -o '/assets/[^"]*\.js' | head -1)"
-curl -sI "${BASE}${asset}" | grep -i '^cache-control'
+header "$asset" cache-control 'immutable'
+# Воркер MapLibre — .mjs: без типа JavaScript браузер его не запустит (карта пустая).
+worker="$("${COMPOSE[@]}" exec -T web sh -c 'cd /srv/www/assets && ls maplibre-gl-worker-*.mjs')"
+header "/assets/$worker" content-type text/javascript
+for path in / /as/13335 "$asset" /v1/sources /v1/docs; do
+  header "$path" x-content-type-options nosniff
+  header "$path" x-frame-options DENY
+  header "$path" referrer-policy strict-origin-when-cross-origin
+  header "$path" strict-transport-security max-age=
+  header "$path" permissions-policy 'camera=()'
+done
+header / content-security-policy "script-src 'self';"
+header / content-security-policy "frame-ancestors 'none'"
+header /v1/sources content-security-policy "default-src 'none'"
+header /v1/docs content-security-policy 'https://cdn.jsdelivr.net'
 echo "OK"

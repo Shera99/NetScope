@@ -15,5 +15,13 @@ RUN pnpm build && node scripts/bundle-budget.ts
 
 FROM nginx:1.29-alpine AS prod
 COPY docker/web/nginx.prod.conf /etc/nginx/conf.d/default.conf
+COPY docker/web/security-headers.conf docker/web/csp-app.conf docker/web/csp-api.conf \
+     docker/web/csp-docs.conf /etc/nginx/snippets/
+# Origin тайлов — в connect-src CSP SPA (тот же, что VITE_TILES_ORIGIN сборки). Пустой —
+# тайлы на том же origin, хватает 'self'. Конфигурацию проверяет make prod-smoke (nginx -t
+# при сборке невозможен: имя api есть только в сети compose).
+ARG VITE_TILES_ORIGIN=""
+RUN sed -i "s|__TILES_ORIGIN__|${VITE_TILES_ORIGIN}|" /etc/nginx/snippets/csp-app.conf \
+    && ! grep -q __TILES_ORIGIN__ /etc/nginx/snippets/csp-app.conf
 COPY --from=build /app/web/dist /srv/www
 EXPOSE 8080

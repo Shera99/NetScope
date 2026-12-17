@@ -68,7 +68,12 @@ docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 
 **Бэкап БД** — сервис `backup` (образ `docker/backup`, команда `netscope-db`): `pg_dump` раз в сутки в `BACKUP_AT` (UTC) без данных UNLOGGED (RIB-вид пересобирается воркером), шифрование age, выгрузка rclone в бакет R2, хранение `BACKUP_RETENTION_DAYS` (14) суток. Восстановление — [docs/runbooks/restore.md](docs/runbooks/restore.md); `make backup-test` проверяет бэкап и восстановление на dev-БД (сверка ревизии Alembic и числа строк, пустые UNLOGGED, `503 DATA_REBUILDING` до пересборки).
 
-Локально без Tunnel и данных: `make prod-smoke` поднимает стек на `http://127.0.0.1:8088` и проверяет SPA, маршруты SPA и `/v1`; `make prod-down` останавливает (тома `netscope-prod` сохраняются).
+Локально без Tunnel и данных: `make prod-smoke` поднимает стек на `http://127.0.0.1:8088` и проверяет SPA, маршруты SPA, `/v1`, конфигурацию nginx и заголовки безопасности; `make prod-down` останавливает (тома `netscope-prod` сохраняются).
+
+**Защита (модуль `edge`, шаг 2):**
+- **Лимиты.** L0 — одно правило Cloudflare по IP на `/v1/*`, настраивается в панели ([docs/runbooks/cloudflare.md](docs/runbooks/cloudflare.md)). L1 — потолок одновременных расчётов маршрутов на процесс `api` (`NETSCOPE_L1_ROUTE_SLOTS`, по умолчанию 7; сравнение из n маршрутов занимает n), сверх — `503 SERVICE_UNAVAILABLE` с `Retry-After`.
+- **Журнал аудита** `edge.audit_event`: только дописывается (триггер), секции по месяцу создаёт воркер. Когда лицензионная политика скрывает значение, отвечает `404` или убирает вариант пути, пишется `license.source_not_displayable` — раз в час на набор и эндпоинт, без IP и запросов пользователя.
+- **Заголовки** (nginx): CSP (у SPA — скрипты только свои; у `/v1/docs` и `/v1/redoc` — ещё cdn.jsdelivr.net), HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `nosniff`.
 
 **Frontend** (React + Vite, тоже в Docker; зависимости — в Docker-томе `node_modules`):
 
@@ -112,6 +117,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DB_POOL_MIN_SIZE` | backend | `2` | Пул соединений API: сколько держать открытыми |
 | `NETSCOPE_DB_POOL_MAX_SIZE` | backend | `20` | Пул соединений API: потолок на процесс (ADF §1 — не больше 20) |
 | `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
+| `NETSCOPE_L1_ROUTE_SLOTS` | backend | `7` | Слой лимитов L1: одновременных расчётов маршрутов на процесс API (сравнение из n маршрутов занимает n); больше — `503 SERVICE_UNAVAILABLE` + `Retry-After` |
 | `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` | backend, worker | `72` | Воркер удаляет из MRT-кеша дампы старше этого срока, часы (08 §5.1: ≤ 72 ч). Набор дампов 11 коллекторов — около 1,6 ГБ каждые 8 ч, за 72 ч — до ~15 ГБ |
@@ -313,7 +319,7 @@ backend/             Python-пакет netscope; миграции Alembic (SQL �
     sources/ routing/ geo/ search/ routes/ ingest/
                      модули по предметным областям: public.py — интерфейс, _internal/ — реализация;
                      сценарии модуля (маршрут, сравнение) — _internal/service.py
-    app/api/         HTTP: main, deps, errors, envelope, caching, paging
+    app/api/         HTTP: main, deps, errors, envelope, caching, paging, policy, limits, audit
       routers/       эндпоинты /v1: разбор запроса → сценарий модуля → presenter → кеш
       schemas/       Pydantic-схемы ответов
       presenters/    результат модуля → схема ответа
@@ -321,12 +327,14 @@ backend/             Python-пакет netscope; миграции Alembic (SQL �
     app/worker/      воркер procrastinate: задачи и расписание, запуск роли ingest
     tiles/           BC8: классы PMTiles, сборщик Tippecanoe, манифест слоёв карты
     catalog/         BC2: страны и города GeoNames, поиск городов
+    edge/            BC11: слой лимитов L1, журнал аудита edge.audit_event
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
-docker/              Dockerfile backend (цели dev и prod) (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов
+docker/              Dockerfile backend (цели dev и prod) (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов; nginx prod с заголовками безопасности и CSP (docker/web)
 compose.yaml         dev-окружение
 compose.prod.yaml    продакшен-окружение (шаг 2)
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
+docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare
 docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус
 scripts/             вспомогательные скрипты (проверка диаграмм)
 .claude/agents/      агенты Claude Code для разработки и исследований

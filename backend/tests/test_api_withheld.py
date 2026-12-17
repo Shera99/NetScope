@@ -5,6 +5,8 @@
 пути убирается; ETag меняется, чтобы закешированный ответ не подтверждался ``304``.
 """
 
+from typing import Any
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -83,3 +85,52 @@ def test_other_collector_project_does_not_hide_path(
     assert item["status"] == "ready"
     versions = {p["source_id"]: p["dataset_version"] for p in item["route"]["provenance"]}
     assert versions == {"ripe_ris": "rrc00/bview.20261215.1600.gz", "iptoasn": "test"}
+
+
+def _audit(conninfo: str) -> list[tuple[Any, ...]]:
+    """Строки журнала: actor_type, action, decision, resource_type, payload, resource_id."""
+    with psycopg.connect(conninfo, autocommit=True) as conn:
+        return conn.execute(
+            """
+            SELECT actor_type, action, decision, resource_type, payload, resource_id
+            FROM edge.audit_event ORDER BY id
+            """
+        ).fetchall()
+
+
+@pytest.mark.integration
+def test_withheld_values_are_audited_once(api: TestClient, migrated_db: str) -> None:  # noqa: F811
+    """Скрытое поле пишется в edge.audit_event (07 §8.1) — одна запись на эндпоинт в час."""
+    api.get("/v1/asns/3356")
+    assert _audit(migrated_db) == []  # политика не сработала — журнал пуст
+    _withhold(migrated_db, "iptoasn")
+    for _ in range(3):
+        assert api.get("/v1/asns/3356").status_code == 200
+    api.get("/v1/asns/15169")  # тот же шаблон пути — та же запись
+    assert _audit(migrated_db) == [
+        (
+            "anonymous",
+            "license.source_not_displayable",
+            "deny",
+            "/v1/asns/{asn}",
+            {"effect": "field_hidden", "source_set": ["iptoasn"]},
+            None,  # объект не пишется: в пути бывает IP пользователя
+        )
+    ]
+
+
+@pytest.mark.integration
+def test_license_404_and_hidden_variant_are_audited(
+    api: TestClient,  # noqa: F811
+    migrated_db: str,
+) -> None:
+    """404 по причине лицензии (07 §8.2) и скрытый вариант пути пишутся в журнал."""
+    _withhold(migrated_db, "ripe_ris")
+    _problem(api.get("/v1/prefixes/8.8.8.0/24"), 404, "NOT_FOUND")
+    api.get("/v1/routes", params=ROUTE)
+    rows = {(r[3], r[4]["effect"], tuple(r[4]["source_set"])) for r in _audit(migrated_db)}
+    assert ("/v1/prefixes/{network}/{length}", "not_found", ("ripe_ris",)) in rows
+    assert ("/v1/routes", "variant_hidden", ("ripe_ris",)) in rows
+    # В журнале нет запросов пользователя: ни адресов из ?a=/?b=, ни путей с IP.
+    dump = repr(_audit(migrated_db))
+    assert "8.8.8.8" not in dump and "AS100" not in dump

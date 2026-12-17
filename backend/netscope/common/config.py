@@ -51,6 +51,15 @@ class Settings(BaseSettings):
         le=60,
         description="Сколько ждать свободное соединение пула, секунды; дольше — 503.",
     )
+    l1_route_slots: int = Field(
+        default=7,
+        ge=1,
+        le=100,
+        description=(
+            "Слой лимитов L1: одновременных расчётов маршрутов на процесс api (16 §7); "
+            "сравнение из n маршрутов занимает n. Больше — 503 SERVICE_UNAVAILABLE."
+        ),
+    )
     app_origins: str = Field(
         default="http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173",
         description=(

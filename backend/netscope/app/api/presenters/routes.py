@@ -13,7 +13,7 @@ from fastapi import Request
 
 from netscope.app.api.envelope import Meta, build_meta
 from netscope.app.api.errors import ReasonCode
-from netscope.app.api.policy import NO_WITHHELD, reason, require_displayable
+from netscope.app.api.policy import NO_WITHHELD, note_withheld, reason, require_displayable
 from netscope.app.api.schemas.routes import (
     AsnRef,
     BasisOut,
@@ -79,6 +79,9 @@ def route_set(
         else None
     )
     shown = [v for v in result.variants if not variant_sources(v) & withheld]
+    if len(shown) < len(result.variants):
+        hidden = {s for v in result.variants for s in variant_sources(v)} & withheld
+        note_withheld("variant_hidden", hidden)
     result_reason: ReasonCode | None
     if result.status != "unavailable" and not shown:
         result_reason = ReasonCode.SOURCE_NOT_DISPLAYABLE

@@ -2068,8 +2068,8 @@ export interface components {
             source_id: string;
             /**
              * Dataset Version
-             * @description Версия данных (выпуск).
-             * @example 12
+             * @description Версия одного источника (07 §9.3): у RIS и RouteViews — самый старый дамп `<коллектор>/<файл>` в версии RIB-вида, у справочников — их версия в работе.
+             * @example rrc00/bview.20261216.1600.gz
              */
             dataset_version: string;
             /**

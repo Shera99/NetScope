@@ -19,6 +19,7 @@ from netscope.app.api.errors import (
     TransportCode,
     problem_examples,
 )
+from netscope.app.api.limits import route_slots
 from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters import routes as present
 from netscope.app.api.schemas.routes import LogicalObserved, RouteSet
@@ -44,6 +45,7 @@ _EXTRA = {"x-netscope-phase": "1a", "x-netscope-cost": 5, "x-netscope-cache": "p
             (422, ReasonCode.ENDPOINT_AMBIGUOUS, "Endpoint is ambiguous"),
             (422, ReasonCode.ENDPOINT_NEEDS_NETWORK_CHOICE, "Endpoint needs a network choice"),
             (503, ReasonCode.DATA_REBUILDING, "Routing data is being rebuilt"),
+            (503, TransportCode.SERVICE_UNAVAILABLE, "Service is busy"),
         ),
     },
     openapi_extra=_EXTRA,
@@ -92,7 +94,8 @@ async def get_route_set(
     etag = content_etag(version, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
-    result = await route_set(conn, a, b)
+    async with route_slots(request):
+        result = await route_set(conn, a, b)
     data, used = present.route_set(result, a, b, withheld)
     return Envelope[RouteSet](
         data=data,
@@ -113,6 +116,7 @@ async def get_route_set(
             (404, TransportCode.NOT_FOUND, "Route not found"),
             (422, ReasonCode.ENDPOINT_AMBIGUOUS, "Endpoint is ambiguous"),
             (503, ReasonCode.DATA_REBUILDING, "Routing data is being rebuilt"),
+            (503, TransportCode.SERVICE_UNAVAILABLE, "Service is busy"),
         ),
     },
     openapi_extra=_EXTRA,
@@ -142,7 +146,8 @@ async def get_route(
     etag = content_etag(version, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
-    found = await route_by_id(conn, route_id)
+    async with route_slots(request):
+        found = await route_by_id(conn, route_id)
     route, used = present.single_route(found.result, found.variant, found.a, found.b, withheld)
     meta = present.route_meta(
         request, found.result, used, superseded_route_id=found.superseded_route_id

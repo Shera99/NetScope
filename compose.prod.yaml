@@ -21,6 +21,8 @@ x-app: &app
     NETSCOPE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-netscope}:${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-netscope}
     NETSCOPE_APP_ORIGINS: ${APP_ORIGIN:?задайте APP_ORIGIN}
     NETSCOPE_TILES_URL_PREFIX: ${TILES_ORIGIN:-}/tiles
+    # Слой лимитов L1: одновременных расчётов маршрутов на процесс api (16 §7).
+    NETSCOPE_L1_ROUTE_SLOTS: ${L1_ROUTE_SLOTS:-7}
   # Усиление контейнеров (10 §5.2): ФС только для чтения, без capabilities.
   read_only: true
   tmpfs:

@@ -23,8 +23,11 @@ from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 
 from netscope import __version__
+from netscope.app.api.audit import record_policy_hits
 from netscope.app.api.envelope import new_request_id
 from netscope.app.api.errors import install_problem_handlers
+from netscope.app.api.limits import route_limiter
+from netscope.app.api.policy import collect_withheld
 from netscope.app.api.routers.cards import router as cards_router
 from netscope.app.api.routers.compare import router as compare_router
 from netscope.app.api.routers.map import router as map_router
@@ -34,6 +37,7 @@ from netscope.app.api.routers.sources import router as sources_router
 from netscope.common.config import Settings, get_settings
 from netscope.common.db import ConnectionPool, create_pool, probe_database
 from netscope.common.logging import configure_logging
+from netscope.edge.public import AuditDeduper
 
 _ACCESS = logging.getLogger("netscope.access")
 
@@ -205,6 +209,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = cfg
+    # Слой L1 и дедупликация аудита — в памяти процесса (edge.public).
+    app.state.route_limiter = route_limiter(cfg.l1_route_slots)
+    app.state.audit_deduper = AuditDeduper()
     # Процесс сервера uvicorn с --reload — дочерний: логирование CLI туда не доходит. Если
     # обработчиков нет, логи — JSON; в тестах корневой логгер уже настроен pytest.
     if not logging.getLogger().handlers:
@@ -215,7 +222,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def request_id(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """Идентификатор запроса (``request.state``, ``X-Request-ID``) и строка access-лога.
+        """Идентификатор запроса, строка access-лога и аудит политики.
+
+        Идентификатор — в ``request.state`` и ``X-Request-ID``. Срабатывания лицензионной
+        политики за запрос пишутся в ``edge.audit_event`` (``app/api/audit.py``).
 
         В лог идут метод, шаблон пути (``/v1/ips/{ip}``, а не сам адрес), статус и время —
         без IP клиента и строки запроса: в ``?a=``/``?b=`` бывает адрес самого пользователя
@@ -223,9 +233,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """
         request.state.request_id = new_request_id()
         started = time.perf_counter()
+        hits = collect_withheld()
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
         route = request.scope.get("route")
+        if hits:
+            await record_policy_hits(
+                _pool(request), hits, getattr(route, "path", "unmatched"), app.state.audit_deduper
+            )
         _ACCESS.info(
             "request",
             extra={

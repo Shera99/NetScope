@@ -14,9 +14,16 @@
 - **Поиск** — результаты отозванного набора не выдаются.
 
 Отозванные наборы входят в ETag (``policy_token``): ответ, закешированный до отзыва, не
-подтверждается ``304``. Журнала ``audit_event`` на шаге 1 нет (17 §4).
+подтверждается ``304``.
+
+**Аудит (07 §8.1–8.2, шаг 2).** Каждое срабатывание отмечается в сборщике запроса
+(``collect_withheld``): что сделано (``field_hidden``, ``not_found``, ``variant_hidden``) и
+из-за каких наборов. После ответа middleware пишет отметки в ``edge.audit_event`` с
+дедупликацией (``app/api/audit.py``). Сборщик — ``ContextVar``: функции политики
+вызываются из презентеров, и протаскивать его через все сигнатуры не нужно.
 """
 
+from contextvars import ContextVar
 from typing import Literal
 
 from netscope.app.api.envelope import POLICY_EPOCH
@@ -27,12 +34,37 @@ NOT_DISPLAYABLE: Literal["SOURCE_NOT_DISPLAYABLE"] = "SOURCE_NOT_DISPLAYABLE"
 ROUTING_SOURCES = frozenset({SourceId.RIPE_RIS, SourceId.ROUTEVIEWS})
 NO_WITHHELD: frozenset[SourceId] = frozenset()
 
+PolicyEffect = Literal["field_hidden", "not_found", "variant_hidden"]
+PolicyHit = tuple[PolicyEffect, tuple[str, ...]]
+_HITS: ContextVar[set[PolicyHit] | None] = ContextVar("policy_hits", default=None)
+
+
+def collect_withheld() -> set[PolicyHit]:
+    """Начинает сбор срабатываний политики для текущего запроса и возвращает сборщик.
+
+    Сборщик — изменяемое множество: дочерние задачи (``call_next`` middleware, потоки
+    синхронных зависимостей) получают копию контекста с тем же объектом.
+    """
+    hits: set[PolicyHit] = set()
+    _HITS.set(hits)
+    return hits
+
+
+def note_withheld(effect: PolicyEffect, sources: set[SourceId] | frozenset[SourceId]) -> None:
+    """Отмечает срабатывание политики; вне запроса (CLI, тесты презентеров) — ничего."""
+    hits = _HITS.get()
+    if hits is not None and sources:
+        hits.add((effect, tuple(sorted(s.value for s in sources))))
+
 
 def reason(
     withheld: frozenset[SourceId], source: SourceId
 ) -> Literal["SOURCE_NOT_DISPLAYABLE"] | None:
     """``SOURCE_NOT_DISPLAYABLE``, если поле из отозванного набора; иначе ``None``."""
-    return NOT_DISPLAYABLE if source in withheld else None
+    if source not in withheld:
+        return None
+    note_withheld("field_hidden", {source})
+    return NOT_DISPLAYABLE
 
 
 def require_displayable(
@@ -43,7 +75,9 @@ def require_displayable(
     Raises:
         ApiError: среди ``sources`` есть отозванный набор.
     """
-    if withheld & sources:
+    if blocked := withheld & sources:
+        # 07 §8.2: 404 по причине лицензии обязательно пишется в audit.
+        note_withheld("not_found", blocked)
         raise ApiError(404, TransportCode.NOT_FOUND, "Not found")
 
 

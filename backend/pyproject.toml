@@ -106,7 +106,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 # Таблица зависимостей 05 §4.3 целиком (FF-01): модуль импортирует только нижние слои,
 # соседи через «|» друг от друга независимы; циклов быть не может (слои упорядочены).
-# edge и measurements появятся на шагах 2–3 и встанут в свои слои.
+# measurements появится на шаге 3 и встанет в свой слой.
 name = "Зависимости модулей по таблице 05 §4.3, без циклов"
 type = "layers"
 containers = ["netscope"]
@@ -118,6 +118,7 @@ layers = [
     "routing | tiles",
     "catalog",
     "sources",
+    "edge",
     "common",
 ]
 
@@ -184,6 +185,7 @@ forbidden_modules = [
     "netscope.search._internal",
     "netscope.tiles._internal",
     "netscope.catalog._internal",
+    "netscope.edge._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true
@@ -224,3 +226,13 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 
+
+[[tool.importlinter.contracts]]
+name = "edge зависит только от common (05 §4.3) и не знает об HTTP"
+type = "forbidden"
+source_modules = ["netscope.edge"]
+forbidden_modules = [
+    "netscope.sources", "netscope.catalog", "netscope.routing", "netscope.routes",
+    "netscope.geo", "netscope.search", "netscope.tiles", "netscope.ingest", "netscope.app",
+    "fastapi", "starlette", "httpx",
+]

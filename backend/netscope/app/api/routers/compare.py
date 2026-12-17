@@ -20,6 +20,7 @@ from netscope.app.api.errors import (
     invalid,
     problem_examples,
 )
+from netscope.app.api.limits import route_slots
 from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters.compare import compare_data
 from netscope.app.api.presenters.routes import ROUTE_REFERENCES
@@ -47,6 +48,7 @@ _ERRORS = (
     (422, TransportCode.VALIDATION_ERROR, "Invalid request"),
     (422, ReasonCode.ENDPOINT_AMBIGUOUS, "Endpoint is ambiguous"),
     (503, ReasonCode.DATA_REBUILDING, "Routing data is being rebuilt"),
+    (503, TransportCode.SERVICE_UNAVAILABLE, "Service is busy"),
 )
 
 
@@ -94,7 +96,8 @@ async def get_compare(
     etag = content_etag(await data_version(conn, ROUTE_REFERENCES), policy_token(withheld), request)
     if (hit := public_get(request, response, etag, COMPARE_CDN_MAX_AGE)) is not None:
         return hit
-    outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
+    async with route_slots(request, len(raw)):
+        outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
     return _envelope(request, outcome, f"{request.url.path}?{request.url.query}", withheld)
 
 
@@ -126,7 +129,8 @@ async def post_compare(
         else RouteBySpec(item.a, item.b, f"routes[{i}]")
         for i, item in enumerate(body.routes)
     ]
-    outcome = await compare(conn, refs)
+    async with route_slots(request, len(refs)):
+        outcome = await compare(conn, refs)
     response.headers["Cache-Control"] = "no-store"
     return _envelope(request, outcome, request.url.path, withheld)
 
