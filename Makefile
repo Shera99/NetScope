@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -15,6 +15,18 @@ build: ## Собрать образы (backend dev, PostgreSQL + PostGIS)
 
 up: ## Поднять PostgreSQL в фоне
 	$(COMPOSE) up -d db
+
+image: ## Продакшен-образ backend netscope/app:local (linux/amd64, цель prod; шаг 2)
+	docker build --platform linux/amd64 --target prod -f docker/backend/Dockerfile -t netscope/app:local .
+
+image-smoke: ## Проверить продакшен-образ: импорт доменных пакетов, migrate и /readyz на dev-БД
+	scripts/image-smoke.sh netscope/app:local
+
+prod-smoke: ## Поднять продакшен-стек локально (без Tunnel) на :8088 и проверить SPA и /v1
+	scripts/prod-smoke.sh
+
+prod-down: ## Остановить локальный продакшен-стек (тома netscope-prod сохраняются)
+	POSTGRES_PASSWORD=unused APP_ORIGIN=unused docker compose -f compose.prod.yaml down
 
 down: ## Остановить окружение (данные БД сохраняются в томе)
 	$(COMPOSE) down

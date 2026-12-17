@@ -1,0 +1,19 @@
+# Продакшен-образ frontend NetScope (шаг 2): сборка SPA и nginx, который отдаёт статику и
+# проксирует /v1 на api — SPA и API на одном origin (07 §13.1). Тайлы раздаёт R2 за CDN на
+# поддомене (решение владельца 2026-12-17, 17 §4): их origin задаётся при сборке.
+FROM node:26.15.0-alpine AS build
+
+RUN npm install -g pnpm@12.29.0
+WORKDIR /app/web
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY web/ ./
+ARG VITE_TILES_ORIGIN=""
+ENV VITE_TILES_ORIGIN=${VITE_TILES_ORIGIN}
+# Бюджеты JS (FF-10) проверяются на той же сборке, что уходит в образ.
+RUN pnpm build && node scripts/bundle-budget.ts
+
+FROM nginx:1.29-alpine AS prod
+COPY docker/web/nginx.prod.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/web/dist /srv/www
+EXPOSE 8080

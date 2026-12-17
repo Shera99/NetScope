@@ -58,6 +58,16 @@ make sync       # зависимости Python в Docker-том
 make api        # API на http://127.0.0.1:8000
 ```
 
+**Продакшен-образ** (шаг 2, 10 §5.1): `make image` собирает `netscope/app:local` — цель `prod` того же `docker/backend/Dockerfile`: venv и код внутри образа, без компилятора и uv, пользователь UID 10001, точка входа `netscope` (`api`, `worker --role ingest`, `migrate`). Только `linux/amd64` (у pybgpkit-parser есть лишь x86_64-wheel), на Mac сборка идёт через эмуляцию. `make image-smoke` проверяет образ на dev-БД: импорт доменных пакетов, `migrate`, `/healthz` и `/readyz`.
+
+**Продакшен-окружение** — `compose.prod.yaml` (один сервер, 17 §4): `db`, разовый `migrate`, `api`, `worker`, `web` (nginx: SPA и прокси `/v1` на `api`, один origin) и `cloudflared` (профиль `tunnel`). Входящих портов нет: снаружи — только Cloudflare Tunnel → `web:8080`. Тайлы раздаёт R2 за CDN на поддомене `TILES_ORIGIN`. Переменные — [.env.prod.example](.env.prod.example) (на сервере — `.env.prod`, не коммитится):
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
+```
+
+Локально без Tunnel и данных: `make prod-smoke` поднимает стек на `http://127.0.0.1:8088` и проверяет SPA, маршруты SPA и `/v1`; `make prod-down` останавливает (тома `netscope-prod` сохраняются).
+
 **Frontend** (React + Vite, тоже в Docker; зависимости — в Docker-томе `node_modules`):
 
 ```bash
@@ -305,8 +315,9 @@ backend/             Python-пакет netscope; миграции Alembic (SQL �
     tiles/           BC8: классы PMTiles, сборщик Tippecanoe, манифест слоёв карты
     catalog/         BC2: страны и города GeoNames, поиск городов
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
-docker/              Dockerfile dev-образов backend (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов
+docker/              Dockerfile backend (цели dev и prod) (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов
 compose.yaml         dev-окружение
+compose.prod.yaml    продакшен-окружение (шаг 2)
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
 docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус

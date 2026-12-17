@@ -1,0 +1,20 @@
+# Контекст сборки образов — корень репозитория; образам нужны только backend/ и docker/.
+data/
+web/node_modules/
+web/dist/
+docs/
+.git/
+.idea/
+.serena/
+.claude/
+**/.venv/
+**/__pycache__/
+**/.mypy_cache/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.import_linter_cache/
+.env
+.env.*
+web/test-results/
+web/playwright-report/
+web/public/basemap/

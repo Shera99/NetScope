@@ -47,6 +47,7 @@
 |---|---|---|---|
 | D-12 Загрузка BGP | 60 + 40 full-feed сессий; индекс файлов — BGPKIT Broker | Старт с 10–30 сессий: на Mac у Docker 8 ГБ. Итоговое число — по замерам шага 0. RIB-дампы ищутся по шаблонам адресов архивов RIS и RouteViews (проверены 2026-12-15), без BGPKIT Broker: условия его публичного API не проверены (ADF 11.2 №37). В 08 §5.1 этот путь указан как запасной | Broker — когда нужны updates или быстрое обнаружение новых файлов и проверены его условия |
 | D-15 Развёртывание и DR | 2 × AX42, staging и DR на DigitalOcean, Kamal, egress-proxy | 1 сервер (AX42 или дешевле по итогам шага 0), Docker Compose, Cloudflare Tunnel. Бэкапы в объектное хранилище, восстановление примерно за день. Staging — локальный Docker. Egress-proxy — вместе с шагом 3 | Коммерческий запуск или обязательства по доступности |
+| D-15, 10 §4.2 Раздача SPA и тайлов | SPA — Cloudflare Pages (`wrangler pages deploy`), единый origin собирает Worker; тайлы — R2 | **Решение владельца 2026-12-17:** SPA отдаёт nginx на сервере (`compose.prod.yaml`, сервис `web`) и проксирует `/v1` на `api` — один origin без Worker; Cloudflare Tunnel → nginx, статика кешируется CDN. Тайлы — R2 за CDN на поддомене (`TILES_ORIGIN`): origin задаётся при сборке SPA (`VITE_TILES_ORIGIN`) и в адресах манифеста (`NETSCOPE_TILES_URL_PREFIX`); у бакета нужен CORS для origin сайта | Если понадобится edge-логика (Worker) или разнос нагрузки со статики |
 | D-16 Наблюдаемость | Sentry Team, Healthchecks Business, Grafana Cloud | Бесплатные тарифы: Sentry Developer, Healthchecks до 20 проверок, Grafana Cloud Free | При росте нагрузки или команды |
 | D-17, D-31 Безопасность и приватность | Оператор-юрлицо, DPA, OIDC/OAuth с 1b, DSAR | Оператор — владелец как частное лицо. В атласе нет аккаунтов и не хранятся персональные данные. Есть политика приватности. На шаге 3 — вход только через GitHub, TargetPolicy и лимиты | Монетизация, аккаунты для широкой аудитории |
 | D-19 MVP и фазы | Phase 0, 1a, 1b, 1.5, 2, 3 | Шаги 0–3 (раздел 5) | Решение о коммерческом запуске |
@@ -121,6 +122,8 @@
 
 **Что делаем:**
 - сервер и Docker Compose; Cloudflare Tunnel и CDN; тайлы в R2;
+  - **сделано 2026-12-17:** продакшен-образ `netscope-app` (10 §5.1–5.2) — цель `prod` в `docker/backend/Dockerfile`: linux/amd64, venv и код в образе, без компилятора и uv, UID 10001, точка входа `netscope`; проверка — `make image-smoke` (импорт доменных пакетов, `migrate`, `/readyz` при read-only ФС и `cap_drop ALL`);
+  - **сделано 2026-12-17:** продакшен-окружение `compose.prod.yaml` (db, разовый `migrate`, `api`, `worker`, `web` — nginx со SPA и прокси `/v1`, `cloudflared` в профиле `tunnel`), образ `web` (`docker/web/Dockerfile.prod`, бюджеты JS на той же сборке), переменные — `.env.prod.example`; локальная проверка без Tunnel — `make prod-smoke`;
 - бэкапы и одна проверка восстановления;
 - мониторинг на бесплатных тарифах; лимиты L0;
 - политика приватности и страница источников;

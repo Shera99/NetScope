@@ -1,0 +1,117 @@
+# Продакшен-окружение NetScope (шаг 2, 17 §4): один сервер, Docker Compose, Cloudflare Tunnel.
+# Входящих портов нет: снаружи трафик приходит только через cloudflared → web (nginx), nginx
+# отдаёт SPA и проксирует /v1 на api. Тайлы — R2 за CDN на поддомене (решение владельца
+# 2026-12-17), здесь их нет.
+#
+# Запуск: docker compose -f compose.prod.yaml --env-file .env.prod up -d
+# Переменные — .env.prod.example. Локальная проверка без Tunnel — make prod-up (порт web
+# только на 127.0.0.1).
+name: netscope-prod
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/backend/Dockerfile
+    target: prod
+  image: ${APP_IMAGE:-netscope/app:local}
+  platform: linux/amd64
+  restart: unless-stopped
+  environment: &app-env
+    NETSCOPE_ENV: prod
+    NETSCOPE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-netscope}:${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-netscope}
+    NETSCOPE_APP_ORIGINS: ${APP_ORIGIN:?задайте APP_ORIGIN}
+    NETSCOPE_TILES_URL_PREFIX: ${TILES_ORIGIN:-}/tiles
+  # Усиление контейнеров (10 §5.2): ФС только для чтения, без capabilities.
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  db:
+    build: docker/postgres
+    image: netscope/postgres:18-postgis3
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-netscope}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-netscope}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # Сборка RIB-вида держит большие сортировки; 64 МБ по умолчанию мало.
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  # Миграции перед стартом api и воркера (expand → deploy, 10 §7.3); разовый контейнер.
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["migrate"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["api", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Воркер роли ingest (10 §6.1–6.2а): загрузки по расписанию, сборка RIB-вида и тайлов.
+  worker:
+    <<: *app
+    command: ["worker", "--role", "ingest"]
+    environment:
+      <<: *app-env
+      NETSCOPE_MRT_CACHE_MAX_AGE_HOURS: ${MRT_CACHE_MAX_AGE_HOURS:-72}
+    volumes:
+      - data:/app/data
+    # SIGTERM: текущие задачи дорабатывают; не успевшая вернётся в очередь при старте.
+    stop_grace_period: 60s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile.prod
+      args:
+        VITE_TILES_ORIGIN: ${TILES_ORIGIN:-}
+    image: ${WEB_IMAGE:-netscope/web:local}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    # Только localhost: для проверки на сервере (curl) и локально; снаружи — через Tunnel.
+    ports:
+      - "127.0.0.1:${PROD_WEB_PORT:-8088}:8080"
+    logging: *logging
+
+  # Cloudflare Tunnel (17 §4): исходящее соединение к Cloudflare, публичный hostname
+  # указывает на http://web:8080 (настраивается в панели Zero Trust по токену).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.1@sha256:f982e967f083fdb1c6da08954f21e839e117c269f914ec84bfb364f944788cc7
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [web]
+    logging: *logging
+
+volumes:
+  pgdata:
+  data:

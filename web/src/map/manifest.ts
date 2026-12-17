@@ -9,7 +9,12 @@ export type MapLayers = Schemas['MapLayers'];
 export type MapLayer = Schemas['MapLayer'];
 export type LayerAttribution = Schemas['LayerAttribution'];
 
-export const MANIFEST_URL = '/tiles/current.json';
+/**
+ * Origin раздачи тайлов. Локально пусто: /tiles на том же origin (прокси Vite или nginx).
+ * В проде — поддомен тайлов (R2 за CDN), задаётся при сборке: VITE_TILES_ORIGIN.
+ */
+const TILES_ORIGIN = (import.meta.env.VITE_TILES_ORIGIN ?? '').replace(/\/$/, '');
+export const MANIFEST_URL = `${TILES_ORIGIN}/tiles/current.json`;
 /** Совпадает с max-age манифеста: клиент перечитывает его раз в 60 с. */
 export const MANIFEST_REFRESH_MS = 60_000;
 
