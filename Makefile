@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down backup-test
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down backup-test secrets ci ci-fast hooks
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -119,3 +119,18 @@ psql: ## Консоль psql к dev-БД
 
 diagrams: ## Рендер и сверка Mermaid-диаграмм
 	scripts/check-mermaid.sh
+
+GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+secrets: ## Поиск секретов в истории git (gitleaks в Docker, правила — .gitleaks.toml)
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --no-banner --redact --config /repo/.gitleaks.toml
+
+ci: check web-check diagrams secrets ## Локальный CI (вместо облачного, 17 §4): все проверки backend, frontend, диаграммы, секреты
+
+ci-fast: lint typecheck imports test-unit secrets ## Быстрая часть CI для хука pre-push: линтер, типы, границы, unit, секреты
+	$(WEB) pnpm lint
+	$(WEB) pnpm typecheck
+
+hooks: ## Подключить хук pre-push репозитория (make ci-fast перед git push; обход — git push --no-verify)
+	git config core.hooksPath scripts/git-hooks
+	@echo "pre-push подключён: перед git push запускается make ci-fast"

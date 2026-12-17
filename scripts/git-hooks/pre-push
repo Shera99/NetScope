@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Хук pre-push NetScope (локальный CI, 17 §4): перед git push — быстрая часть проверок
+# (make ci-fast: ruff, mypy, import-linter, unit-тесты, ESLint, tsc, gitleaks) в Docker.
+# Подключение — make hooks. Обход в крайнем случае — git push --no-verify.
+# Полная проверка перед коммитом шага — make ci.
+set -euo pipefail
+
+# Удаление веток проверять нечего.
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  [[ "$local_sha" =~ ^0+$ ]] || { have_commits=1; break; }
+done
+[[ "${have_commits:-0}" == 1 ]] || exit 0
+
+if ! docker info >/dev/null 2>&1; then
+  echo "pre-push: Docker не запущен — проверки не выполнить. Запустите Docker Desktop" >&2
+  echo "          или (в крайнем случае) git push --no-verify." >&2
+  exit 1
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: make ci-fast…" >&2
+if ! make --no-print-directory ci-fast >/tmp/netscope-pre-push.log 2>&1; then
+  tail -40 /tmp/netscope-pre-push.log >&2
+  echo "pre-push: проверки не прошли, push отменён (полный лог — /tmp/netscope-pre-push.log)" >&2
+  exit 1
+fi
+echo "pre-push: проверки прошли" >&2

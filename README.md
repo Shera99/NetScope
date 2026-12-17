@@ -282,6 +282,7 @@ make jobs                      # очередь: задачи за сутки и
 ## Тесты и проверки
 
 ```bash
+make ci          # всё сразу: check, web-check, diagrams, secrets (~2,5 мин)
 make check       # ruff, формат, mypy --strict, import-linter, pytest (с PostgreSQL)
 make test-unit   # только тесты без БД
 make web-check   # frontend: ESLint, tsc --noEmit, Vitest, бюджеты JS
@@ -290,8 +291,12 @@ make web-preview # продакшен-сборка на http://127.0.0.1:4173 д
 make web-e2e     # Playwright: снимки антимеридиана (глобус и Mercator) и сценарий «найти → построить → сравнить» (нужны API и данные)
 make web-e2e-update # пересоздать эталонные снимки web/e2e/__screenshots__ (затем просмотреть)
 make web-types   # обновить типы API frontend из /v1/openapi.json (нужен запущенный API)
+make secrets     # поиск секретов в истории git (gitleaks в Docker, .gitleaks.toml)
+make hooks       # подключить хук pre-push: make ci-fast перед каждым git push
 make help        # все команды
 ```
+
+Облачного CI нет: проверки идут локально в Docker. `make ci` — полная проверка перед коммитом шага. Хук `pre-push` (подключается один раз командой `make hooks`) перед каждым `git push` запускает быструю часть — `make ci-fast`: ruff, mypy, import-linter, unit-тесты, ESLint, tsc и gitleaks (≈ 40 с); при ошибке push отменяется. Обход в крайнем случае — `git push --no-verify`.
 
 ### Замер производительности карты (G0-4)
 

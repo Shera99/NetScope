@@ -1,0 +1,8 @@
+# Поиск секретов (make secrets, хук pre-push): правила gitleaks по умолчанию + исключения проекта.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ключи сборок Protomaps в тестовых данных (YYYYMMDD.pmtiles) — имя файла, не секрет"
+regexTarget = "line"
+regexes = ['''"key": "[^"]*[0-9]{8}\.pmtiles"''']
