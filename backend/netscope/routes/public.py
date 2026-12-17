@@ -7,6 +7,7 @@
 - ``route_by_id`` — один вариант пути по ``route_id`` с пересчётом на текущем выпуске
   (07 §11.8);
 - ``compare`` — сравнение 2–8 маршрутов на уровне AS (08 §11, 07 §11.9);
+- ``address_info`` — карточка префикса и IP (07 §11.4): LPM и origin, видимость, IXP, место;
 - ``find_logical_route``/``find_logical_routes`` — расчёт без проверки точек (CLI, замеры).
 
 Правила движка без ввода-вывода: формат ``route_id`` (``make_route_id``,
@@ -14,6 +15,7 @@
 Ошибки сценариев — доменные исключения; коды HTTP им назначает слой приложения.
 """
 
+from netscope.routes._internal.address import ADDRESS_REFERENCES, AddressInfo, address_info
 from netscope.routes._internal.compare import (
     MAX_ROUTES,
     MIN_ROUTES,
@@ -65,13 +67,16 @@ from netscope.routes._internal.service import (
     route_by_id,
     route_set,
     source_data_as_of,
+    source_versions,
     variant_sources,
 )
 
 __all__ = [
+    "ADDRESS_REFERENCES",
     "ENDPOINT_ERRORS",
     "MAX_ROUTES",
     "MIN_ROUTES",
+    "AddressInfo",
     "BasisItem",
     "CompareInput",
     "CompareOutcome",
@@ -102,6 +107,7 @@ __all__ = [
     "RouteSpec",
     "Substitution",
     "SubstitutionLevel",
+    "address_info",
     "canonical_endpoint",
     "classify",
     "common_tail",
@@ -116,6 +122,7 @@ __all__ = [
     "route_by_id",
     "route_set",
     "source_data_as_of",
+    "source_versions",
     "variant_observed_at",
     "variant_sources",
 ]

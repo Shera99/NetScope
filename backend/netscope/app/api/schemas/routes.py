@@ -183,7 +183,13 @@ class Provenance(BaseModel):
     """Происхождение значения: источник, версия, лицензия."""
 
     source_id: str = Field(description="Источник.", examples=["routeviews"])
-    dataset_version: str = Field(description="Версия данных (выпуск).", examples=["12"])
+    dataset_version: str = Field(
+        description=(
+            "Версия одного источника (07 §9.3): у RIS и RouteViews — самый старый дамп "
+            "`<коллектор>/<файл>` в версии RIB-вида, у справочников — их версия в работе."
+        ),
+        examples=["rrc00/bview.20261216.1600.gz"],
+    )
     license_code: str = Field(description="Код лицензии.", examples=["CC-BY-4.0"])
 
 

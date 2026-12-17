@@ -275,7 +275,7 @@ make test-unit   # только тесты без БД
 make web-check   # frontend: ESLint, tsc --noEmit, Vitest, бюджеты JS
 make web-budget  # бюджеты JS по продакшен-сборке: критический ≤ 180, до первого кадра карты ≤ 700 КБ gz
 make web-preview # продакшен-сборка на http://127.0.0.1:4173 для замера карты (?perf=1)
-make web-e2e     # визуальная регрессия (Playwright): антимеридиан на глобусе и в Mercator
+make web-e2e     # Playwright: снимки антимеридиана (глобус и Mercator) и сценарий «найти → построить → сравнить» (нужны API и данные)
 make web-e2e-update # пересоздать эталонные снимки web/e2e/__screenshots__ (затем просмотреть)
 make web-types   # обновить типы API frontend из /v1/openapi.json (нужен запущенный API)
 make help        # все команды

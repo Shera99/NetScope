@@ -104,36 +104,21 @@ root_package = "netscope"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "common не зависит от модулей и слоя приложения (API и CLI)"
-type = "forbidden"
-source_modules = ["netscope.common"]
-forbidden_modules = ["netscope.sources", "netscope.ingest", "netscope.app"]
-
-[[tool.importlinter.contracts]]
-name = "sources зависит только от common (05 §4.3)"
-type = "forbidden"
-source_modules = ["netscope.sources"]
-forbidden_modules = ["netscope.ingest", "netscope.app"]
-
-[[tool.importlinter.contracts]]
-name = "routing не зависит от ingest и слоя приложения (05 §4.3)"
-type = "forbidden"
-source_modules = ["netscope.routing"]
-forbidden_modules = ["netscope.ingest", "netscope.app"]
-
-[[tool.importlinter.contracts]]
-name = "routes зависит только от routing и ниже (05 §4.3)"
-type = "forbidden"
-source_modules = ["netscope.routes"]
-forbidden_modules = ["netscope.ingest", "netscope.app"]
-
-[[tool.importlinter.contracts]]
-name = "tiles зависит только от sources (05 §4.3: tiles → sources, catalog)"
-type = "forbidden"
-source_modules = ["netscope.tiles"]
-forbidden_modules = [
-    "netscope.ingest", "netscope.routing", "netscope.routes", "netscope.geo",
-    "netscope.search", "netscope.app",
+# Таблица зависимостей 05 §4.3 целиком (FF-01): модуль импортирует только нижние слои,
+# соседи через «|» друг от друга независимы; циклов быть не может (слои упорядочены).
+# edge и measurements появятся на шагах 2–3 и встанут в свои слои.
+name = "Зависимости модулей по таблице 05 §4.3, без циклов"
+type = "layers"
+containers = ["netscope"]
+layers = [
+    "app",
+    "ingest",
+    "routes",
+    "geo | search",
+    "routing | tiles",
+    "catalog",
+    "sources",
+    "common",
 ]
 
 [[tool.importlinter.contracts]]
@@ -152,18 +137,6 @@ forbidden_modules = [
     "netscope.search", "netscope.tiles", "netscope.app", "netscope.sources._internal",
 ]
 allow_indirect_imports = true
-
-[[tool.importlinter.contracts]]
-name = "geo зависит только от sources, routing и ниже (05 §4.3)"
-type = "forbidden"
-source_modules = ["netscope.geo"]
-forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.app"]
-
-[[tool.importlinter.contracts]]
-name = "search зависит только от sources, routing и ниже (05 §4.3)"
-type = "forbidden"
-source_modules = ["netscope.search"]
-forbidden_modules = ["netscope.ingest", "netscope.routes", "netscope.geo", "netscope.app"]
 
 [[tool.importlinter.contracts]]
 name = "search видит routing, sources и catalog только через public"
@@ -226,10 +199,13 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "routes видит routing и geo только через public"
+name = "routes видит другие модули только через public"
 type = "forbidden"
 source_modules = ["netscope.routes"]
-forbidden_modules = ["netscope.routing._internal", "netscope.geo._internal"]
+forbidden_modules = [
+    "netscope.routing._internal", "netscope.geo._internal", "netscope.search._internal",
+    "netscope.sources._internal", "netscope.catalog._internal",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -238,3 +214,13 @@ type = "forbidden"
 source_modules = ["netscope.routing"]
 forbidden_modules = ["netscope.sources._internal"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "geo видит sources, catalog и routing только через public"
+type = "forbidden"
+source_modules = ["netscope.geo"]
+forbidden_modules = [
+    "netscope.sources._internal", "netscope.catalog._internal", "netscope.routing._internal",
+]
+allow_indirect_imports = true
+

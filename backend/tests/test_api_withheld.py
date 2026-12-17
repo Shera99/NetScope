@@ -81,4 +81,5 @@ def test_other_collector_project_does_not_hide_path(
     _withhold(migrated_db, "routeviews")
     item = api.get("/v1/routes", params=ROUTE).json()["data"]["items"][0]
     assert item["status"] == "ready"
-    assert {p["source_id"] for p in item["route"]["provenance"]} == {"ripe_ris", "iptoasn"}
+    versions = {p["source_id"]: p["dataset_version"] for p in item["route"]["provenance"]}
+    assert versions == {"ripe_ris": "rrc00/bview.20261215.1600.gz", "iptoasn": "test"}

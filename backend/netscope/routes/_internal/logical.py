@@ -344,8 +344,16 @@ async def _ready(
     substitution: Substitution | None,
     extra: list[BasisItem] | None = None,
 ) -> RouteResult:
-    """Готовый маршрут: варианты (не больше MAX_VARIANTS), confidence, репрезентативность."""
+    """Готовый маршрут: варианты (не больше MAX_VARIANTS), confidence, репрезентативность.
+
+    Оговорка о региональной политике (08 §3.5) — на любом уровне: путь виден с одной сессии,
+    а из других регионов AS может отдавать трафик иначе. У S1 — только при разных суффиксах
+    (её ставит сам уровень); у точек в одной AS межсетевого пути нет — оговорки нет.
+    """
     basis = list(extra or [])
+    codes = {b.code for b in basis}
+    if level is not SubstitutionLevel.S1 and "CAVEAT_SAME_AS_ENDPOINTS" not in codes:
+        basis.append(BasisItem("CAVEAT_REGIONAL_POLICY", "info"))
     message = None
     if len(variants) > MAX_VARIANTS:
         message = f"Показано {MAX_VARIANTS} вариантов из {len(variants)}"

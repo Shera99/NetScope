@@ -23,17 +23,11 @@ def normalized_query(request: Request) -> str:
     return urlencode(items)
 
 
-def strong_etag(release_id: int | None, policy_epoch: int | str, request: Request) -> str:
-    """Сильный ETag ответа на этот запрос в этой версии данных и политики."""
-    key = f"{release_id}|{policy_epoch}|{request.url.path}?{normalized_query(request)}"
-    return '"' + hashlib.sha256(key.encode()).hexdigest()[:32] + '"'
-
-
 def content_etag(fingerprint: str, policy_epoch: int | str, request: Request) -> str:
-    """Сильный ETag по отпечатку содержимого, а не по выпуску данных.
+    """Сильный ETag по отпечатку данных ответа и политике.
 
-    Для ответов, которые меняются без нового выпуска: «Источники» зависят от версий
-    справочников, подменяемых на месте, и от времени (статус свежести).
+    Отпечаток — ``sources.data_version`` (выпуск и версии справочников, которые подменяются
+    на месте без нового выпуска) или содержимое ответа («Источники», манифест слоёв).
     """
     key = f"{fingerprint}|{policy_epoch}|{request.url.path}?{normalized_query(request)}"
     return '"' + hashlib.sha256(key.encode()).hexdigest()[:32] + '"'

@@ -2449,6 +2449,18 @@ export interface components {
              * @example https://www.routeviews.org/
              */
             url: string;
+            /**
+             * Notice
+             * @description Обязательное описание источника дословно с его страницы условий (RIS, RouteViews); абзацы и пункты — через перевод строки. null — не требуется.
+             * @example With contributions from network operators and volunteers all over the world, …
+             */
+            notice?: string | null;
+            /**
+             * Logo Url
+             * @description Логотип, который требуют условия источника (путь статики приложения). null — логотипа нет или его использование ещё не согласовано.
+             * @example /logos/routeviews.svg
+             */
+            logo_url?: string | null;
         };
         /**
          * SourceInfo

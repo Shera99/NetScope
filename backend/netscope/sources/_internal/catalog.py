@@ -13,6 +13,7 @@
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -166,3 +167,37 @@ def _state(
         data_as_of=as_of,
         collectors=tuple(collectors),
     )
+
+
+async def published_labels(conn: AsyncConn, sources: Iterable[SourceId]) -> dict[SourceId, str]:
+    """Метки версий в работе (последних опубликованных) у справочников — ``provenance``.
+
+    Для ответов, где версия источника не задана выпуском RIB-вида: реестр AS (iptoasn), гео
+    по IP (DB-IP). Набор без опубликованной версии в результат не попадает.
+    """
+    wanted = {s.value: s for s in sources}
+    if not wanted:
+        return {}
+    rows = await fetch_all(
+        conn,
+        "SELECT DISTINCT ON (ds.code) ds.code, dv.version_label "
+        "FROM sources.dataset_version dv JOIN sources.data_source ds USING (source_id) "
+        "WHERE dv.status = 'published' AND ds.code = ANY(%s) "
+        "ORDER BY ds.code, dv.data_as_of DESC, dv.dataset_version_id DESC",
+        (list(wanted),),
+    )
+    return {wanted[code]: str(label) for code, label in rows}
+
+
+async def data_version(conn: AsyncConn, sources: Iterable[SourceId] = ()) -> str:
+    """Отпечаток данных ответа для ETag: последний выпуск и версии справочников в работе.
+
+    Выпуск меняется с каждой сборкой RIB-вида и топологии; справочники (iptoasn, DB-IP,
+    GeoNames) подменяются на месте без нового выпуска, поэтому их версии входят отдельно.
+    Запрос дешёвый: им проверяется ``If-None-Match`` до расчёта ответа.
+    """
+    row = await fetch_one(conn, "SELECT max(release_id) FROM sources.data_release")
+    labels = await published_labels(conn, sources)
+    parts = [f"r{row[0] if row else None}"]
+    parts += [f"{s.value}={labels.get(s)}" for s in sorted(set(sources))]
+    return "|".join(parts)

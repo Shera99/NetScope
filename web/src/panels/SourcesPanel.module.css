@@ -64,3 +64,26 @@
   background: var(--warn-bg);
   color: var(--warn-text);
 }
+
+/* Логотип, который требуют условия источника (RouteViews): на белой подложке, как в оригинале. */
+.logo {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 2px 0 8px;
+  border-radius: 6px;
+}
+
+/* Обязательное описание источника дословно (RIS, RouteViews). */
+.notice {
+  margin: 8px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line, #2a3547);
+  color: var(--muted, #9aa7b8);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.notice p {
+  margin: 0 0 4px;
+}

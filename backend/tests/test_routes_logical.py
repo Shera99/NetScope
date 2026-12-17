@@ -291,3 +291,12 @@ def test_route_carries_as_names() -> None:
     assert r.as_names == {3356: "LEVEL3", 15169: "GOOGLE"}
     # страна регистрации — только где она известна
     assert r.as_countries == {3356: "US"}
+
+
+def test_regional_policy_caveat_on_every_level_but_s1_single_suffix() -> None:
+    """08 §3.5: региональная политика — на любом уровне; у S1 — только при разных суффиксах."""
+    s0 = _route(FakeRib(rows_b=ROWS_B), "AS6939", "8.8.8.8", NOW)
+    s1 = _route(FakeRib(rows_b=ROWS_B), "AS1299", "8.8.8.8", NOW)
+    assert s0.confidence is not None and s1.confidence is not None
+    assert "CAVEAT_REGIONAL_POLICY" in {b.code for b in s0.confidence.basis}
+    assert "CAVEAT_REGIONAL_POLICY" not in {b.code for b in s1.confidence.basis}

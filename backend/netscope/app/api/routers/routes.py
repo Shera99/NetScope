@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response
 
-from netscope.app.api.caching import public_get, strong_etag
+from netscope.app.api.caching import content_etag, public_get
 from netscope.app.api.deps import DbConn, Withheld
 from netscope.app.api.envelope import Envelope, Links
 from netscope.app.api.errors import (
@@ -23,6 +23,7 @@ from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters import routes as present
 from netscope.app.api.schemas.routes import LogicalObserved, RouteSet
 from netscope.routes.public import route_by_id, route_set
+from netscope.sources.public import data_version
 
 router = APIRouter(prefix="/v1", tags=["routes"])
 
@@ -86,10 +87,12 @@ async def get_route_set(
     элемент ``unavailable`` при статусе ``200``. Фаза 1a.
     """
     _validate_params(kinds, at, vantage)
-    result = await route_set(conn, a, b)
-    etag = strong_etag(result.release_id, policy_token(withheld), request)
+    # 304 — до расчёта пути: отпечаток выпуска и справочников (имена AS, места концов).
+    version = await data_version(conn, present.ROUTE_REFERENCES)
+    etag = content_etag(version, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
+    result = await route_set(conn, a, b)
     data, used = present.route_set(result, a, b, withheld)
     return Envelope[RouteSet](
         data=data,
@@ -135,10 +138,11 @@ async def get_route(
     Неизвестный или испорченный идентификатор и маршрут, которого больше нет в данных, —
     ``404 NOT_FOUND``. Фаза 1a.
     """
-    found = await route_by_id(conn, route_id)
-    etag = strong_etag(found.result.release_id, policy_token(withheld), request)
+    version = await data_version(conn, present.ROUTE_REFERENCES)
+    etag = content_etag(version, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
+    found = await route_by_id(conn, route_id)
     route, used = present.single_route(found.result, found.variant, found.a, found.b, withheld)
     meta = present.route_meta(
         request, found.result, used, superseded_route_id=found.superseded_route_id

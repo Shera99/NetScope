@@ -8,6 +8,8 @@ from datetime import datetime
 from enum import IntEnum, StrEnum
 from typing import Literal
 
+from netscope.sources.public import SourceId
+
 
 class Level(IntEnum):
     """Порядковая шкала достоверности MVP (08 §10, S6-41): не вероятность."""
@@ -142,6 +144,8 @@ class RouteResult:
     as_countries: dict[int, str] = field(default_factory=dict)
     release_id: int | None = None  # выпуск данных data_release = meta.dataset_version в API
     dump_times: dict[str, datetime] = field(default_factory=dict)  # время дампа по коллекторам
+    # версии справочников в работе (iptoasn, DB-IP) — для provenance; дампы — из dump_times
+    reference_versions: dict[SourceId, str] = field(default_factory=dict)
     destination_origin: int | None = None  # origin AS pfx(B), если он один (без MOAS)
     candidates: tuple[int, ...] = ()  # варианты AS при ENDPOINT_AMBIGUOUS
     source_position: GeoPoint | None = None  # позиция точки A по DB-IP (только для IP)

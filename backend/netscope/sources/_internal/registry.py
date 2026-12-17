@@ -70,10 +70,40 @@ class DataSource:
     derived_from: tuple[SourceId, ...] = ()  # предки производного набора
     # False — источник с display_scope none/internal: в API только id и статус (R2-6).
     displayed: bool = True  # имя источника в API (meta.sources[].name), на английском
+    # Обязательное описание источника дословно с его страницы условий (RIS, RouteViews):
+    # показывается на странице «Источники» (03 §9). Пусто — не требуется.
+    notice: str = ""
+    # Логотип, который требуют условия: путь статики SPA (``/logos/…``); пусто — логотипа
+    # нет или его использование ещё не согласовано (RIPE NCC — письмо, docs/letters).
+    logo_path: str = ""
 
 
 # Порог свежести BGP: RIB-вид не реже раза в 8 ч, staleness ≤ 10 ч (03 §2, 08 §5.1).
 _BGP_STALE = timedelta(hours=10)
+
+_RIS_NOTICE = (
+    "The RIPE Routing Information Service (RIS) is a RIPE NCC service. With the help of "
+    "network operators all over the world, RIS employs a globally distributed set of Remote "
+    "Route Collectors (RRCs), typically located at Internet Exchange Points, to collect and "
+    "store Internet routing data. Volunteers peer with the RRCs using the BGP protocol and RIS "
+    "stores the update and withdraw messages. RIS data can be accessed via:\n"
+    "- RIPEstat, the \u201cone-stop shop\u201d for all available information about Internet "
+    "number resources. RIPEstat uses individual widgets to display routing and other "
+    "information;\n"
+    "- RIS Live, a real time BGP streaming API allowing server-side filtering of BGP messages "
+    "by prefix or autonomous system;\n"
+    "- RIS Raw Data, available for each route collector, with state dumps and batches of "
+    "updates made available periodically;\n"
+    "- RISwhois, that searches the latest RIS data for details of an IP address using a "
+    "plaintext \u201cwhois\u201d-style interface. It is useful when querying RIS data using "
+    "scripts."
+)
+_ROUTEVIEWS_NOTICE = (
+    "With contributions from network operators and volunteers all over the world, RouteViews "
+    "collects BGP data by direct peering at Internet Exchange Points (IXPs) or multi-hop "
+    "peering. Data are archived and made publicly available for download at "
+    "archive.routeviews.org, lg.routeviews.org, and api.routeviews.org."
+)
 
 SOURCES: dict[SourceId, DataSource] = {
     SourceId.RIPE_RIS: DataSource(
@@ -93,6 +123,9 @@ SOURCES: dict[SourceId, DataSource] = {
         allowed_use="Набор путей и топология; сырые MRT хранятся не дольше 72 ч (03, 08 §5.1)",
         license_name="RIPE NCC Terms of Service; RIS data: revocable permission with attribution",
         used_for="AS paths (RIB view) and AS adjacency from RIS route collectors",
+        # Текст — с terms_url (проверено 2026-12-17). Логотип RIPE NCC — после согласия
+        # comms@ripe.net (страница логотипов RIPE NCC просит спросить; docs/letters/ripe-ncc.md).
+        notice=_RIS_NOTICE,
         update_cadence="8h",
         stale_after=_BGP_STALE,
     ),
@@ -100,7 +133,11 @@ SOURCES: dict[SourceId, DataSource] = {
         id=SourceId.ROUTEVIEWS,
         license_code="CC-BY-4.0",
         home_url="https://www.routeviews.org/",
-        attribution_text="This product utilizes data provided by RouteViews",
+        # Обязательная фраза дословно (terms_url, проверено 2026-12-17).
+        attribution_text=(
+            "This product utilizes data provided by RouteViews (www.routeviews.org). "
+            "Use of this data is subject to the CC BY 4.0 license."
+        ),
         kind="external",
         title="University of Oregon RouteViews, MRT",
         public_name="University of Oregon RouteViews",
@@ -113,6 +150,9 @@ SOURCES: dict[SourceId, DataSource] = {
         allowed_use="Набор путей и топология; второй независимый источник (08 §5.1)",
         license_name="CC BY 4.0",
         used_for="AS paths (RIB view) and AS adjacency from RouteViews collectors",
+        notice=_ROUTEVIEWS_NOTICE,
+        # Логотип с https://www.routeviews.org/routeviews/logos/ (web/public/logos/README.md).
+        logo_path="/logos/routeviews.svg",
         update_cadence="8h",
         stale_after=_BGP_STALE,
     ),

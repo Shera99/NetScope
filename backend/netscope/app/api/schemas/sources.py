@@ -41,6 +41,22 @@ class SourceAttributionOut(BaseModel):
         examples=["This product utilizes data provided by RouteViews"],
     )
     url: str = Field(description="Ссылка атрибуции.", examples=["https://www.routeviews.org/"])
+    notice: str | None = Field(
+        default=None,
+        description=(
+            "Обязательное описание источника дословно с его страницы условий (RIS, RouteViews); "
+            "абзацы и пункты — через перевод строки. null — не требуется."
+        ),
+        examples=["With contributions from network operators and volunteers all over the world, …"],
+    )
+    logo_url: str | None = Field(
+        default=None,
+        description=(
+            "Логотип, который требуют условия источника (путь статики приложения). null — "
+            "логотипа нет или его использование ещё не согласовано."
+        ),
+        examples=["/logos/routeviews.svg"],
+    )
 
 
 _EXAMPLE: JsonDict = {

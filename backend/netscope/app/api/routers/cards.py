@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response
 
-from netscope.app.api.caching import content_etag, public_get, strong_etag
+from netscope.app.api.caching import content_etag, public_get
 from netscope.app.api.deps import DbConn, Withheld
 from netscope.app.api.envelope import Envelope, Links, PageInfo, build_meta
 from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
@@ -22,18 +22,18 @@ from netscope.app.api.paging import cursor_offset, page_links
 from netscope.app.api.policy import ROUTING_SOURCES, policy_token
 from netscope.app.api.presenters import cards as present
 from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
-from netscope.catalog.public import ixp_for_address
 from netscope.common.db import AsyncConn
-from netscope.geo.public import GeoReader
+from netscope.routes.public import address_info
 from netscope.routing.public import (
     as_neighbors,
     as_prefixes,
     as_profile,
     current_release,
-    lpm,
-    path_set_size,
 )
-from netscope.sources.public import SourceId
+from netscope.sources.public import SourceId, data_version
+
+# Справочники карточек AS кроме выпуска RIB-вида: имена и страны AS (ETag).
+_AS_REFERENCES = (SourceId.IPTOASN,)
 
 router = APIRouter(prefix="/v1")
 
@@ -72,13 +72,14 @@ async def get_as_card(
     префиксов. Отношения AS и cone — Phase 2 (``rel_type`` всегда null). ``404`` — AS нет ни в
     реестре, ни в наблюдениях. Фаза 1a.
     """
+    # 304 — до расчёта: отпечаток выпуска и реестра AS (iptoasn подменяется на месте).
+    etag = content_etag(await data_version(conn, _AS_REFERENCES), policy_token(withheld), request)
+    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
+        return hit
     profile = await as_profile(conn, asn)
     if profile is None:
         raise ApiError(404, TransportCode.NOT_FOUND, "AS not observed", f"AS{asn} is not observed.")
     release = await current_release(conn)
-    etag = strong_etag(release, policy_token(withheld), request)
-    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
-        return hit
     return Envelope[AsCard](
         data=present.as_card(profile, withheld),
         meta=build_meta(
@@ -116,12 +117,12 @@ async def get_as_neighbors(
     Фаза 1a.
     """
     offset = cursor_offset(cursor)
+    etag = content_etag(await data_version(conn, _AS_REFERENCES), policy_token(withheld), request)
+    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
+        return hit
     rows = await as_neighbors(conn, asn, limit + 1, offset)
     has_more, rows = len(rows) > limit, rows[:limit]
     release = await current_release(conn)
-    etag = strong_etag(release, policy_token(withheld), request)
-    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
-        return hit
     return Envelope[list[NeighborOut]](
         data=[present.neighbor_out(n, withheld) for n in present.routing_rows(rows, withheld)],
         meta=build_meta(
@@ -159,12 +160,12 @@ async def get_as_prefixes(
     (07 §3.3): ``data`` — массив, ``links.next`` — следующая страница. Фаза 1a.
     """
     offset = cursor_offset(cursor)
+    etag = content_etag(await data_version(conn, _AS_REFERENCES), policy_token(withheld), request)
+    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
+        return hit
     rows = await as_prefixes(conn, asn, limit + 1, offset)
     has_more, rows = len(rows) > limit, rows[:limit]
     release = await current_release(conn)
-    etag = strong_etag(release, policy_token(withheld), request)
-    if (hit := public_get(request, response, etag, AS_CDN_MAX_AGE)) is not None:
-        return hit
     return Envelope[list[OriginPrefixOut]](
         data=[present.prefix_out(r) for r in present.routing_rows(rows, withheld)],
         meta=build_meta(
@@ -244,21 +245,20 @@ async def _address_card(
     *,
     is_ip: bool,
 ) -> Any:
-    """Карточка префикса или IP: LPM и origin (``routing``), место по geo-IP (``geo``) и IXP,
-    чей LAN покрывает IP (``catalog``, IX-F). Экспорты IX-F обновляются отдельно от выпуска
-    RIB-вида, поэтому ETag — по выпуску и IXP адреса.
+    """Карточка префикса или IP: сценарий ``routes.address_info``, presenter и кеш.
+
+    ETag — по отпечатку данных карточки: выпуск, версии iptoasn, DB-IP и IX-F (их подменяют
+    на месте без нового выпуска) и IXP адреса.
     """
-    match = await lpm(conn, query)
-    total = await path_set_size(conn)
-    release = await current_release(conn)
-    ixp = await ixp_for_address(conn, query) if is_ip else None
-    etag = content_etag(f"{release}|{ixp!r}", policy_token(withheld), request)
+    info = await address_info(conn, query, is_ip=is_ip)
+    etag = content_etag(info.version, policy_token(withheld), request)
     if (hit := public_get(request, response, etag, ADDRESS_CDN_MAX_AGE)) is not None:
         return hit
-    place = await GeoReader(conn).locate(query) if is_ip else None
-    card, used = present.address_card(query, match, total, place, ixp, withheld)
+    card, used = present.address_card(
+        query, info.match, info.peers_total, info.place, info.ixp, withheld
+    )
     return Envelope[AddressCard](
         data=card,
-        meta=build_meta(request, release=release, used=used, withheld=withheld),
+        meta=build_meta(request, release=info.release_id, used=used, withheld=withheld),
         links=Links(self_=request.url.path),
     )

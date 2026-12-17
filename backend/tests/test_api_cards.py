@@ -159,3 +159,20 @@ def test_ip_card_shows_ixp_and_ixf_member_asn(api: TestClient, migrated_db: str)
     assert (plain["ixp"], plain["ip_asn_source"]) == (None, "rib")
     prefix = api.get("/v1/prefixes/192.0.2.0/24").json()["data"]
     assert prefix["ixp"] is None  # IXP — только в карточке IP
+
+
+@pytest.mark.integration
+def test_reference_reload_changes_etag(api: TestClient, migrated_db: str) -> None:
+    """Реестр AS подменён без нового выпуска: старый ETag карточки не подтверждается 304."""
+    card = api.get("/v1/asns/3356")
+    ip = api.get("/v1/ips/8.8.8.8")
+    same = api.get("/v1/asns/3356", headers={"If-None-Match": card.headers["ETag"]})
+    assert same.status_code == 304
+    replace_as_registry(
+        migrated_db, [AsRecord(3356, "LUMEN - Lumen Technologies", "US")], "test-2", T0
+    )
+    after = api.get("/v1/asns/3356", headers={"If-None-Match": card.headers["ETag"]})
+    assert after.status_code == 200
+    assert after.json()["data"]["name"]["value"] == "LUMEN - Lumen Technologies"
+    ip_after = api.get("/v1/ips/8.8.8.8", headers={"If-None-Match": ip.headers["ETag"]})
+    assert ip_after.status_code == 200

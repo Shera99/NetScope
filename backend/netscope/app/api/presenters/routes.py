@@ -44,10 +44,14 @@ from netscope.routes.public import (
     element_key,
     make_route_id,
     source_data_as_of,
+    source_versions,
     variant_observed_at,
     variant_sources,
 )
 from netscope.sources.public import SOURCES, SourceId
+
+# Справочники маршрута кроме выпуска RIB-вида: имена и страны AS, места концов (ETag).
+ROUTE_REFERENCES = (SourceId.IPTOASN, SourceId.DBIP_LITE)
 
 _BANNER = {
     SubstitutionLevel.S2: "path_from_vantage_not_from_a",
@@ -242,6 +246,7 @@ def logical(
         sources.add(SourceId.DBIP_LITE)
     # У общего хвоста S4 одной точки наблюдения нет: collector и peer_asn — null.
     first = v.peers[0] if v.peers and level is not SubstitutionLevel.S4 else None
+    versions = source_versions(result, sources)
     observed = variant_observed_at(result, v)
     method = result.substitution.method if result.substitution else "BGP_SELF"
     route = LogicalObserved(
@@ -266,7 +271,8 @@ def logical(
         provenance=[
             Provenance(
                 source_id=s.value,
-                dataset_version=str(result.release_id),
+                # Версия одного источника (07 §9.3): дамп коллектора или версия справочника.
+                dataset_version=versions.get(s, str(result.release_id)),
                 license_code=SOURCES[s].license_code,
             )
             for s in sorted(sources)

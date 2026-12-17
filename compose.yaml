@@ -108,16 +108,22 @@ services:
       - "${PREVIEW_BIND:-127.0.0.1}:${PREVIEW_PORT:-4173}:4173"
     command: ["sh", "-c", "pnpm budget && pnpm exec vite preview --host 0.0.0.0 --port 4173 --strictPort"]
 
-  # Визуальная регрессия карты (make web-e2e): Playwright в официальном образе той же версии,
-  # что @playwright/test в web/package.json. Свой том node_modules: образ на glibc, а у
-  # сервиса web — Alpine (musl), нативные пакеты сборки у них разные. Сеть не нужна —
-  # стенд без тайлов и API.
+  # e2e (make web-e2e): Playwright в официальном образе той же версии, что @playwright/test в
+  # web/package.json. Свой том node_modules: образ на glibc, а у сервиса web — Alpine (musl),
+  # нативные пакеты сборки у них разные. Снимки антимеридиана — стенд без тайлов и API;
+  # сценарий «найти → построить → сравнить» — настоящее приложение: Vite проксирует /v1 и
+  # /tiles на backend и tiles, как сервис web.
   web-e2e:
     image: mcr.microsoft.com/playwright:v1.66.0-noble
     profiles: ["e2e"]
     working_dir: /app/web
+    depends_on:
+      - backend
+      - tiles
     environment:
       CI: "1"
+      API_PROXY_TARGET: http://backend:8000
+      TILES_PROXY_TARGET: http://tiles:80
       pnpm_config_store_dir: /app/web/node_modules/.pnpm-store
     volumes:
       - ./web:/app/web

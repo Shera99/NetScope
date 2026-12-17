@@ -10,7 +10,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from netscope.app.api.caching import public_get, strong_etag
+from netscope.app.api.caching import content_etag, public_get
 from netscope.app.api.deps import DbConn, Withheld, require_app_origin
 from netscope.app.api.envelope import Envelope, Links, build_meta
 from netscope.app.api.errors import (
@@ -22,6 +22,7 @@ from netscope.app.api.errors import (
 )
 from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters.compare import compare_data
+from netscope.app.api.presenters.routes import ROUTE_REFERENCES
 from netscope.app.api.schemas.compare import CompareData, CompareRequest, RouteIdIn
 from netscope.routes.public import (
     MAX_ROUTES,
@@ -32,7 +33,7 @@ from netscope.routes.public import (
     RouteRef,
     compare,
 )
-from netscope.sources.public import SourceId
+from netscope.sources.public import SourceId, data_version
 
 router = APIRouter(prefix="/v1", tags=["routes"])
 
@@ -90,10 +91,10 @@ async def get_compare(
         )
     raw = [x.strip() for x in ids.split(",") if x.strip()]
     _check_count(len(raw), "ids")
-    outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
-    etag = strong_etag(outcome.release_id, policy_token(withheld), request)
+    etag = content_etag(await data_version(conn, ROUTE_REFERENCES), policy_token(withheld), request)
     if (hit := public_get(request, response, etag, COMPARE_CDN_MAX_AGE)) is not None:
         return hit
+    outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
     return _envelope(request, outcome, f"{request.url.path}?{request.url.query}", withheld)
 
 

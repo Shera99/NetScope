@@ -14,6 +14,8 @@
   ``published_version``; артефакты (PMTiles) и их lineage — ``register_artifact`` (06 §6.2).
 - Чтение в пути API (``AsyncConnection``): ``latest_release``, ``source_catalog`` — каталог
   для страницы «Источники и атрибуция» (версии в работе, свежесть, статус);
+  ``published_labels`` — версии справочников в работе (``provenance`` маршрута);
+  ``data_version`` — отпечаток выпуска и справочников для ETag (проверка ``304`` до расчёта);
   ``withheld_sources`` — наборы с приостановленным или отозванным разрешением: их значения
   API не отдаёт (fail-closed, D-29).
 """
@@ -21,7 +23,9 @@
 from netscope.sources._internal.catalog import (
     SourceState,
     SourceStatus,
+    data_version,
     latest_release,
+    published_labels,
     source_catalog,
     source_status,
     withheld_sources,
@@ -67,12 +71,14 @@ __all__ = [
     "SourceState",
     "SourceStatus",
     "archive_version_label",
+    "data_version",
     "get_collector",
     "get_ixf_export",
     "insert_data_release",
     "latest_graph_version",
     "latest_release",
     "link_inputs",
+    "published_labels",
     "published_version",
     "published_version_label",
     "register_artifact",

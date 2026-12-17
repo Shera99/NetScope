@@ -65,9 +65,21 @@ function SourceEntry({ source, names }: { source: SourceInfo; names: Map<string,
               <Trans>Attribution</Trans>
             </dt>
             <dd>
+              {source.attribution.logo_url && (
+                <img className={own.logo} src={source.attribution.logo_url} alt={t`${source.name ?? source.id} logo`} />
+              )}
               <External href={source.attribution.url}>{source.attribution.text}</External>
               {source.license && !source.license.cite_required && (
                 <span className={styles.muted}> · {t`not required`}</span>
+              )}
+              {source.attribution.notice && (
+                // Обязательное описание источника дословно с его страницы условий (03 §9):
+                // текст источника на английском, не переводится.
+                <blockquote className={own.notice} lang="en">
+                  {source.attribution.notice.split('\n').map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </blockquote>
               )}
             </dd>
           </>

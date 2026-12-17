@@ -909,6 +909,8 @@ flowchart TB
 | Wikidata | Не требуется (CC0) | — | `[V]` |
 | Не используются (справочно) | MaxMind — «This product includes GeoLite Data created by MaxMind, available from maxmind.com»; IPinfo — «IP address data is powered by IPinfo»; IP2Location — по CC BY-SA 4.0; Overture — «Overture Maps Foundation» + OSM | — | `[V]` |
 
+*Реализация (2026-12-17):* у источника в реестре — обязательное описание дословно (`notice`) и путь логотипа (`logo_path`); `/v1/sources` отдаёт их в `attribution.notice` и `attribution.logo_url`, страница «Источники» показывает логотип и описание. RouteViews: фраза атрибуции целиком (со ссылкой и «Use of this data is subject to the CC BY 4.0 license.»), описание, логотип `web/public/logos/routeviews.svg` со страницы логотипов RouteViews. RIS: ссылка https://www.ripe.net/ris и описание дословно; логотипа RIPE NCC нет — страница логотипов RIPE NCC просит согласовать главный логотип на сайте с comms@ripe.net (`docs/letters/ripe-ncc.md`), до публичного адреса нужен ответ.
+
 ## 13. License watch, хранение и отзыв источника
 
 ### 13.1. License watch (уточнение Stage 5)

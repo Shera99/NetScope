@@ -80,6 +80,10 @@ def test_route_set_contract(api: TestClient) -> None:
     ]
     assert all(s["geometry_kind"] == "schematic" for s in route["path"]["segments"])
     assert {s["id"] for s in meta["sources"]} == {"ripe_ris"}
+    # provenance — версия одного источника (07 §9.3): дамп коллектора, а не номер выпуска.
+    assert [(p["source_id"], p["dataset_version"]) for p in route["provenance"]] == [
+        ("ripe_ris", "rrc00/bview.20261215.1600.gz")
+    ]
     # route_id обратим: r1.<base64url(spec)>.<release_id> (S5-47)
     prefix, token, release = route["route_id"].split(".")
     spec = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))

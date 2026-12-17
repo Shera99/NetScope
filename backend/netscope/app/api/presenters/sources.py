@@ -40,5 +40,10 @@ def source_info(state: SourceState) -> SourceInfo:
             share_alike=src.share_alike,
             cite_required=src.cite_required,
         ),
-        attribution=SourceAttributionOut(text=src.attribution_text, url=src.home_url),
+        attribution=SourceAttributionOut(
+            text=src.attribution_text,
+            url=src.home_url,
+            notice=src.notice or None,
+            logo_url=src.logo_path or None,
+        ),
     )

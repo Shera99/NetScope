@@ -42,7 +42,18 @@ def test_sources_list_contract(api: TestClient) -> None:
     assert ris["status"] == "degraded"  # дамп старше порога 10 ч
     assert ris["update_cadence"] == "8h"
     assert ris["license"]["code"] == "RIPE-NCC-TOS"
-    assert ris["attribution"] == {"text": "Data: RIPE NCC RIS", "url": "https://www.ripe.net/ris"}
+    attribution = ris["attribution"]
+    assert (attribution["text"], attribution["url"]) == (
+        "Data: RIPE NCC RIS",
+        "https://www.ripe.net/ris",
+    )
+    # Обязательное описание RIS дословно; логотип RIPE NCC — после согласия comms@ripe.net.
+    assert attribution["notice"].startswith("The RIPE Routing Information Service (RIS)")
+    assert attribution["logo_url"] is None
+    rv = items["routeviews"]["attribution"]
+    assert rv["text"].endswith("Use of this data is subject to the CC BY 4.0 license.")
+    assert "archive.routeviews.org" in rv["notice"]
+    assert rv["logo_url"] == "/logos/routeviews.svg"
 
     rib = items["netscope_rib"]
     assert rib["kind"] == "derived"

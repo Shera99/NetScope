@@ -10,7 +10,7 @@
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from netscope.common.db import AsyncConn
@@ -27,7 +27,15 @@ from netscope.routes._internal.route_id import (
     variant_observed_at,
 )
 from netscope.routing.public import pin_rib
-from netscope.sources.public import SourceId, get_collector
+from netscope.sources.public import (
+    SourceId,
+    archive_version_label,
+    get_collector,
+    published_labels,
+)
+
+# Справочники маршрута: имена и страны AS, места концов (версия — последняя опубликованная).
+REFERENCE_SOURCES = (SourceId.IPTOASN, SourceId.DBIP_LITE)
 
 # Неразрешимая точка — ошибка запроса (07 §11.7); прочие причины — элемент unavailable.
 ENDPOINT_ERRORS = frozenset(
@@ -133,7 +141,9 @@ async def find_logical_routes(
     rib = await pin_rib(conn)
     geo = GeoReader(conn)
     moment = now or datetime.now(UTC)
-    return [await logical_route(rib, geo, a, b, moment) for a, b in pairs]
+    results = [await logical_route(rib, geo, a, b, moment) for a, b in pairs]
+    labels = await published_labels(conn, REFERENCE_SOURCES)
+    return [replace(r, reference_versions=labels) for r in results]
 
 
 async def route_set(conn: AsyncConn, a: str, b: str) -> RouteResult:
@@ -264,3 +274,26 @@ def _pick(
             superseded = requested if requested is not None and requested != route_id else None
             return RouteHit(result, variant, a, b, route_id, superseded)
     raise RouteNotFoundError(requested or f"{a}→{b}")
+
+
+def source_versions(result: RouteResult, sources: set[SourceId]) -> dict[SourceId, str]:
+    """Версия каждого источника значений (07 §9.3 ``provenance[].dataset_version``).
+
+    RIS и RouteViews — самый старый дамп источника в закреплённой версии RIB-вида, в виде
+    метки ``<коллектор>/<файл>`` (как в ``/v1/sources``); справочники — версия в работе.
+    """
+    out: dict[SourceId, str] = {}
+    oldest: dict[SourceId, tuple[datetime, str]] = {}
+    for collector, moment in result.dump_times.items():
+        info = get_collector(collector)
+        if info.source in sources and (
+            info.source not in oldest or moment < oldest[info.source][0]
+        ):
+            file_name = info.rib_url(moment).rsplit("/", 1)[1]
+            oldest[info.source] = (moment, archive_version_label(collector, file_name))
+    for source in sources:
+        if source in oldest:
+            out[source] = oldest[source][1]
+        elif source in result.reference_versions:
+            out[source] = result.reference_versions[source]
+    return out

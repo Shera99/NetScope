@@ -13,6 +13,8 @@ import styles from './RoutePanel.module.css';
 const BASIS_TEXT: Record<string, MessageDescriptor> = {
   CAVEAT_HOT_POTATO: msg`Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ.`,
   CAVEAT_SAME_AS_ENDPOINTS: msg`A and B are in the same network: there is no path between networks.`,
+  CAVEAT_REGIONAL_POLICY: msg`The path is seen from one BGP session: from other regions the networks may route traffic differently.`,
+  CAVEAT_ADD_PATH_AT_COLLECTOR: msg`The collector session uses add-path: several paths of one router are visible at once.`,
   DST_PREFIX_MOAS: msg`B's prefix is announced by several networks (MOAS).`,
   AS_SET_PRESENT: msg`The path contains an AS_SET: the order inside it is unknown.`,
   POISONING_SUSPECT: msg`The path looks like it may contain AS path poisoning.`,
