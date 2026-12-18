@@ -1,6 +1,6 @@
 """Результаты омнипоиска → схема ответа ``SearchResults`` (07 §11.1)."""
 
-from netscope.app.api.policy import NO_WITHHELD, ROUTING_SOURCES
+from netscope.app.api.policy import NO_WITHHELD, ROUTING_SOURCES, source_set, sources_of
 from netscope.app.api.schemas.search import SearchPosition, SearchResultOut, SearchResults
 from netscope.search.public import SearchResult
 from netscope.sources.public import SourceId
@@ -15,13 +15,6 @@ def search_results(
     Результаты отозванного набора не выдаются (``app/api/policy.py``).
     """
     hits = [h for h in result.hits if not _hit_sources(h.type) & withheld]
-    used: set[SourceId] = set()
-    if any(h.type == "asn" for h in hits):
-        used.add(SourceId.IPTOASN)
-    if any(h.type in ("ip", "prefix") for h in hits):
-        used.update({SourceId.RIPE_RIS, SourceId.ROUTEVIEWS})
-    if any(h.type == "city" for h in hits):
-        used.add(SourceId.GEONAMES)
     data = SearchResults(
         results=[
             SearchResultOut(
@@ -32,11 +25,12 @@ def search_results(
                 score=h.score,
                 links={},
                 pos=SearchPosition(lon=h.pos[0], lat=h.pos[1]) if h.pos else None,
+                source_set=source_set(_hit_sources(h.type)),
             )
             for h in hits
         ]
     )
-    return data, used
+    return data, sources_of(*(r.source_set for r in data.results))
 
 
 def _hit_sources(kind: str) -> frozenset[SourceId]:

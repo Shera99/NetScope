@@ -7,7 +7,7 @@
 источников есть отозванный набор, ответ ``404`` (``app/api/policy.py``).
 """
 
-from netscope.app.api.policy import NO_WITHHELD, require_displayable
+from netscope.app.api.policy import NO_WITHHELD, require_displayable, source_set
 from netscope.app.api.schemas.compare import (
     AlignmentOut,
     CompareData,
@@ -70,6 +70,7 @@ def compare_data(
                 rtt_lb_reason_code="ENDPOINT_NOT_POSITIONED" if m.rtt_lb_reason else None,
                 reached_share=None,
                 reached_share_reason_code="KIND_NOT_APPLICABLE",
+                source_set=source_set(outcome.route_sources[m.route_id]),
             )
             for m in result.metrics
         ],
@@ -91,6 +92,7 @@ def compare_data(
             for w in result.warnings
             if w.code == "TIME_WINDOW_MISMATCH"
         ],
+        source_set=source_set(outcome.sources),
     )
 
 

@@ -97,7 +97,8 @@ async def get_compare(
     if (hit := public_get(request, response, etag, COMPARE_CDN_MAX_AGE)) is not None:
         return hit
     async with route_slots(request, len(raw)):
-        outcome = await compare(conn, [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)])
+        refs = [RouteById(r, f"ids[{i}]") for i, r in enumerate(raw)]
+        outcome = await compare(conn, refs, withheld)
     return _envelope(request, outcome, f"{request.url.path}?{request.url.query}", withheld)
 
 
@@ -130,7 +131,7 @@ async def post_compare(
         for i, item in enumerate(body.routes)
     ]
     async with route_slots(request, len(refs)):
-        outcome = await compare(conn, refs)
+        outcome = await compare(conn, refs, withheld)
     response.headers["Cache-Control"] = "no-store"
     return _envelope(request, outcome, request.url.path, withheld)
 

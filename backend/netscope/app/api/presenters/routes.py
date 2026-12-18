@@ -13,7 +13,13 @@ from fastapi import Request
 
 from netscope.app.api.envelope import Meta, build_meta
 from netscope.app.api.errors import ReasonCode
-from netscope.app.api.policy import NO_WITHHELD, note_withheld, reason, require_displayable
+from netscope.app.api.policy import (
+    NO_WITHHELD,
+    note_withheld,
+    reason,
+    require_displayable,
+    source_set,
+)
 from netscope.app.api.schemas.routes import (
     AsnRef,
     BasisOut,
@@ -205,6 +211,13 @@ def endpoint_out(
             method=s.method,
             vantage=vantage,
             banner=_BANNER.get(s.level),
+            # Подстановка выбрана по показанным вариантам (скрытые в ответ не входят).
+            source_set=source_set(
+                source
+                for v in result.variants
+                if not (used := variant_sources(v)) & withheld
+                for source in used
+            ),
         )
     point = result.source_position if is_source else result.destination_position
     place_reason = reason(withheld, SourceId.DBIP_LITE) if point is not None else None
@@ -248,7 +261,8 @@ def logical(
     if any(n.pos for n in nodes) or src.place or dst.place:
         sources.add(SourceId.DBIP_LITE)
     # У общего хвоста S4 одной точки наблюдения нет: collector и peer_asn — null.
-    first = v.peers[0] if v.peers and level is not SubstitutionLevel.S4 else None
+    # Нет её и у «A и B в одной AS» (support = 0): сессии видели префикс, а не путь.
+    first = v.peers[0] if v.support and level is not SubstitutionLevel.S4 else None
     versions = source_versions(result, sources)
     observed = variant_observed_at(result, v)
     method = result.substitution.method if result.substitution else "BGP_SELF"
@@ -270,7 +284,7 @@ def logical(
         valid_as_of=observed,
         direction="a_to_b",
         dst_prefix_matched=v.prefix,
-        path=PathOut(nodes=nodes, segments=segments),
+        path=PathOut(nodes=nodes, segments=segments, source_set=source_set(variant_sources(v))),
         provenance=[
             Provenance(
                 source_id=s.value,
@@ -333,7 +347,12 @@ def _path(
             name, cc = None, None
         if geo_reason:
             pos = None
-        node = _node(i, asn, role, pos, name, cc)
+        sources = variant_sources(v)
+        if name or cc:
+            sources.add(SourceId.IPTOASN)
+        if pos:
+            sources.add(SourceId.DBIP_LITE)
+        node = _node(i, asn, role, pos, name, cc, sources)
         nodes.append(
             node.model_copy(update={"name_reason_code": name_reason, "geo_reason_code": geo_reason})
         )
@@ -349,7 +368,13 @@ def _path(
 
 
 def _node(
-    index: int, asn: int, role: str, pos: GeoPoint | None, name: str | None, cc: str | None
+    index: int,
+    asn: int,
+    role: str,
+    pos: GeoPoint | None,
+    name: str | None,
+    cc: str | None,
+    sources: set[SourceId],
 ) -> PathNode:
     return PathNode(
         index=index,
@@ -362,4 +387,5 @@ def _node(
         geo_source="dbip_lite" if pos else None,
         anchor_kind="endpoint_geoip" if pos else None,
         note="geo_ip_not_verified" if pos else None,
+        source_set=source_set(sources),
     )

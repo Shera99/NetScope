@@ -9,7 +9,13 @@
 """
 
 from netscope.app.api.errors import ReasonCode
-from netscope.app.api.policy import NO_WITHHELD, ROUTING_SOURCES, reason, require_displayable
+from netscope.app.api.policy import (
+    NO_WITHHELD,
+    ROUTING_SOURCES,
+    reason,
+    require_displayable,
+    source_set,
+)
 from netscope.app.api.schemas.cards import (
     AddressCard,
     AsCard,
@@ -59,6 +65,7 @@ def as_card(profile: AsProfile, withheld: frozenset[SourceId] = NO_WITHHELD) -> 
             prefixes_v6=profile.prefixes_v6,
         ),
         rel_type=None,
+        source_set=_routing_set(named=bool(info and (info.name or info.registration_cc))),
     )
 
 
@@ -78,6 +85,7 @@ def neighbor_out(n: Neighbor, withheld: frozenset[SourceId] = NO_WITHHELD) -> Ne
         ),
         upstream_candidate=n.neighbor_left > 0,
         seen_at_peers=n.n_peers,
+        source_set=_routing_set(named=bool(n.name or n.registration_cc) and not name_reason),
     )
 
 
@@ -94,7 +102,17 @@ def routing_rows[T](rows: list[T], withheld: frozenset[SourceId]) -> list[T]:
 def prefix_out(row: tuple[str, int, int]) -> OriginPrefixOut:
     """Префикс AS: сколько сессий и коллекторов его видят."""
     prefix, peers, collectors = row
-    return OriginPrefixOut(prefix=prefix, peers_seen=peers, collectors_seen=collectors)
+    return OriginPrefixOut(
+        prefix=prefix,
+        peers_seen=peers,
+        collectors_seen=collectors,
+        source_set=_routing_set(named=False),
+    )
+
+
+def _routing_set(*, named: bool) -> list[str]:
+    """``source_set`` значений RIB-вида; ``named`` — в объекте есть имя или страна из iptoasn."""
+    return source_set(ROUTING_SOURCES | {SourceId.IPTOASN} if named else ROUTING_SOURCES)
 
 
 def address_card(
@@ -135,6 +153,8 @@ def address_card(
             note="geo_ip_not_verified",
         )
         used.add(SourceId.DBIP_LITE)
+    if ixp:
+        used.add(SourceId.IXF)
     card = AddressCard(
         query=query,
         matched_prefix=match.prefix if match else None,
@@ -145,6 +165,7 @@ def address_card(
                 name=None if names_reason else o.name,
                 name_reason_code=names_reason if o.name else None,
                 peers_seen=o.n_peers,
+                source_set=_routing_set(named=bool(o.name) and not names_reason),
             )
             for o in origins
         ],
@@ -165,9 +186,8 @@ def address_card(
             if ixp
             else None
         ),
+        source_set=source_set(used),
     )
-    if ixp:
-        used.add(SourceId.IXF)
     return card, used
 
 

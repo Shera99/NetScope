@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from netscope.app.api.schemas.lineage import SourceSet
+
 
 class SearchPosition(BaseModel):
     """Координаты: объект, а не массив, чтобы не путать порядок (07 §3.1)."""
@@ -39,6 +41,7 @@ class SearchResultOut(BaseModel):
         ),
         examples=[{"lon": 37.61556, "lat": 55.75222}],
     )
+    source_set: SourceSet
 
 
 class SearchResults(BaseModel):

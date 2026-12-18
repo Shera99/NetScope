@@ -95,7 +95,7 @@ async def get_route_set(
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
     async with route_slots(request):
-        result = await route_set(conn, a, b)
+        result = await route_set(conn, a, b, withheld)
     data, used = present.route_set(result, a, b, withheld)
     return Envelope[RouteSet](
         data=data,
@@ -147,7 +147,7 @@ async def get_route(
     if (hit := public_get(request, response, etag, ROUTES_CDN_MAX_AGE)) is not None:
         return hit
     async with route_slots(request):
-        found = await route_by_id(conn, route_id)
+        found = await route_by_id(conn, route_id, withheld)
     route, used = present.single_route(found.result, found.variant, found.a, found.b, withheld)
     meta = present.route_meta(
         request, found.result, used, superseded_route_id=found.superseded_route_id

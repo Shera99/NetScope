@@ -186,6 +186,7 @@ curl -s 'http://127.0.0.1:8000/v1/routes?a=AS17117&b=8.8.8.8'
   - `representativeness` (уровень S0–S4 и потолок);
   - `route_id` — `r1.<base64url(запрос)>.<release_id>`.
 - `meta` — `request_id` (и заголовок `X-Request-ID`), `dataset_version`, `policy_epoch`, `data_as_of` по источникам, `sources[]` и `attribution[]`. Атрибуцию нужно показывать рядом с данными.
+- `source_set` — у объектов со значениями из нескольких наборов (путь и его узлы, подстановка, карточки, метрики сравнения, результат поиска): из каких наборов данных они получены; идентификаторы — как в `/v1/sources`.
 - Списки (`/v1/sources`, `/v1/asns/{asn}/neighbors`, `/prefixes`) — по 07 §3.3: `data` — массив, `meta.page = {limit, has_more}`, следующая страница — `links.next` с курсором.
 
 Ошибки — RFC 9457, `application/problem+json`:

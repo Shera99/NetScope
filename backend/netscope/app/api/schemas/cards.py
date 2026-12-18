@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from netscope.app.api.errors import ReasonCode
+from netscope.app.api.schemas.lineage import SourceSet
 from netscope.app.api.schemas.routes import WithheldReason
 
 
@@ -84,6 +85,7 @@ class AsCard(BaseModel):
     rel_type: str | None = Field(
         description="Тип отношения — Phase 2 (C-03); в MVP всегда null.", examples=[None]
     )
+    source_set: SourceSet
     name_reason_code: WithheldReason | None = Field(
         default=None,
         description="`SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.",
@@ -114,6 +116,7 @@ class NeighborOut(BaseModel):
         examples=[True],
     )
     seen_at_peers: int = Field(description="Сессий, видевших ребро.", examples=[222])
+    source_set: SourceSet
     name_reason_code: WithheldReason | None = Field(
         default=None,
         description="`SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.",
@@ -127,6 +130,7 @@ class OriginPrefixOut(BaseModel):
     prefix: str = Field(description="Префикс.", examples=["2.58.4.0/22"])
     peers_seen: int = Field(description="Сессий набора путей видят префикс.", examples=[40])
     collectors_seen: int = Field(description="Коллекторов видят префикс.", examples=[10])
+    source_set: SourceSet
 
 
 class OriginOut(BaseModel):
@@ -135,6 +139,7 @@ class OriginOut(BaseModel):
     asn: int = Field(description="Номер AS.", examples=[15169])
     name: str | None = Field(description="Имя AS (iptoasn).", examples=["GOOGLE - Google LLC"])
     peers_seen: int = Field(description="Сессий видят префикс с этим origin.", examples=[40])
+    source_set: SourceSet
     name_reason_code: WithheldReason | None = Field(
         default=None,
         description="`SOURCE_NOT_DISPLAYABLE` — имя не отдано: разрешение iptoasn отозвано.",
@@ -208,6 +213,7 @@ class AddressCard(BaseModel):
     ixp: IxpRef | None = Field(
         description="IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP."
     )
+    source_set: SourceSet
     geo_reason_code: WithheldReason | None = Field(
         default=None,
         description="`SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.",

@@ -19,7 +19,7 @@ from netscope.app.api.deps import DbConn, Withheld
 from netscope.app.api.envelope import Envelope, Links, PageInfo, build_meta
 from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
-from netscope.app.api.policy import ROUTING_SOURCES, policy_token
+from netscope.app.api.policy import ROUTING_SOURCES, policy_token, sources_of
 from netscope.app.api.presenters import cards as present
 from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
 from netscope.common.db import AsyncConn
@@ -80,12 +80,13 @@ async def get_as_card(
     if profile is None:
         raise ApiError(404, TransportCode.NOT_FOUND, "AS not observed", f"AS{asn} is not observed.")
     release = await current_release(conn)
+    card = present.as_card(profile, withheld)
     return Envelope[AsCard](
-        data=present.as_card(profile, withheld),
+        data=card,
         meta=build_meta(
             request,
             release=release,
-            used=(SourceId.IPTOASN, *ROUTING_SOURCES),
+            used=sources_of(card.source_set),
             withheld=withheld,
         ),
         links=Links(self_=request.url.path),
@@ -123,12 +124,13 @@ async def get_as_neighbors(
     rows = await as_neighbors(conn, asn, limit + 1, offset)
     has_more, rows = len(rows) > limit, rows[:limit]
     release = await current_release(conn)
+    data = [present.neighbor_out(n, withheld) for n in present.routing_rows(rows, withheld)]
     return Envelope[list[NeighborOut]](
-        data=[present.neighbor_out(n, withheld) for n in present.routing_rows(rows, withheld)],
+        data=data,
         meta=build_meta(
             request,
             release=release,
-            used=(SourceId.IPTOASN, *ROUTING_SOURCES),
+            used=ROUTING_SOURCES | sources_of(*(n.source_set for n in data)),
             page=PageInfo(limit=limit, has_more=has_more),
             withheld=withheld,
         ),

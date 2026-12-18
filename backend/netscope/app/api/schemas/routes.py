@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from netscope.app.api.errors import ReasonCode
+from netscope.app.api.schemas.lineage import SourceSet
 
 LevelLabel = Literal["high", "medium", "low", "speculative"]
 SLevel = Literal["S0", "S1", "S2", "S3", "S4"]
@@ -54,6 +55,7 @@ class SubstitutionOut(BaseModel):
         ),
         examples=["path_from_vantage_not_from_a"],
     )
+    source_set: SourceSet
 
 
 class EndpointPlace(BaseModel):
@@ -147,6 +149,7 @@ class PathNode(BaseModel):
     note: Literal["geo_ip_not_verified"] | None = Field(
         description="Подпись «по geo-IP, не проверено».", examples=[None]
     )
+    source_set: SourceSet
     name_reason_code: WithheldReason | None = Field(
         default=None,
         description="`SOURCE_NOT_DISPLAYABLE` — имя и страна регистрации не отданы (iptoasn).",
@@ -177,6 +180,7 @@ class PathOut(BaseModel):
 
     nodes: list[PathNode] = Field(description="Узлы от A (или точки наблюдения) к origin B.")
     segments: list[PathSegment] = Field(description="Сегменты между узлами.")
+    source_set: SourceSet
 
 
 class Provenance(BaseModel):

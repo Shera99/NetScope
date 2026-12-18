@@ -120,6 +120,8 @@ class PathVariant:
     poisoning_suspect: bool = False
     prepending_removed: bool = False
     peers: tuple[tuple[str, int], ...] = ()  # (коллектор, ASN сессии), видевшие этот путь
+    # Справочники, по которым путь выбран (S3: страна A и сессий) — тоже предки значения.
+    selected_by: frozenset[SourceId] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

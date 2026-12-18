@@ -115,6 +115,7 @@ class CompareOutcome:
     compared: CompareResult
     superseded: dict[str, str]  # текущий route_id → запрошенный
     sources: frozenset[SourceId]
+    route_sources: dict[str, frozenset[SourceId]]  # route_id → предки его метрик
     data_as_of: dict[str, datetime]
     release_id: int | None
 
@@ -131,9 +132,14 @@ async def find_logical_route(
 
 
 async def find_logical_routes(
-    conn: AsyncConn, pairs: Sequence[tuple[str, str]], now: datetime | None = None
+    conn: AsyncConn,
+    pairs: Sequence[tuple[str, str]],
+    now: datetime | None = None,
+    withheld: frozenset[SourceId] = frozenset(),
 ) -> list[RouteResult]:
     """Логические пути для нескольких пар A→B на одной закреплённой версии RIB-вида.
+
+    ``withheld`` — отозванные наборы: в выборе пути (S3) они не участвуют.
 
     Raises:
         DataRebuildingError: опубликованной версии RIB-вида нет.
@@ -141,22 +147,26 @@ async def find_logical_routes(
     rib = await pin_rib(conn)
     geo = GeoReader(conn)
     moment = now or datetime.now(UTC)
-    results = [await logical_route(rib, geo, a, b, moment) for a, b in pairs]
+    results = [await logical_route(rib, geo, a, b, moment, withheld) for a, b in pairs]
     labels = await published_labels(conn, REFERENCE_SOURCES)
     return [replace(r, reference_versions=labels) for r in results]
 
 
-async def route_set(conn: AsyncConn, a: str, b: str) -> RouteResult:
+async def route_set(
+    conn: AsyncConn, a: str, b: str, withheld: frozenset[SourceId] = frozenset()
+) -> RouteResult:
     """RouteSet пары A→B (07 §11.7): все варианты пути или причина недоступности.
 
     Raises:
         EndpointUnresolvedError: точка не разрешается — это ошибка запроса, а не элемент.
         DataRebuildingError: опубликованной версии RIB-вида нет.
     """
-    return _checked(await find_logical_routes(conn, [(a, b)]))[0]
+    return _checked(await find_logical_routes(conn, [(a, b)], withheld=withheld))[0]
 
 
-async def route_by_id(conn: AsyncConn, route_id: str) -> RouteHit:
+async def route_by_id(
+    conn: AsyncConn, route_id: str, withheld: frozenset[SourceId] = frozenset()
+) -> RouteHit:
     """Один маршрут по ``route_id`` (07 §11.8): пересчёт на текущем выпуске.
 
     Raises:
@@ -164,11 +174,13 @@ async def route_by_id(conn: AsyncConn, route_id: str) -> RouteHit:
         EndpointUnresolvedError, DataRebuildingError: как у ``route_set``.
     """
     spec = _parse(route_id)
-    result = await route_set(conn, spec.a, spec.b)
+    result = await route_set(conn, spec.a, spec.b, withheld)
     return _pick(result, spec.a, spec.b, spec.element, route_id)
 
 
-async def compare(conn: AsyncConn, refs: Sequence[RouteRef]) -> CompareOutcome:
+async def compare(
+    conn: AsyncConn, refs: Sequence[RouteRef], withheld: frozenset[SourceId] = frozenset()
+) -> CompareOutcome:
     """Сравнение 2–8 маршрутов на уровне AS (07 §11.9) на одной версии RIB-вида.
 
     Raises:
@@ -181,7 +193,8 @@ async def compare(conn: AsyncConn, refs: Sequence[RouteRef]) -> CompareOutcome:
     """
     wanted = [_wanted(ref) for ref in refs]
     pairs = list(dict.fromkeys((a, b) for a, b, _e, _id, _p in wanted))
-    results = dict(zip(pairs, _checked(await find_logical_routes(conn, pairs)), strict=True))
+    found = _checked(await find_logical_routes(conn, pairs, withheld=withheld))
+    results = dict(zip(pairs, found, strict=True))
     hits: list[RouteHit] = []
     for a, b, element, requested, pointer in wanted:
         result = results[(a, b)]
@@ -191,15 +204,15 @@ async def compare(conn: AsyncConn, refs: Sequence[RouteRef]) -> CompareOutcome:
         if any(h.route_id == hit.route_id for h in hits):
             raise DuplicateRouteError(pointer)
         hits.append(hit)
-    sources: set[SourceId] = set()
+    route_sources: dict[str, frozenset[SourceId]] = {}
     as_of: dict[str, datetime] = {}
     for hit in hits:
         used = variant_sources(hit.variant)
-        sources |= used
         for source, moment in source_data_as_of(hit.result, used).items():
             as_of[source] = min(as_of.get(source, moment), moment)
         if hit.result.source_position and hit.result.destination_position:
-            sources.add(SourceId.DBIP_LITE)
+            used.add(SourceId.DBIP_LITE)  # нижняя граница RTT — по местам концов
+        route_sources[hit.route_id] = frozenset(used)
     compared = compare_routes(
         [
             CompareInput(
@@ -216,15 +229,17 @@ async def compare(conn: AsyncConn, refs: Sequence[RouteRef]) -> CompareOutcome:
     return CompareOutcome(
         compared=compared,
         superseded={h.route_id: h.superseded_route_id for h in hits if h.superseded_route_id},
-        sources=frozenset(sources),
+        sources=frozenset().union(*route_sources.values()),
+        route_sources=route_sources,
         data_as_of=as_of,
         release_id=hits[-1].result.release_id if hits else None,
     )
 
 
 def variant_sources(variant: PathVariant) -> set[SourceId]:
-    """Источники наблюдений варианта: архивы коллекторов его сессий (RIS, RouteViews)."""
-    return {get_collector(collector).source for collector, _peer in variant.peers}
+    """Внешние предки варианта: архивы его сессий (RIS, RouteViews) и справочники выбора (S3)."""
+    archives = {get_collector(collector).source for collector, _peer in variant.peers}
+    return archives | variant.selected_by
 
 
 def source_data_as_of(result: RouteResult, sources: set[SourceId]) -> dict[str, datetime]:

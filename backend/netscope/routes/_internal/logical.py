@@ -32,6 +32,7 @@ from netscope.routes._internal.models import (
     SubstitutionLevel,
 )
 from netscope.routing.public import AsInfo, PathFlag, PathLookup, PeerPath
+from netscope.sources.public import SourceId
 
 # Не больше линий, чем рисует desktop (D-18); остальные варианты отбрасываются с пометкой.
 MAX_VARIANTS = 8
@@ -68,14 +69,22 @@ class GeoView(Protocol):
 
 
 async def logical_route(
-    rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
+    rib: RibView,
+    geo: GeoView,
+    source: str,
+    destination: str,
+    now: datetime,
+    withheld: frozenset[SourceId] = frozenset(),
 ) -> RouteResult:
     """Логический путь A→B (08 §7.2) с данными для API: выпуск, origin B, позиции концов.
 
     Позиция конечной точки — только для IP: город DB-IP Lite, «по geo-IP, не проверено»
     (S5-66); у ASN и префикса позиции нет (FR-6; префикс одного города — позже).
+
+    ``withheld`` — отозванные наборы: подстановка по ним не выбирается (ADF §3.5 — расчёт
+    только на допустимых источниках), S3 без DB-IP пропускается.
     """
-    result = await _logical_route(rib, geo, source, destination, now)
+    result = await _logical_route(rib, geo, source, destination, now, withheld)
     origins = {v.as_chain[-1] for v in result.variants}
     moas = result.confidence is not None and any(
         b.code == "DST_PREFIX_MOAS" for b in result.confidence.basis
@@ -102,7 +111,12 @@ async def _position(geo: GeoView, endpoint: Endpoint | None) -> GeoPoint | None:
 
 
 async def _logical_route(
-    rib: RibView, geo: GeoView, source: str, destination: str, now: datetime
+    rib: RibView,
+    geo: GeoView,
+    source: str,
+    destination: str,
+    now: datetime,
+    withheld: frozenset[SourceId],
 ) -> RouteResult:
     """Лестница подстановки S0–S4 по закреплённой версии RIB-вида (``logical_route``, 08 §7.2)."""
     try:
@@ -124,7 +138,11 @@ async def _logical_route(
     a = src.asn
 
     if a in origins_b:  # A и B в одной AS: межсетевого пути нет
-        variant = PathVariant(as_chain=(a,), prefix=pfx_b, support=0, vantages=())
+        # Путь не наблюдался (support = 0), но origin префикса известен от этих сессий.
+        seen = {(p.collector, p.peer_asn) for p in rows if p.prefix == pfx_b and p.asns[-1] == a}
+        variant = PathVariant(
+            as_chain=(a,), prefix=pfx_b, support=0, vantages=(), peers=tuple(sorted(seen))
+        )
         return await _ready(
             rib,
             src,
@@ -202,12 +220,17 @@ async def _logical_route(
                 extra=[BasisItem("CAVEAT_HOT_POTATO", "info")],
             )
 
-    country_a = await _country_of_source(rib, geo, src)
-    if country_a:  # S3: пути сессий той же страны (страна сессии — по гео её IP, FR-6)
+    country_a, country_source = await _country_of_source(rib, geo, src, withheld)
+    # S3: пути сессий той же страны (страна сессии — по гео её IP, FR-6).
+    if country_a and country_source:
         peer_cc = await geo.countries({p.peer_ip for p in rows})
         near = [(p, _dedup(p.asns)) for p in rows if peer_cc.get(p.peer_ip) == country_a]
         if near:
-            s3_variants = _variants(near)[:NEAREST_PEER_K]
+            # Предки выбора: страна сессий — всегда DB-IP, страна A — DB-IP или iptoasn.
+            selected_by = frozenset({SourceId.DBIP_LITE, country_source})
+            s3_variants = [
+                replace(v, selected_by=selected_by) for v in _variants(near)[:NEAREST_PEER_K]
+            ]
             shown = {v.as_chain for v in s3_variants}
             via = tuple(sorted({p.peer_asn for p, chain in near if chain in shown}))
             banner = (
@@ -256,16 +279,24 @@ async def _logical_route(
     )
 
 
-async def _country_of_source(rib: RibView, geo: GeoView, src: Endpoint) -> str | None:
-    """Страна точки A для S3: гео её IP по DB-IP, иначе страна регистрации AS (справочно)."""
+async def _country_of_source(
+    rib: RibView, geo: GeoView, src: Endpoint, withheld: frozenset[SourceId]
+) -> tuple[str | None, SourceId | None]:
+    """Страна точки A для S3 и её источник: гео IP (DB-IP), иначе регистрация AS (iptoasn).
+
+    Страна сессий — только DB-IP, поэтому без него S3 невозможна; отозванный iptoasn лишь
+    убирает запасной вариант.
+    """
+    if SourceId.DBIP_LITE in withheld:
+        return None, None
     if src.address:
         country = (await geo.countries([src.address])).get(src.address)
         if country:
-            return country
-    if src.asn is None:
-        return None
+            return country, SourceId.DBIP_LITE
+    if src.asn is None or SourceId.IPTOASN in withheld:
+        return None, None
     info = (await rib.as_registry([src.asn])).get(src.asn)
-    return info.registration_cc if info else None
+    return (info.registration_cc, SourceId.IPTOASN) if info else (None, None)
 
 
 def common_tail(chains: list[tuple[int, ...]], theta: float) -> tuple[tuple[int, ...], int]:

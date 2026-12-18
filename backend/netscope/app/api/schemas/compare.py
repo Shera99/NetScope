@@ -16,6 +16,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.config import JsonDict
 
+from netscope.app.api.schemas.lineage import SourceSet
+
 AlignOpName = Literal["match", "gap_a", "gap_b"]
 ProjectionMethod = Literal[
     "as_chain_dedup", "as_sequence", "ixp_label_sequence", "city_elements_mvp"
@@ -167,6 +169,7 @@ class CompareMetricsOut(BaseModel):
     reached_share_reason_code: NotApplicable | None = Field(
         description="Почему reached_share нет.", examples=["KIND_NOT_APPLICABLE"]
     )
+    source_set: SourceSet
 
 
 class SharedPartialOut(BaseModel):
@@ -289,6 +292,7 @@ _EXAMPLE: JsonDict = {
     "similarity": {"jaccard": 0.6, "lcs": 0.75},
     "observed_window": {"from": "2026-12-15T16:00:00Z", "to": "2026-12-15T16:00:00Z"},
     "warnings": [],
+    "source_set": ["ripe_ris", "routeviews"],
 }
 
 
@@ -315,3 +319,4 @@ class CompareData(BaseModel):
     warnings: list[CompareWarningOut] = Field(
         description="Предупреждения (TIME_WINDOW_MISMATCH); сравнение при них продолжается."
     )
+    source_set: SourceSet

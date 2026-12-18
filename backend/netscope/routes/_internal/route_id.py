@@ -84,7 +84,12 @@ def parse_route_id(raw: str) -> RouteSpec:
 
 
 def element_key(level: SubstitutionLevel, variant: PathVariant) -> str:
-    """Ключ элемента в ``route_id``: peer, upstream-кандидат U (S2) или общий хвост (S4)."""
+    """Ключ элемента в ``route_id``: peer, upstream-кандидат U (S2) или общий хвост (S4).
+
+    A и B в одной AS (``support = 0``) — ``s``: пути нет, ``peers`` там лишь видели префикс.
+    """
+    if variant.support == 0:
+        return "s"
     peer = f"p:{variant.peers[0][0]}:{variant.peers[0][1]}" if variant.peers else ""
     if variant.attachment is not None:
         return f"u:{variant.attachment[1]}:{peer}"

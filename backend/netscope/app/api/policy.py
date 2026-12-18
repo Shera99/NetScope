@@ -23,6 +23,7 @@
 вызываются из презентеров, и протаскивать его через все сигнатуры не нужно.
 """
 
+from collections.abc import Iterable
 from contextvars import ContextVar
 from typing import Literal
 
@@ -79,6 +80,16 @@ def require_displayable(
         # 07 §8.2: 404 по причине лицензии обязательно пишется в audit.
         note_withheld("not_found", blocked)
         raise ApiError(404, TransportCode.NOT_FOUND, "Not found")
+
+
+def source_set(sources: Iterable[SourceId]) -> list[str]:
+    """Поле ``source_set`` ответа: идентификаторы наборов-предков по алфавиту (07 §8.1)."""
+    return sorted({s.value for s in sources})
+
+
+def sources_of(*source_sets: list[str]) -> set[SourceId]:
+    """Наборы из полей ``source_set`` — для ``meta.sources`` и атрибуции (07 §8.3)."""
+    return {SourceId(value) for values in source_sets for value in values}
 
 
 def policy_token(withheld: frozenset[SourceId]) -> str:

@@ -335,6 +335,16 @@ export interface components {
             /** @description IXP, чей LAN-префикс покрывает IP (экспорты IX-F allowlist); только для IP. */
             ixp: components["schemas"]["IxpRef"] | null;
             /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
+            /**
              * Geo Reason Code
              * @description `SOURCE_NOT_DISPLAYABLE` — место не отдано: разрешение DB-IP отозвано.
              * @example null
@@ -449,6 +459,16 @@ export interface components {
              * @example null
              */
             rel_type: string | null;
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
             /**
              * Name Reason Code
              * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.
@@ -596,6 +616,10 @@ export interface components {
          *         "jaccard": 0.6,
          *         "lcs": 0.75
          *       },
+         *       "source_set": [
+         *         "ripe_ris",
+         *         "routeviews"
+         *       ],
          *       "warnings": []
          *     }
          */
@@ -640,6 +664,16 @@ export interface components {
              * @description Предупреждения (TIME_WINDOW_MISMATCH); сравнение при них продолжается.
              */
             warnings: components["schemas"]["CompareWarningOut"][];
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * CompareMetricsOut
@@ -696,6 +730,16 @@ export interface components {
              * @example KIND_NOT_APPLICABLE
              */
             reached_share_reason_code: "KIND_NOT_APPLICABLE" | null;
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * CompareRequest
@@ -1594,6 +1638,16 @@ export interface components {
              */
             seen_at_peers: number;
             /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
+            /**
              * Name Reason Code
              * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна не отданы: iptoasn отозван.
              * @example null
@@ -1696,6 +1750,16 @@ export interface components {
              */
             peers_seen: number;
             /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
+            /**
              * Name Reason Code
              * @description `SOURCE_NOT_DISPLAYABLE` — имя не отдано: разрешение iptoasn отозвано.
              * @example null
@@ -1725,6 +1789,16 @@ export interface components {
              * @example 10
              */
             collectors_seen: number;
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * PageInfo
@@ -1833,6 +1907,16 @@ export interface components {
              */
             note: "geo_ip_not_verified" | null;
             /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
+            /**
              * Name Reason Code
              * @description `SOURCE_NOT_DISPLAYABLE` — имя и страна регистрации не отданы (iptoasn).
              * @example null
@@ -1860,6 +1944,16 @@ export interface components {
              * @description Сегменты между узлами.
              */
             segments: components["schemas"]["PathSegment"][];
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * PathSegment
@@ -2343,6 +2437,16 @@ export interface components {
              *     }
              */
             pos?: components["schemas"]["SearchPosition"] | null;
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * SearchResults
@@ -2628,6 +2732,16 @@ export interface components {
              * @example path_from_vantage_not_from_a
              */
             banner: ("path_from_vantage_not_from_a" | "common_tail_only") | null;
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
         };
         /**
          * TransportCode
