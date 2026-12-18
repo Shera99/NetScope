@@ -12,15 +12,22 @@ tiles_app = typer.Typer(
 
 
 @tiles_app.command("publish")
-def publish() -> None:
+def publish(
+    drop_old: bool = typer.Option(
+        False, "--drop-old", help="Удалить файлы прежних версий сразу (отзыв источника)."
+    ),
+) -> None:
     """Собирает классы PMTiles из загруженных входов и публикует манифест слоёв.
 
     Повтор безопасен: без изменений новая версия манифеста не создаётся. Файлы прежних
-    версий удаляются через 7 суток (D-08).
+    версий удаляются через 7 суток (D-08), у отозванного источника — сразу.
     """
     settings = get_settings()
     report = publish_manifest(
-        psycopg_conninfo(settings), settings.tiles_dir, settings.tiles_url_prefix
+        psycopg_conninfo(settings),
+        settings.tiles_dir,
+        settings.tiles_url_prefix,
+        drop_old=drop_old,
     )
     state = "опубликована" if report.changed else "без изменений"
     typer.echo(f"Манифест v{report.manifest_version}: {state}")

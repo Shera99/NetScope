@@ -4,8 +4,10 @@
 попадает: сообщаем только вид сбоя, а лог запросов httpx (там URL целиком) выключен.
 """
 
+import json
 import logging
 from enum import StrEnum
+from typing import Any
 
 import httpx
 
@@ -52,3 +54,16 @@ async def http_status(url: str, transport: httpx.AsyncBaseTransport | None = Non
             return (await client.get(url)).status_code
         except (httpx.HTTPError, httpx.InvalidURL):
             return None
+
+
+async def fetch_json(
+    url: str, transport: httpx.AsyncBaseTransport | None = None
+) -> dict[str, Any] | None:
+    """Объект JSON по адресу; ``None`` — ответа нет, код не 2xx или это не объект JSON."""
+    async with httpx.AsyncClient(timeout=_TIMEOUT_S, transport=transport) as client:
+        try:
+            response = (await client.get(url)).raise_for_status()
+            body = json.loads(response.content)
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+            return None
+    return body if isinstance(body, dict) else None

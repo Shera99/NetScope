@@ -1,7 +1,7 @@
 # Продакшен-окружение NetScope (шаг 2, 17 §4): один сервер, Docker Compose, Cloudflare Tunnel.
 # Входящих портов нет: снаружи трафик приходит только через cloudflared → web (nginx), nginx
 # отдаёт SPA и проксирует /v1 на api. Тайлы — R2 за CDN на поддомене (решение владельца
-# 2026-12-17), здесь их нет.
+# 2026-12-17): выгружает их сервис tiles-sync, сервер их не раздаёт.
 #
 # Запуск: docker compose -f compose.prod.yaml --env-file .env.prod up -d
 # Переменные — .env.prod.example. Локальная проверка без Tunnel — make prod-up (порт web
@@ -102,6 +102,36 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Выгрузка тайлов в R2 и очистка CDN (D-08, docs/runbooks/tiles.md): повторяет каталог,
+  # который публикует воркер. TILES_BUCKET пуст — выгрузки нет (локальная проверка).
+  tiles-sync:
+    build:
+      context: .
+      dockerfile: docker/tiles-sync/Dockerfile
+    image: ${TILES_SYNC_IMAGE:-netscope/tiles-sync:local}
+    restart: unless-stopped
+    environment:
+      TILES_REMOTE: ${TILES_BUCKET:+r2:${TILES_BUCKET}/tiles}
+      TILES_ORIGIN: ${TILES_ORIGIN:-}
+      APP_ORIGIN: ${APP_ORIGIN:?задайте APP_ORIGIN}
+      CF_ZONE_ID: ${CF_ZONE_ID:-}
+      CF_PURGE_TOKEN: ${CF_PURGE_TOKEN:-}
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ENDPOINT: ${R2_ENDPOINT:-}
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${R2_TILES_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${R2_TILES_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+    volumes:
+      - data:/app/data:ro
+      - tiles-sync-state:/state
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
   # Бэкап БД (решение владельца 2026-12-17, 17 §4): pg_dump раз в сутки в BACKUP_AT UTC без
   # данных UNLOGGED (RIB-вид пересобирается), шифрование age, выгрузка в R2, хранение 14 сут.
   # Восстановление — docs/runbooks/restore.md (netscope-db restore).
@@ -170,6 +200,7 @@ services:
     logging: *logging
 
 volumes:
+  tiles-sync-state:
   pgdata:
   data:
   backup-work:

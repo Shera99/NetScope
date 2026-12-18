@@ -159,6 +159,32 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
 
 
 @pytest.mark.integration
+def test_withdrawn_class_is_removed_at_once(migrated_db: str, tmp_path: Path) -> None:
+    """Отзыв источника: файл класса удаляется сразу, а не через 7 суток (D-29, ≤ 4 ч)."""
+    _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
+    publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'protomaps_basemap'"
+        )
+    report = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1))
+    assert report.removed_files == ("base-20261216-z3.pmtiles",)
+
+
+@pytest.mark.integration
+def test_drop_old_removes_previous_versions(migrated_db: str, tmp_path: Path) -> None:
+    """``drop_old``: прежние версии удаляются сразу, текущая остаётся (снят один поставщик)."""
+    _basemap(migrated_db, tmp_path, "20261201-z3", T0 - timedelta(days=16))
+    publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
+    report = publish_manifest(
+        migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1), drop_old=True
+    )
+    assert report.removed_files == ("base-20261201-z3.pmtiles", "manifest/1.json")
+    assert [p.name for p in public_dir(tmp_path).glob("*.pmtiles")] == ["base-20261216-z3.pmtiles"]
+
+
+@pytest.mark.integration
 def test_open_class_is_built_from_catalog(migrated_db: str, tmp_path: Path) -> None:
     """Класс open собирается Tippecanoe из городов каталога; версия — GeoNames и ревизия."""
     replace_geonames(migrated_db, COUNTRIES, CITIES, "geonames@2026-12-16", T0 - timedelta(days=1))

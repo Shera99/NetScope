@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://netscope.example"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range", "If-Match", "If-None-Match"],
+    "ExposeHeaders": ["ETag", "Content-Range", "Content-Length"],
+    "MaxAgeSeconds": 3600
+  }
+]

@@ -49,7 +49,7 @@ async def _run(name: str, settings: Settings, now: datetime) -> Report:
                     conn, api_url, settings.data_dir, settings.monitor_min_free_pct, now
                 )
             else:
-                problems = await checks.data_problems(conn, api_url, now)
+                problems = await checks.data_problems(conn, api_url, now, settings.tiles_url_prefix)
     except (psycopg.Error, TimeoutError, OSError) as exc:
         # Только вид ошибки: в тексте psycopg бывают адрес и имя пользователя БД.
         problems = [f"проверка не выполнена: {type(exc).__name__}"]

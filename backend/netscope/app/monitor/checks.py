@@ -16,9 +16,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from netscope.common.db import AsyncConn, fetch_all, fetch_one
-from netscope.integrations.public import http_status
+from netscope.integrations.public import fetch_json, http_status
 from netscope.routing.public import current_release
 from netscope.sources.public import SourceId, SourceState, source_catalog
+from netscope.tiles.public import MANIFEST_FILE, current_manifest
 
 # Наборы, которые обязаны обновляться; порог — ``stale_after`` реестра. Не входят: RIS и
 # RouteViews (входы RIB-вида и топологии), iptoasn (источник сам не обновляется неделями),
@@ -147,8 +148,27 @@ async def server_problems(
     return problems
 
 
-async def data_problems(conn: AsyncConn, api_url: str, now: datetime) -> list[str]:
-    """Группа ``data``: RIB-вид на месте, маршрут считается, наборы свежие, загрузки идут."""
+async def tile_problems(conn: AsyncConn, tiles_url: str) -> list[str]:
+    """На сайте тот же манифест тайлов, что опубликован в БД (выгрузка в R2 не отстала).
+
+    Локальная раздача (префикс без ``https://``) не проверяется: выгрузки нет.
+    """
+    if not tiles_url.startswith("https://"):
+        return []
+    published = await current_manifest(conn)
+    if published is None:
+        return ["манифест тайлов не опубликован"]
+    shown = await fetch_json(f"{tiles_url.rstrip('/')}/{MANIFEST_FILE}")
+    if shown is None:
+        return ["тайлы на сайте недоступны"]
+    want, got = published.get("manifest_version"), shown.get("manifest_version")
+    return [] if got == want else [f"тайлы на сайте: манифест v{got}, опубликован v{want}"]
+
+
+async def data_problems(
+    conn: AsyncConn, api_url: str, now: datetime, tiles_url: str = ""
+) -> list[str]:
+    """Группа ``data``: RIB-вид, расчёт маршрута, свежесть наборов, загрузки, тайлы на сайте."""
     problems = []
     if await current_release(conn) is None:
         problems.append("RIB-вида нет: данные пересобираются")
@@ -160,4 +180,5 @@ async def data_problems(conn: AsyncConn, api_url: str, now: datetime) -> list[st
     finished = [LastJob(*row) for row in await fetch_all(conn, _LAST_FINISHED)]
     pending = [PendingJob(*row) for row in await fetch_all(conn, _PENDING, (now,))]
     problems += job_problems(finished, pending, now)
+    problems += await tile_problems(conn, tiles_url)
     return problems

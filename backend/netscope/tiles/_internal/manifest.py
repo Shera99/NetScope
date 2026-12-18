@@ -10,7 +10,9 @@
    новая — ``published``;
 4. после фиксации — ``manifest/<N>.json`` и атомарная замена ``current.json``;
 5. файлы версий, срок которых истёк и на которые не ссылается ни один живой манифест,
-   удаляются.
+   удаляются. Класс отозванного источника не ждёт 7 суток: его файлы удаляются сразу
+   (снятие тайлов ≤ 4 ч, D-29), а ``drop_old`` убирает все прежние версии — для снятия
+   одного поставщика внутри класса. В R2 удаление повторяет ``docker/tiles-sync``.
 
 ``current.json`` всегда переписывается из опубликованной записи БД: если процесс упал
 между фиксацией и записью файла, следующий запуск восстановит указатель.
@@ -76,7 +78,12 @@ class PublishReport:
 
 
 def publish_manifest(
-    conninfo: str, tiles_dir: Path, url_prefix: str, now: datetime | None = None
+    conninfo: str,
+    tiles_dir: Path,
+    url_prefix: str,
+    now: datetime | None = None,
+    *,
+    drop_old: bool = False,
 ) -> PublishReport:
     """Собирает классы, публикует манифест и чистит истёкшие версии (см. модуль)."""
     moment = now or datetime.now(UTC)
@@ -99,7 +106,14 @@ def publish_manifest(
                 changed = True
                 version, body = _insert_version(conn, layers, artifact_ids, moment)
         _write_files(public, version, body)
-        removed = _prune(conn, public, moment)
+        if drop_old:
+            conn.execute(
+                "UPDATE tiles.tile_manifest SET keep_until = %s "
+                "WHERE status = 'superseded' AND keep_until > %s",
+                (moment, moment),
+            )
+        denied = {x["class"] for x in layers if x.get("reason_code") == "SOURCE_NOT_DISPLAYABLE"}
+        removed = _prune(conn, public, moment, denied)
     return PublishReport(
         manifest_version=version,
         changed=changed,
@@ -240,8 +254,11 @@ def _atomic_write(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
-def _prune(conn: Connection[Any], public: Path, now: datetime) -> tuple[str, ...]:
-    """Удаляет файлы версий старше срока хранения, если на них не ссылается живой манифест."""
+def _prune(conn: Connection[Any], public: Path, now: datetime, denied: set[str]) -> tuple[str, ...]:
+    """Удаляет файлы версий старше срока хранения, если на них не ссылается живой манифест.
+
+    Файлы классов ``denied`` (источник отозван) удаляются, даже если манифест ещё живой.
+    """
     rows = conn.execute(
         "SELECT manifest_version, body, status = 'published' OR keep_until > %s "
         "FROM tiles.tile_manifest WHERE status <> 'withdrawn'",
@@ -252,7 +269,9 @@ def _prune(conn: Connection[Any], public: Path, now: datetime) -> tuple[str, ...
     for version, body, alive in rows:
         if alive:
             alive_files.update(
-                Path(layer["url"]).name for layer in body.get("layers", []) if layer.get("url")
+                Path(layer["url"]).name
+                for layer in body.get("layers", [])
+                if layer.get("url") and layer["class"] not in denied
             )
         else:
             expired_versions.append(int(version))

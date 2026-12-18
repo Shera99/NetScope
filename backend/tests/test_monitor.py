@@ -12,7 +12,7 @@ from pydantic import PostgresDsn, SecretStr
 from netscope.app.monitor import checks, runner
 from netscope.app.monitor.checks import LastJob, PendingJob
 from netscope.common.config import Settings
-from netscope.integrations.public import PingKind, http_status, send_ping
+from netscope.integrations.public import PingKind, fetch_json, http_status, send_ping
 from netscope.sources.public import SOURCES, SourceId, SourceState
 
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
@@ -166,3 +166,43 @@ async def test_checks_read_queue(migrated_db: str, tmp_path: Path) -> None:
         "задача refresh_topology: ждёт 5.0 ч",
     ]
     assert server == ["api /readyz: нет ответа"]
+
+
+@pytest.mark.integration
+async def test_tiles_on_site_match_published(
+    migrated_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Манифест на сайте отстал или недоступен — проблема; локальный префикс не проверяется."""
+    shown: dict[str, int] | None = {"manifest_version": 1}
+
+    async def fake(url: str) -> dict[str, int] | None:
+        assert url == "https://tiles.example/tiles/current.json"
+        return shown
+
+    monkeypatch.setattr(checks, "fetch_json", fake)
+    url = "https://tiles.example/tiles"
+    async with await psycopg.AsyncConnection.connect(migrated_db, autocommit=True) as conn:
+        assert await checks.tile_problems(conn, "/tiles") == []
+        assert await checks.tile_problems(conn, url) == ["манифест тайлов не опубликован"]
+        await conn.execute(
+            "INSERT INTO tiles.tile_manifest (status, body, artifact_ids, published_at) "
+            "VALUES ('published', '{\"manifest_version\": 1}', '{}', now())"
+        )
+        assert await checks.tile_problems(conn, url) == []
+        shown = {"manifest_version": 0}
+        assert await checks.tile_problems(conn, url) == [
+            "тайлы на сайте: манифест v0, опубликован v1"
+        ]
+        shown = None
+        assert await checks.tile_problems(conn, url) == ["тайлы на сайте недоступны"]
+
+
+async def test_fetch_json_rejects_not_objects() -> None:
+    def reply(request: httpx.Request) -> httpx.Response:
+        bodies = {"/ok": '{"a": 1}', "/list": "[1]", "/html": "<html>"}
+        return httpx.Response(200, text=bodies[request.url.path])
+
+    transport = httpx.MockTransport(reply)
+    assert await fetch_json("https://x.example/ok", transport) == {"a": 1}
+    assert await fetch_json("https://x.example/list", transport) is None
+    assert await fetch_json("https://x.example/html", transport) is None

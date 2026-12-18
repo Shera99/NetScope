@@ -60,7 +60,7 @@ make api        # API на http://127.0.0.1:8000
 
 **Продакшен-образ** (шаг 2, 10 §5.1): `make image` собирает `netscope/app:local` — цель `prod` того же `docker/backend/Dockerfile`: venv и код внутри образа, без компилятора и uv, пользователь UID 10001, точка входа `netscope` (`api`, `worker --role ingest`, `migrate`). Только `linux/amd64` (у pybgpkit-parser есть лишь x86_64-wheel), на Mac сборка идёт через эмуляцию. `make image-smoke` проверяет образ на dev-БД: импорт доменных пакетов, `migrate`, `/healthz` и `/readyz`.
 
-**Продакшен-окружение** — `compose.prod.yaml` (один сервер, 17 §4): `db`, разовый `migrate`, `api`, `worker`, `web` (nginx: SPA и прокси `/v1` на `api`, один origin) и `cloudflared` (профиль `tunnel`). Входящих портов нет: снаружи — только Cloudflare Tunnel → `web:8080`. Тайлы раздаёт R2 за CDN на поддомене `TILES_ORIGIN`. Переменные — [.env.prod.example](.env.prod.example) (на сервере — `.env.prod`, не коммитится):
+**Продакшен-окружение** — `compose.prod.yaml` (один сервер, 17 §4): `db`, разовый `migrate`, `api`, `worker`, `web` (nginx: SPA и прокси `/v1` на `api`, один origin) и `cloudflared` (профиль `tunnel`). Входящих портов нет: снаружи — только Cloudflare Tunnel → `web:8080`. Тайлы раздаёт R2 за CDN на поддомене `TILES_ORIGIN`, выгружает их сервис `tiles-sync` ([docs/runbooks/tiles.md](docs/runbooks/tiles.md), проверка без аккаунтов — `make tiles-sync-test`). Переменные — [.env.prod.example](.env.prod.example) (на сервере — `.env.prod`, не коммитится):
 
 ```bash
 docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
@@ -138,6 +138,8 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_MONITOR_API_URL` | monitor | `http://127.0.0.1:8000` (в compose.prod — `http://api:8000`) | Где мониторинг проверяет `api` |
 | `NETSCOPE_MONITOR_INTERVAL_S` | monitor | `300` | Как часто выполнять проверки, секунды |
 | `NETSCOPE_MONITOR_MIN_FREE_PCT` | monitor | `15` | Свободного места на диске меньше, % — проблема |
+| `TILES_BUCKET`, `R2_TILES_ACCESS_KEY_ID`, `R2_TILES_SECRET_ACCESS_KEY` | tiles-sync | — | Бакет R2 тайлов и токен только на него; без бакета тайлы не выгружаются |
+| `CF_ZONE_ID`, `CF_PURGE_TOKEN` | tiles-sync | — | Очистка CDN после удаления файлов (право «Cache Purge») |
 | `OPERATOR_NAME`, `PRIVACY_EMAIL` | compose.prod | — | Кто отвечает за сайт и адрес для вопросов о данных: видны всем в `/privacy`, обязательны для сборки образа `web` |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 | `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
@@ -345,7 +347,7 @@ compose.yaml         dev-окружение
 compose.prod.yaml    продакшен-окружение (шаг 2)
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
-docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare, мониторинг
+docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare, мониторинг, тайлы в R2
 docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус
 scripts/             вспомогательные скрипты (проверка диаграмм)
 .claude/agents/      агенты Claude Code для разработки и исследований
