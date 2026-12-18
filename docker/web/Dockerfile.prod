@@ -10,6 +10,13 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --froze
 COPY web/ ./
 ARG VITE_TILES_ORIGIN=""
 ENV VITE_TILES_ORIGIN=${VITE_TILES_ORIGIN}
+# Оператор и адрес для вопросов о данных — в политике приватности (/privacy). Без них
+# публичная сборка не делается.
+ARG VITE_OPERATOR_NAME=""
+ARG VITE_PRIVACY_EMAIL=""
+ENV VITE_OPERATOR_NAME=${VITE_OPERATOR_NAME} VITE_PRIVACY_EMAIL=${VITE_PRIVACY_EMAIL}
+RUN test -n "$VITE_OPERATOR_NAME" && test -n "$VITE_PRIVACY_EMAIL" \
+    || { echo "задайте OPERATOR_NAME и PRIVACY_EMAIL (.env.prod)" >&2; exit 1; }
 # Бюджеты JS (FF-10) проверяются на той же сборке, что уходит в образ.
 RUN pnpm build && node scripts/bundle-budget.ts
 

@@ -15,7 +15,11 @@ function isLocale(value: string | null): value is Locale {
 
 export function initialLocale(): Locale {
   const fromUrl = new URLSearchParams(window.location.search).get('lang');
-  if (isLocale(fromUrl)) return fromUrl;
+  // Запоминается только явный выбор: без него сайт ничего не пишет в браузер (/privacy).
+  if (isLocale(fromUrl)) {
+    window.localStorage.setItem(STORAGE_KEY, fromUrl);
+    return fromUrl;
+  }
   const saved = window.localStorage.getItem(STORAGE_KEY);
   return isLocale(saved) ? saved : 'en';
 }
@@ -28,7 +32,6 @@ const loaders: Record<Exclude<Locale, 'en'>, () => Promise<{ messages: typeof en
 export async function activate(locale: Locale): Promise<void> {
   const messages = locale === 'en' ? en : (await loaders[locale]()).messages;
   i18n.loadAndActivate({ locale, messages });
-  window.localStorage.setItem(STORAGE_KEY, locale);
   document.documentElement.lang = locale;
 }
 

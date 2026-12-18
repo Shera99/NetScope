@@ -130,6 +130,9 @@ services:
       dockerfile: docker/web/Dockerfile.prod
       args:
         VITE_TILES_ORIGIN: ${TILES_ORIGIN:-}
+        # Политика приватности: пустые значения останавливают сборку (Dockerfile.prod).
+        VITE_OPERATOR_NAME: ${OPERATOR_NAME:-}
+        VITE_PRIVACY_EMAIL: ${PRIVACY_EMAIL:-}
     image: ${WEB_IMAGE:-netscope/web:local}
     restart: unless-stopped
     depends_on:

@@ -3,6 +3,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 
 import type { LogicalObserved, Meta, ProblemError, RouteSetItem } from '../api/client';
 import { slotColor } from '../routes/drawing';
@@ -75,6 +76,9 @@ export function RoutePanel({ state, selected, showAll, revealed, onSelect, onRev
             </button>
           ))}
         </div>
+        <Link to="/privacy" search={(prev) => prev} className={styles.back}>
+          <Trans>Privacy policy</Trans>
+        </Link>
       </div>
     );
   }

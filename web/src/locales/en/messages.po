@@ -8,7 +8,7 @@ msgstr ""
 "Language: en\n"
 
 #. placeholder {0}: url.c.length
-#: src/app/App.tsx:342
+#: src/app/App.tsx:349
 msgid "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 msgstr "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 
@@ -24,7 +24,7 @@ msgid "{0} → {1}, DB-IP geo-IP, not verified"
 msgstr "{0} → {1}, DB-IP geo-IP, not verified"
 
 #. placeholder {0}: place.label
-#: src/app/App.tsx:204
+#: src/app/App.tsx:206
 msgid "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 msgstr "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 
@@ -38,7 +38,7 @@ msgstr "{0} logo"
 msgid "{0} routes"
 msgstr "{0} routes"
 
-#: src/app/App.tsx:220
+#: src/app/App.tsx:222
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 
@@ -46,18 +46,20 @@ msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden
 msgid "{n, plural, one {# network} other {# networks}}"
 msgstr "{n, plural, one {# network} other {# networks}}"
 
-#: src/app/App.tsx:337
+#: src/app/App.tsx:344
 msgid "← Back"
 msgstr "← Back"
 
 #: src/panels/CardPanels.tsx:41
 #: src/panels/ComparePanel.tsx:38
+#: src/panels/PrivacyPanel.tsx:53
 #: src/panels/SourcesPanel.tsx:17
 msgid "← Back to the route"
 msgstr "← Back to the route"
 
 #: src/panels/CardPanels.tsx:41
 #: src/panels/ComparePanel.tsx:38
+#: src/panels/PrivacyPanel.tsx:53
 #: src/panels/SourcesPanel.tsx:17
 msgid "← Close"
 msgstr "← Close"
@@ -70,7 +72,7 @@ msgstr "A and B are in the same network: there is no path between networks."
 msgid "A and B places"
 msgstr "A and B places"
 
-#: src/app/App.tsx:263
+#: src/app/App.tsx:265
 msgid "A and B, placed by IP geolocation (not verified)"
 msgstr "A and B, placed by IP geolocation (not verified)"
 
@@ -94,14 +96,22 @@ msgstr "Add at least two routes: open a route and press “Add to comparison”.
 msgid "Add to comparison"
 msgstr "Add to comparison"
 
+#: src/panels/PrivacyPanel.tsx:106
+msgid "Addresses and networks you look up"
+msgstr "Addresses and networks you look up"
+
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:219
+#: src/app/App.tsx:221
 msgid "All {0} routes shown"
 msgstr "All {0} routes shown"
 
-#: src/app/App.tsx:293
+#: src/app/App.tsx:295
 msgid "All sources and licenses"
 msgstr "All sources and licenses"
+
+#: src/panels/PrivacyPanel.tsx:92
+msgid "All traffic to the site passes through Cloudflare, which sees your IP address, the address of the page you request and technical details of your browser. It uses them to deliver the site and to block attacks and excessive requests."
+msgstr "All traffic to the site passes through Cloudflare, which sees your IP address, the address of the page you request and technical details of your browser. It uses them to deliver the site and to block attacks and excessive requests."
 
 #: src/panels/CardPanels.tsx:175
 msgid "Announced prefixes"
@@ -125,7 +135,7 @@ msgstr "Attribution"
 msgid "Autonomous system"
 msgstr "Autonomous system"
 
-#: src/panels/RoutePanel.tsx:28
+#: src/panels/RoutePanel.tsx:29
 msgid "B is in the routing table, but no session gave a path we could show. Try another destination."
 msgstr "B is in the routing table, but no session gave a path we could show. Try another destination."
 
@@ -133,15 +143,15 @@ msgstr "B is in the routing table, but no session gave a path we could show. Try
 msgid "B's prefix is announced by several networks (MOAS)."
 msgstr "B's prefix is announced by several networks (MOAS)."
 
-#: src/app/App.tsx:336
+#: src/app/App.tsx:343
 msgid "Back to the previous screen"
 msgstr "Back to the previous screen"
 
-#: src/app/App.tsx:336
+#: src/app/App.tsx:343
 msgid "Back to the start"
 msgstr "Back to the start"
 
-#: src/panels/RoutePanel.tsx:86
+#: src/panels/RoutePanel.tsx:90
 msgid "Building the route…"
 msgstr "Building the route…"
 
@@ -157,11 +167,15 @@ msgstr "Built from"
 msgid "Cable landing station"
 msgstr "Cable landing station"
 
+#: src/panels/PrivacyPanel.tsx:217
+msgid "Changes"
+msgstr "Changes"
+
 #: src/routes/format.ts:50
 msgid "Check the input: {fields}"
 msgstr "Check the input: {fields}"
 
-#: src/panels/RoutePanel.tsx:100
+#: src/panels/RoutePanel.tsx:104
 msgid "Choose a network"
 msgstr "Choose a network"
 
@@ -169,7 +183,7 @@ msgstr "Choose a network"
 msgid "City"
 msgstr "City"
 
-#: src/app/App.tsx:347
+#: src/app/App.tsx:354
 msgid "Clear"
 msgstr "Clear"
 
@@ -177,11 +191,19 @@ msgstr "Clear"
 msgid "Clear {tag}"
 msgstr "Clear {tag}"
 
+#: src/panels/PrivacyPanel.tsx:147
+msgid "Cloudflare — delivery and protection of the site, storage of map files and encrypted database backups. It may process data in the United States and other countries under the EU–U.S. Data Privacy Framework and standard contractual clauses."
+msgstr "Cloudflare — delivery and protection of the site, storage of map files and encrypted database backups. It may process data in the United States and other countries under the EU–U.S. Data Privacy Framework and standard contractual clauses."
+
+#: src/panels/PrivacyPanel.tsx:153
+msgid "Cloudflare privacy policy"
+msgstr "Cloudflare privacy policy"
+
 #: src/panels/SourcesPanel.tsx:110
 msgid "Collectors"
 msgstr "Collectors"
 
-#: src/panels/RoutePanel.tsx:156
+#: src/panels/RoutePanel.tsx:160
 msgid "common tail"
 msgstr "common tail"
 
@@ -190,7 +212,7 @@ msgstr "common tail"
 msgid "Common tail of paths to B, seen by {0} sessions"
 msgstr "Common tail of paths to B, seen by {0} sessions"
 
-#: src/app/App.tsx:344
+#: src/app/App.tsx:351
 msgid "Compare"
 msgstr "Compare"
 
@@ -202,8 +224,8 @@ msgstr "Compare routes"
 msgid "Comparing routes…"
 msgstr "Comparing routes…"
 
-#: src/app/App.tsx:302
-#: src/app/App.tsx:341
+#: src/app/App.tsx:307
+#: src/app/App.tsx:348
 msgid "Comparison"
 msgstr "Comparison"
 
@@ -223,6 +245,10 @@ msgstr "Comparison views"
 #: src/panels/RouteCard.tsx:127
 msgid "Confidence"
 msgstr "Confidence"
+
+#: src/panels/PrivacyPanel.tsx:134
+msgid "Cookies and browser storage"
+msgstr "Cookies and browser storage"
 
 #: src/perf/probe.ts:178
 msgid "Copied"
@@ -253,6 +279,10 @@ msgstr "Daily"
 msgid "Data"
 msgstr "Data"
 
+#: src/panels/PrivacyPanel.tsx:204
+msgid "Data about networks"
+msgstr "Data about networks"
+
 #: src/panels/RouteCard.tsx:204
 #: src/panels/SourcesPanel.tsx:100
 msgid "Data as of"
@@ -262,7 +292,7 @@ msgstr "Data as of"
 msgid "Data center"
 msgstr "Data center"
 
-#: src/app/App.tsx:278
+#: src/app/App.tsx:280
 msgid "Data centers and cable landing stations (OSM, incomplete)"
 msgstr "Data centers and cable landing stations (OSM, incomplete)"
 
@@ -274,11 +304,15 @@ msgstr "Data centers and cable landing stations (OSM, incomplete)"
 msgid "Dataset"
 msgstr "Dataset"
 
+#: src/panels/PrivacyPanel.tsx:195
+msgid "Depending on where you live, you can ask for access to your data, its correction or deletion, a limit on its processing, and you can object to it. Write to the address above; we answer within one month. We usually hold nothing that would let us recognise you, so we may need details from you to find anything. You can also complain to the data protection authority of your country."
+msgstr "Depending on where you live, you can ask for access to your data, its correction or deletion, a limit on its processing, and you can object to it. Write to the address above; we answer within one month. We usually hold nothing that would let us recognise you, so we may need details from you to find anything. You can also complain to the data protection authority of your country."
+
 #: src/search/SearchBar.tsx:66
 msgid "Destination endpoint B"
 msgstr "Destination endpoint B"
 
-#: src/app/App.tsx:302
+#: src/app/App.tsx:307
 msgid "Details"
 msgstr "Details"
 
@@ -286,7 +320,7 @@ msgstr "Details"
 msgid "Differences"
 msgstr "Differences"
 
-#: src/app/App.tsx:209
+#: src/app/App.tsx:211
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -294,7 +328,7 @@ msgstr "Dismiss"
 msgid "Done. Press “Copy JSON” and paste the whole result into the chat."
 msgstr "Done. Press “Copy JSON” and paste the whole result into the chat."
 
-#: src/panels/RoutePanel.tsx:63
+#: src/panels/RoutePanel.tsx:64
 msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 msgstr "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
 
@@ -316,23 +350,35 @@ msgstr "Exchange points and cities are compared only between measured routes."
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/app/App.tsx:240
+#: src/app/App.tsx:242
 msgid "Fit route"
 msgstr "Fit route"
 
-#: src/app/App.tsx:223
+#: src/app/App.tsx:225
 msgid "Focus"
 msgstr "Focus"
+
+#: src/panels/PrivacyPanel.tsx:125
+msgid "For each request we log the time, the type of page or API method, the result code and the duration, without the IP address or the values you entered. If something fails, a technical error entry may contain the requested address, including those values. Logs are limited in size, and new entries replace the oldest ones."
+msgstr "For each request we log the time, the type of page or API method, the result code and the duration, without the IP address or the values you entered. If something fails, a technical error entry may contain the requested address, including those values. Logs are limited in size, and new entries replace the oldest ones."
 
 #: src/panels/CardPanels.tsx:329
 msgid "from the IXP's IX-F export"
 msgstr "from the IXP's IX-F export"
 
-#: src/app/App.tsx:231
+#: src/app/App.tsx:233
 msgid "Globe"
 msgstr "Globe"
 
-#: src/panels/RoutePanel.tsx:173
+#: src/panels/PrivacyPanel.tsx:157
+msgid "Hetzner — hosting of our server."
+msgstr "Hetzner — hosting of our server."
+
+#: src/panels/PrivacyPanel.tsx:159
+msgid "Hetzner privacy policy"
+msgstr "Hetzner privacy policy"
+
+#: src/panels/RoutePanel.tsx:177
 msgid "Hidden"
 msgstr "Hidden"
 
@@ -343,6 +389,14 @@ msgstr "High"
 #: src/panels/RouteCard.tsx:14
 msgid "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
 msgstr "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
+
+#: src/panels/PrivacyPanel.tsx:219
+msgid "If the way we process data changes, we update this page and the date at the top before the change takes effect."
+msgstr "If the way we process data changes, we update this page and the date at the top before the change takes effect."
+
+#: src/panels/PrivacyPanel.tsx:184
+msgid "If you write to us"
+msgstr "If you write to us"
 
 #. placeholder {0}: all.length
 #: src/panels/ComparePanel.tsx:318
@@ -361,7 +415,7 @@ msgstr "In some routes"
 msgid "Internet exchange"
 msgstr "Internet exchange"
 
-#: src/app/App.tsx:268
+#: src/app/App.tsx:270
 msgid "Internet exchange (IXP) from IX-F exports — incomplete data"
 msgstr "Internet exchange (IXP) from IX-F exports — incomplete data"
 
@@ -377,7 +431,11 @@ msgstr "IP or prefix"
 msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
-#: src/app/App.tsx:249
+#: src/panels/PrivacyPanel.tsx:60
+msgid "Last updated: {POLICY_UPDATED}"
+msgstr "Last updated: {POLICY_UPDATED}"
+
+#: src/app/App.tsx:251
 msgid "Legend"
 msgstr "Legend"
 
@@ -385,7 +443,11 @@ msgstr "Legend"
 msgid "License"
 msgstr "License"
 
-#: src/app/App.tsx:197
+#: src/panels/PrivacyPanel.tsx:171
+msgid "Links to data sources lead to other sites with their own privacy policies."
+msgstr "Links to data sources lead to other sites with their own privacy policies."
+
+#: src/app/App.tsx:199
 msgid "Loading map…"
 msgstr "Loading map…"
 
@@ -399,7 +461,7 @@ msgstr "Loading…"
 msgid "Logical path · AS level"
 msgstr "Logical path · AS level"
 
-#: src/app/App.tsx:252
+#: src/app/App.tsx:254
 msgid "Logical path (AS path) — schematic, not geography"
 msgstr "Logical path (AS path) — schematic, not geography"
 
@@ -419,7 +481,7 @@ msgstr "Map is ready. Keep this tab in front and do not touch the map during the
 msgid "Map performance (G0-4)"
 msgstr "Map performance (G0-4)"
 
-#: src/app/App.tsx:229
+#: src/app/App.tsx:231
 msgid "Map projection"
 msgstr "Map projection"
 
@@ -447,9 +509,22 @@ msgstr "Neighbors"
 msgid "Neighbors · prefixes"
 msgstr "Neighbors · prefixes"
 
-#: src/app/App.tsx:171
+#: src/app/App.tsx:173
 msgid "NetScope — start over"
 msgstr "NetScope — start over"
+
+#: src/panels/PrivacyPanel.tsx:66
+msgid "NetScope has no accounts, no advertising and no analytics. We do not build profiles of visitors and do not sell data. The site still has to process your IP address to deliver pages to you; this policy explains how."
+msgstr "NetScope has no accounts, no advertising and no analytics. We do not build profiles of visitors and do not sell data. The site still has to process your IP address to deliver pages to you; this policy explains how."
+
+#. placeholder {0}: operator.name
+#: src/panels/PrivacyPanel.tsx:75
+msgid "NetScope is a non-commercial project run by a private individual: {0}. Contact for any question about your data:"
+msgstr "NetScope is a non-commercial project run by a private individual: {0}. Contact for any question about your data:"
+
+#: src/panels/PrivacyPanel.tsx:136
+msgid "NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
+msgstr "NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
 
 #: src/panels/SourcesPanel.tsx:160
 msgid "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
@@ -463,7 +538,7 @@ msgstr "Networks"
 msgid "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 msgstr "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 
-#: src/app/App.tsx:259
+#: src/app/App.tsx:261
 msgid "Networks on the path, in order; their place on the line is schematic"
 msgstr "Networks on the path, in order; their place on the line is schematic"
 
@@ -479,7 +554,7 @@ msgstr "No — substituted by a session in the same country (S3)"
 msgid "No network is shared by all routes."
 msgstr "No network is shared by all routes."
 
-#: src/panels/RoutePanel.tsx:130
+#: src/panels/RoutePanel.tsx:134
 msgid "No route"
 msgstr "No route"
 
@@ -487,16 +562,16 @@ msgstr "No route"
 msgid "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
 msgstr "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
 
-#: src/panels/RoutePanel.tsx:27
+#: src/panels/RoutePanel.tsx:28
 msgid "No source gave a path"
 msgstr "No source gave a path"
 
-#: src/panels/RoutePanel.tsx:24
+#: src/panels/RoutePanel.tsx:25
 msgid "None of the BGP sessions in this dataset sees a prefix for this address. Try another address in the same network."
 msgstr "None of the BGP sessions in this dataset sees a prefix for this address. Try another address in the same network."
 
 #: src/panels/CardPanels.tsx:269
-#: src/panels/RoutePanel.tsx:23
+#: src/panels/RoutePanel.tsx:24
 msgid "Not covered by our routing table"
 msgstr "Not covered by our routing table"
 
@@ -533,6 +608,10 @@ msgstr "Observed adjacency only: provider and customer relationships are not pub
 msgid "Observed at peer AS{0} on {1}"
 msgstr "Observed at peer AS{0} on {1}"
 
+#: src/panels/PrivacyPanel.tsx:163
+msgid "Only if you open the API documentation (/v1/docs, /v1/redoc): your browser loads scripts, fonts and icons from jsDelivr, Google Fonts, FastAPI and Redocly, and these services see your IP address. The map and the rest of the site load nothing from other companies’ servers except Cloudflare."
+msgstr "Only if you open the API documentation (/v1/docs, /v1/redoc): your browser loads scripts, fonts and icons from jsDelivr, Google Fonts, FastAPI and Redocly, and these services see your IP address. The map and the rest of the site load nothing from other companies’ servers except Cloudflare."
+
 #: src/panels/RouteCard.tsx:82
 #: src/routes/format.ts:31
 msgid "Only the common tail of paths to B is shown; the path from A is not claimed."
@@ -541,6 +620,10 @@ msgstr "Only the common tail of paths to B is shown; the path from A is not clai
 #: src/panels/CardPanels.tsx:275
 msgid "Origin"
 msgstr "Origin"
+
+#: src/panels/PrivacyPanel.tsx:99
+msgid "Our own server does not record your IP address or browser details in its request logs, database or backups."
+msgstr "Our own server does not record your IP address or browser details in its request logs, database or backups."
 
 #: src/sources/format.ts:32
 msgid "Out of date"
@@ -591,6 +674,16 @@ msgstr "Prefix in BGP"
 msgid "Prefixes seen by up to {0} of {1} sessions"
 msgstr "Prefixes seen by up to {0} of {1} sessions"
 
+#: src/app/App.tsx:298
+msgid "Privacy"
+msgstr "Privacy"
+
+#: src/app/App.tsx:307
+#: src/panels/PrivacyPanel.tsx:57
+#: src/panels/RoutePanel.tsx:80
+msgid "Privacy policy"
+msgstr "Privacy policy"
+
 #. placeholder {0}: card.data.meta.dataset_version ?? '—'
 #. placeholder {0}: meta.dataset_version ?? '—'
 #. placeholder {0}: query.data?.meta.dataset_version ?? '—'
@@ -607,7 +700,7 @@ msgstr "release {0}"
 msgid "Remove route {0} from comparison"
 msgstr "Remove route {0} from comparison"
 
-#: src/panels/RoutePanel.tsx:117
+#: src/panels/RoutePanel.tsx:121
 msgid "Retry now"
 msgstr "Retry now"
 
@@ -620,7 +713,7 @@ msgid "Route"
 msgstr "Route"
 
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:220
+#: src/app/App.tsx:222
 msgid "Route {0} in focus"
 msgstr "Route {0} in focus"
 
@@ -632,14 +725,18 @@ msgstr "Route server of"
 msgid "Route to here (B)"
 msgstr "Route to here (B)"
 
-#: src/app/App.tsx:302
+#: src/app/App.tsx:307
 msgid "Routes"
 msgstr "Routes"
 
 #. placeholder {0}: ready.length
-#: src/panels/RoutePanel.tsx:151
+#: src/panels/RoutePanel.tsx:155
 msgid "Routes ({0})"
 msgstr "Routes ({0})"
+
+#: src/panels/PrivacyPanel.tsx:206
+msgid "Routes, network names and approximate locations come from public datasets about internet infrastructure, listed in Sources and attribution. The location of an IP address is an estimate, usually a city, and does not identify a person."
+msgstr "Routes, network names and approximate locations come from public datasets about internet infrastructure, listed in Sources and attribution. The location of an IP address is an estimate, usually a city, and does not identify a person."
 
 #: src/routes/format.ts:45
 msgid "Routing data is being rebuilt. Try again in a few seconds."
@@ -678,6 +775,10 @@ msgstr "Seen by {0} of {1} sessions"
 msgid "Seen closer to the vantage point at least once"
 msgstr "Seen closer to the vantage point at least once"
 
+#: src/panels/PrivacyPanel.tsx:123
+msgid "Server logs"
+msgstr "Server logs"
+
 #: src/panels/CardPanels.tsx:290
 msgid "Several networks announce this prefix (MOAS)."
 msgstr "Several networks announce this prefix (MOAS)."
@@ -690,11 +791,11 @@ msgstr "share-alike"
 msgid "Shared"
 msgstr "Shared"
 
-#: src/app/App.tsx:223
+#: src/app/App.tsx:225
 msgid "Show all"
 msgstr "Show all"
 
-#: src/panels/RoutePanel.tsx:60
+#: src/panels/RoutePanel.tsx:61
 msgid "Show how traffic gets from A to B"
 msgstr "Show how traffic gets from A to B"
 
@@ -725,8 +826,9 @@ msgstr "Source endpoint A"
 msgid "Sources"
 msgstr "Sources"
 
-#: src/app/App.tsx:284
-#: src/app/App.tsx:302
+#: src/app/App.tsx:286
+#: src/app/App.tsx:307
+#: src/panels/PrivacyPanel.tsx:212
 #: src/panels/SourcesPanel.tsx:157
 msgid "Sources and attribution"
 msgstr "Sources and attribution"
@@ -735,7 +837,7 @@ msgstr "Sources and attribution"
 msgid "Speculative"
 msgstr "Speculative"
 
-#: src/app/App.tsx:172
+#: src/app/App.tsx:174
 msgid "Start over"
 msgstr "Start over"
 
@@ -767,9 +869,21 @@ msgstr "The comparison is full: remove a route first"
 msgid "The data is older than 10 hours."
 msgstr "The data is older than 10 hours."
 
-#: src/panels/RoutePanel.tsx:144
+#: src/panels/PrivacyPanel.tsx:108
+msgid "The IP addresses, prefixes, networks and cities you enter are sent to our server to build the answer. We do not keep a history of searches. The answer is computed from data we already hold: nothing is sent to the addresses you enter, and they are not passed to the suppliers of our data."
+msgstr "The IP addresses, prefixes, networks and cities you enter are sent to our server to build the answer. We do not keep a history of searches. The answer is computed from data we already hold: nothing is sent to the addresses you enter, and they are not passed to the suppliers of our data."
+
+#: src/panels/PrivacyPanel.tsx:177
+msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
+msgstr "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
+
+#: src/panels/RoutePanel.tsx:148
 msgid "The link pointed to older data; the route was recalculated on the current dataset."
 msgstr "The link pointed to older data; the route was recalculated on the current dataset."
+
+#: src/panels/PrivacyPanel.tsx:85
+msgid "The operator is not configured in this build. It must not be published."
+msgstr "The operator is not configured in this build. It must not be published."
 
 #: src/panels/RouteCard.tsx:19
 msgid "The path contains an AS_SET: the order inside it is unknown."
@@ -845,7 +959,7 @@ msgstr "vantage"
 msgid "Version"
 msgstr "Version"
 
-#: src/panels/RoutePanel.tsx:169
+#: src/panels/RoutePanel.tsx:173
 msgid "via AS{peer} · {collector}"
 msgstr "via AS{peer} · {collector}"
 
@@ -858,10 +972,30 @@ msgstr "Visibility"
 msgid "Waiting for the map to finish loading…"
 msgstr "Waiting for the map to finish loading…"
 
+#: src/panels/PrivacyPanel.tsx:186
+msgid "We use your email address and message only to answer you and delete the correspondence no later than 12 months after the last message. Email providers on both sides also process it."
+msgstr "We use your email address and message only to answer you and delete the correspondence no later than 12 months after the last message. Email providers on both sides also process it."
+
+#: src/panels/PrivacyPanel.tsx:115
+msgid "What you enter becomes part of the page address, so it stays in your browser history and in any link you share. If you look up your own IP address, anyone who gets the link will see it. Cloudflare may keep a copy of an answer for a short time to serve it faster; the copy is not linked to you."
+msgstr "What you enter becomes part of the page address, so it stays in your browser history and in any link you share. If you look up your own IP address, anyone who gets the link will see it. Cloudflare may keep a copy of an answer for a short time to serve it faster; the copy is not linked to you."
+
+#: src/panels/PrivacyPanel.tsx:144
+msgid "Who else processes data"
+msgstr "Who else processes data"
+
+#: src/panels/PrivacyPanel.tsx:72
+msgid "Who is responsible"
+msgstr "Who is responsible"
+
 #. placeholder {0}: route.confidence.basis.length
 #: src/panels/RouteCard.tsx:182
 msgid "Why this level ({0})"
 msgstr "Why this level ({0})"
+
+#: src/panels/PrivacyPanel.tsx:175
+msgid "Why we are allowed to do this"
+msgstr "Why we are allowed to do this"
 
 #: src/sources/format.ts:34
 msgid "Withdrawn"
@@ -875,10 +1009,18 @@ msgstr "Yes — A's own BGP session (S0)"
 msgid "Yes — observed from A's network (S1)"
 msgstr "Yes — observed from A's network (S1)"
 
-#: src/app/App.tsx:238
+#: src/panels/PrivacyPanel.tsx:90
+msgid "Your IP address"
+msgstr "Your IP address"
+
+#: src/panels/PrivacyPanel.tsx:193
+msgid "Your rights"
+msgstr "Your rights"
+
+#: src/app/App.tsx:240
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/app/App.tsx:239
+#: src/app/App.tsx:241
 msgid "Zoom out"
 msgstr "Zoom out"

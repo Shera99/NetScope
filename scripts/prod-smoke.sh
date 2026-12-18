@@ -7,6 +7,7 @@ PORT="${PROD_WEB_PORT:-8088}"
 BASE="http://127.0.0.1:${PORT}"
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-smoke-only-password}"
 export APP_ORIGIN="${APP_ORIGIN:-http://127.0.0.1:${PORT}}"
+export OPERATOR_NAME="${OPERATOR_NAME:-Smoke Test}" PRIVACY_EMAIL="${PRIVACY_EMAIL:-privacy@example.org}"
 COMPOSE=(docker compose -f compose.prod.yaml)
 
 "${COMPOSE[@]}" up -d --build --wait db api web
@@ -51,4 +52,21 @@ header / content-security-policy "script-src 'self';"
 header / content-security-policy "frame-ancestors 'none'"
 header /v1/sources content-security-policy "default-src 'none'"
 header /v1/docs content-security-policy 'https://cdn.jsdelivr.net'
+echo "== логи без личных данных (11 §12.2, /privacy)"
+probe() { # запрос с метками в адресе, заголовках и User-Agent
+  curl -s -o /dev/null -A probe-agent -H 'X-Forwarded-For: 203.0.113.77' -H 'CF-Connecting-IP: 203.0.113.77' \
+    -e 'https://ref.example/probe-ref' "${BASE}$1"
+}
+probe '/v1/routes?a=198.51.100.77&b=192.0.2.77'
+probe '/ip/198.51.100.77'
+# При недоступном api nginx пишет ошибку со строкой запроса — её тоже быть не должно.
+"${COMPOSE[@]}" stop api >/dev/null 2>&1
+probe '/v1/routes?a=198.51.100.77&b=192.0.2.77'
+"${COMPOSE[@]}" up -d --wait api >/dev/null 2>&1
+logs="$("${COMPOSE[@]}" logs --no-color web api)"
+grep -q '"logger":"nginx"' <<<"$logs" || { echo "FAIL: нет access-лога nginx" >&2; exit 1; }
+if grep -E '203\.0\.113\.77|198\.51\.100\.77|192\.0\.2\.77|probe-(agent|ref)' <<<"$logs"; then
+  echo "FAIL: в логах личные данные" >&2; exit 1
+fi
+echo "ok   в логах web и api нет IP, запроса, Referer и User-Agent"
 echo "OK"

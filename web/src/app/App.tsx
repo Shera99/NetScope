@@ -14,6 +14,7 @@ import { availableLayer, layerAttribution, useLayerManifest } from '../map/manif
 import type { MapHandle } from '../map/MapView';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
 import { ComparePanel } from '../panels/ComparePanel';
+import { PrivacyPanel } from '../panels/PrivacyPanel';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
 import { attributionKey, uniqueAttribution } from '../panels/attribution';
 import { SourcesPanel } from '../panels/SourcesPanel';
@@ -40,6 +41,7 @@ export function App() {
   const byId = useRouteById(url.r || null);
   const params = useParams({ strict: false });
   const onSources = useLocation({ select: (location) => location.pathname === '/sources' });
+  const onPrivacy = useLocation({ select: (location) => location.pathname === '/privacy' });
   const onCompare = useLocation({ select: (location) => location.pathname === '/compare' });
   // Сравнение набора c: само сравнение и маршруты (для карты и имён AS) — только на /compare.
   const comparison = useCompare(onCompare ? url.c : []);
@@ -292,6 +294,9 @@ export function App() {
               <Link to="/sources" search={(prev) => prev}>
                 <Trans>All sources and licenses</Trans>
               </Link>
+              <Link to="/privacy" search={(prev) => prev}>
+                <Trans>Privacy</Trans>
+              </Link>
             </div>
           </details>
         </main>
@@ -299,11 +304,13 @@ export function App() {
         <section
           className={styles.panel}
           aria-label={
-            onSources ? t`Sources and attribution` : onCompare ? t`Comparison` : params.asn || params.ip ? t`Details` : t`Routes`
+            onSources ? t`Sources and attribution` : onPrivacy ? t`Privacy policy` : onCompare ? t`Comparison` : params.asn || params.ip ? t`Details` : t`Routes`
           }
         >
           {onSources ? (
             <SourcesPanel hasRoute={Boolean(spec ?? url.r)} />
+          ) : onPrivacy ? (
+            <PrivacyPanel hasRoute={Boolean(spec ?? url.r)} />
           ) : onCompare ? (
             <ComparePanel
               ids={url.c}

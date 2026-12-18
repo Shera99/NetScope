@@ -73,6 +73,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 **Защита (модуль `edge`, шаг 2):**
 - **Лимиты.** L0 — одно правило Cloudflare по IP на `/v1/*`, настраивается в панели ([docs/runbooks/cloudflare.md](docs/runbooks/cloudflare.md)). L1 — потолок одновременных расчётов маршрутов на процесс `api` (`NETSCOPE_L1_ROUTE_SLOTS`, по умолчанию 7; сравнение из n маршрутов занимает n), сверх — `503 SERVICE_UNAVAILABLE` с `Retry-After`.
 - **Журнал аудита** `edge.audit_event`: только дописывается (триггер), секции по месяцу создаёт воркер. Когда лицензионная политика скрывает значение, отвечает `404` или убирает вариант пути, пишется `license.source_not_displayable` — раз в час на набор и эндпоинт, без IP и запросов пользователя.
+- **Приватность:** политика — `/privacy`. Оператор и адрес для вопросов задаются при сборке (`OPERATOR_NAME`, `PRIVACY_EMAIL` в `.env.prod`), без них образ `web` не собирается. Логи `api` и nginx не содержат IP, запроса и User-Agent.
 - **Заголовки** (nginx): CSP (у SPA — скрипты только свои; у `/v1/docs` и `/v1/redoc` — ещё cdn.jsdelivr.net), HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `nosniff`.
 
 **Frontend** (React + Vite, тоже в Docker; зависимости — в Docker-томе `node_modules`):
@@ -131,6 +132,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `WEB_PORT` | compose | `5173` | Порт dev-сервера frontend на localhost |
 | `PREVIEW_BIND` | compose | `127.0.0.1` | Адрес продакшен-сборки `make web-preview`; `0.0.0.0` — доступ с телефона в локальной сети (только на время замера) |
 | `PREVIEW_PORT` | compose | `4173` | Порт продакшен-сборки `make web-preview` |
+| `OPERATOR_NAME`, `PRIVACY_EMAIL` | compose.prod | — | Кто отвечает за сайт и адрес для вопросов о данных: видны всем в `/privacy`, обязательны для сборки образа `web` |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 | `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
 

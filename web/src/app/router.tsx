@@ -59,10 +59,20 @@ export const ipRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ip
 export const prefixRoute = createRoute({ getParentRoute: () => rootRoute, path: '/prefix/$ip/$len' });
 // «Источники и атрибуция» (09 §3.3): панель поверх той же карты.
 export const sourcesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sources' });
+// Политика приватности (11 §12): панель поверх той же карты.
+export const privacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/privacy' });
 // Сравнение маршрутов набора c (09 §11): панель поверх той же карты.
 export const compareRoute = createRoute({ getParentRoute: () => rootRoute, path: '/compare' });
 
-const routeTree = rootRoute.addChildren([indexRoute, asRoute, ipRoute, prefixRoute, sourcesRoute, compareRoute]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  asRoute,
+  ipRoute,
+  prefixRoute,
+  sourcesRoute,
+  privacyRoute,
+  compareRoute,
+]);
 
 export const router = createRouter({
   routeTree,
