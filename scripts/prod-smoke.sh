@@ -25,6 +25,7 @@ check / 200 '<div id="root">'
 check /as/13335 200 '<div id="root">'
 check /v1/sources 200 '"data"'
 check /v1/openapi.json 200 '"openapi"'
+check /readyz 200 '"status":"ok"'   # внешний пробник
 check /healthz 200 '<div id="root">'   # /healthz api наружу не маршрутизируется
 header() { # header <путь> <заголовок> <строка в значении>
   local value
@@ -48,6 +49,7 @@ for path in / /as/13335 "$asset" /v1/sources /v1/docs; do
   header "$path" strict-transport-security max-age=
   header "$path" permissions-policy 'camera=()'
 done
+header /readyz cache-control no-store
 header / content-security-policy "script-src 'self';"
 header / content-security-policy "frame-ancestors 'none'"
 header /v1/sources content-security-policy "default-src 'none'"
@@ -69,4 +71,11 @@ if grep -E '203\.0\.113\.77|198\.51\.100\.77|192\.0\.2\.77|probe-(agent|ref)' <<
   echo "FAIL: в логах личные данные" >&2; exit 1
 fi
 echo "ok   в логах web и api нет IP, запроса, Referer и User-Agent"
+echo "== мониторинг: в пустом стеке без воркера он обязан найти проблемы"
+report="$("${COMPOSE[@]}" run --rm -T monitor monitor --once 2>/dev/null)" && { echo "FAIL: проблем не найдено" >&2; exit 1; }
+for want in 'воркер не запущен' 'RIB-вида нет'; do
+  grep -q "$want" <<<"$report" || { echo "FAIL: мониторинг не сообщил «$want»: $report" >&2; exit 1; }
+done
+if grep -E 'проверка не выполнена|api /readyz' <<<"$report"; then echo "FAIL: мониторинг не работает" >&2; exit 1; fi
+echo "ok   $(wc -l <<<"$report" | tr -d ' ') строк отчёта"
 echo "OK"

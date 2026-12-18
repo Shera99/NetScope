@@ -25,7 +25,7 @@ Security → WAF → Rate limiting rules → Create rule:
 | Поле | Значение |
 |---|---|
 | Имя | `netscope-api-l0` |
-| Выражение | `starts_with(http.request.uri.path, "/v1/")` |
+| Выражение | `starts_with(http.request.uri.path, "/v1/") or http.request.uri.path eq "/readyz"` |
 | Характеристика | IP (на Free — единственная) |
 | Порог | 100 запросов за 10 с |
 | Действие | Block на 10 с |

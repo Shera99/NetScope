@@ -963,6 +963,8 @@ Workflow `restore-test.yml`, окружение `ops`. Restore-test на Digital
 
 ## 13. Наблюдаемость
 
+*Реализация шага 2 (2026-12-19, решение владельца; 17 §4):* вместо контура ниже — сервис `monitor` (сигналы Healthchecks) и UptimeRobot на `/readyz`. Из раздела 14.2 покрыты A1, A4, A7, A10, A11, A13, A14 (тревога по молчанию), A15 и частично A12, A16. Метрик, трейсов и Sentry нет. Порядок действий — [runbook](../runbooks/monitoring.md).
+
 ### 13.1. Контур
 
 ```text

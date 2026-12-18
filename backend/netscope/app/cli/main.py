@@ -2,7 +2,7 @@
 
 Группы — в соседних файлах: ``ingest`` (загрузка данных), ``routing`` (RIB-вид),
 ``routes`` (маршрут A→B), ``tiles`` (тайлы карты). Точки входа одного образа: ``netscope api``,
-``netscope worker --role ingest``, ``netscope migrate``.
+``netscope worker --role ingest``, ``netscope monitor``, ``netscope migrate``.
 """
 
 import asyncio
@@ -84,6 +84,29 @@ def worker(
 
     if role is WorkerRole.INGEST:
         asyncio.run(run_ingest(get_settings()))
+
+
+@app.command()
+def monitor(
+    once: bool = typer.Option(
+        False, "--once", help="Проверить один раз без сигналов; код выхода 1 — есть проблемы."
+    ),
+) -> None:
+    """Запускает мониторинг: проверки сервера и данных, сигналы Healthchecks (17 §4).
+
+    Адреса проверок — ``NETSCOPE_HEALTHCHECK_SERVER_URL`` и ``NETSCOPE_HEALTHCHECK_DATA_URL``;
+    без них итог идёт только в лог.
+    """
+    from netscope.app.monitor.runner import check_all, run_monitor
+
+    if not once:
+        asyncio.run(run_monitor(get_settings()))
+        return
+    reports = asyncio.run(check_all(get_settings()))
+    for report in reports:
+        typer.echo(f"[{report.name}] {report.text}")
+    if any(report.problems for report in reports):
+        raise typer.Exit(1)
 
 
 @app.command("db-check")

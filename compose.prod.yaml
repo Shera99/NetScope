@@ -87,6 +87,21 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Мониторинг (17 §4, docs/runbooks/monitoring.md): раз в 5 мин проверяет api, воркер, диск и
+  # данные и шлёт сигналы Healthchecks. Отдельно от воркера: о его смерти сообщает он.
+  monitor:
+    <<: *app
+    command: ["monitor"]
+    environment:
+      <<: *app-env
+      NETSCOPE_MONITOR_API_URL: http://api:8000
+      NETSCOPE_HEALTHCHECK_SERVER_URL: ${HEALTHCHECK_SERVER_URL:-}
+      NETSCOPE_HEALTHCHECK_DATA_URL: ${HEALTHCHECK_DATA_URL:-}
+    volumes:
+      - data:/app/data:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   # Бэкап БД (решение владельца 2026-12-17, 17 §4): pg_dump раз в сутки в BACKUP_AT UTC без
   # данных UNLOGGED (RIB-вид пересобирается), шифрование age, выгрузка в R2, хранение 14 сут.
   # Восстановление — docs/runbooks/restore.md (netscope-db restore).

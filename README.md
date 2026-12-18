@@ -68,6 +68,8 @@ docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 
 **Бэкап БД** — сервис `backup` (образ `docker/backup`, команда `netscope-db`): `pg_dump` раз в сутки в `BACKUP_AT` (UTC) без данных UNLOGGED (RIB-вид пересобирается воркером), шифрование age, выгрузка rclone в бакет R2, хранение `BACKUP_RETENTION_DAYS` (14) суток. Восстановление — [docs/runbooks/restore.md](docs/runbooks/restore.md); `make backup-test` проверяет бэкап и восстановление на dev-БД (сверка ревизии Alembic и числа строк, пустые UNLOGGED, `503 DATA_REBUILDING` до пересборки).
 
+**Мониторинг** — сервис `monitor` (`netscope monitor`): раз в 5 минут проверяет `api`, воркер, диск, свежесть данных и загрузки и шлёт сигналы в Healthchecks; сайт снаружи проверяет UptimeRobot по `/readyz`. Настройка и порядок действий при тревоге — [docs/runbooks/monitoring.md](docs/runbooks/monitoring.md). Разовая проверка: `netscope monitor --once` (код выхода 1 — есть проблемы).
+
 Локально без Tunnel и данных: `make prod-smoke` поднимает стек на `http://127.0.0.1:8088` и проверяет SPA, маршруты SPA, `/v1`, конфигурацию nginx и заголовки безопасности; `make prod-down` останавливает (тома `netscope-prod` сохраняются).
 
 **Защита (модуль `edge`, шаг 2):**
@@ -132,6 +134,10 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `WEB_PORT` | compose | `5173` | Порт dev-сервера frontend на localhost |
 | `PREVIEW_BIND` | compose | `127.0.0.1` | Адрес продакшен-сборки `make web-preview`; `0.0.0.0` — доступ с телефона в локальной сети (только на время замера) |
 | `PREVIEW_PORT` | compose | `4173` | Порт продакшен-сборки `make web-preview` |
+| `NETSCOPE_HEALTHCHECK_SERVER_URL`, `NETSCOPE_HEALTHCHECK_DATA_URL` | monitor | — | Адреса проверок Healthchecks (секреты; в `.env.prod` — без префикса `NETSCOPE_`). Пусто — итог только в логе |
+| `NETSCOPE_MONITOR_API_URL` | monitor | `http://127.0.0.1:8000` (в compose.prod — `http://api:8000`) | Где мониторинг проверяет `api` |
+| `NETSCOPE_MONITOR_INTERVAL_S` | monitor | `300` | Как часто выполнять проверки, секунды |
+| `NETSCOPE_MONITOR_MIN_FREE_PCT` | monitor | `15` | Свободного места на диске меньше, % — проблема |
 | `OPERATOR_NAME`, `PRIVACY_EMAIL` | compose.prod | — | Кто отвечает за сайт и адрес для вопросов о данных: видны всем в `/privacy`, обязательны для сборки образа `web` |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 | `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
@@ -327,9 +333,11 @@ backend/             Python-пакет netscope; миграции Alembic (SQL �
       schemas/       Pydantic-схемы ответов
       presenters/    результат модуля → схема ответа
     app/cli/         CLI netscope: корень и группы ingest, routing, routes
+    app/monitor/     мониторинг: проверки сервера и данных, сигналы Healthchecks
     app/worker/      воркер procrastinate: задачи и расписание, запуск роли ingest
     tiles/           BC8: классы PMTiles, сборщик Tippecanoe, манифест слоёв карты
     catalog/         BC2: страны и города GeoNames, поиск городов
+    integrations/    исходящие вызовы к сервисам (Healthchecks)
     edge/            BC11: слой лимитов L1, журнал аудита edge.audit_event
 web/                 SPA: React 19, TypeScript strict, Vite; типы API генерируются из OpenAPI
 docker/              Dockerfile backend (цели dev и prod) (с Tippecanoe и pmtiles) и frontend, образа PostgreSQL 18 + PostGIS; nginx раздачи тайлов; nginx prod с заголовками безопасности и CSP (docker/web)
@@ -337,7 +345,7 @@ compose.yaml         dev-окружение
 compose.prod.yaml    продакшен-окружение (шаг 2)
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
-docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare
+docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare, мониторинг
 docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус
 scripts/             вспомогательные скрипты (проверка диаграмм)
 .claude/agents/      агенты Claude Code для разработки и исследований

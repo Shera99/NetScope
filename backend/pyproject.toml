@@ -118,7 +118,7 @@ layers = [
     "routing | tiles",
     "catalog",
     "sources",
-    "edge",
+    "edge | integrations",
     "common",
 ]
 
@@ -165,9 +165,9 @@ source_modules = [
 forbidden_modules = ["httpx"]
 
 [[tool.importlinter.contracts]]
-name = "Воркер сам наружу не ходит (FF-02): загрузки — только через ingest.public"
+name = "Воркер и мониторинг сами наружу не ходят (FF-02): только ingest и integrations"
 type = "forbidden"
-source_modules = ["netscope.app.worker"]
+source_modules = ["netscope.app.worker", "netscope.app.monitor"]
 forbidden_modules = ["httpx"]
 # Косвенно httpx приходит через ingest.public — так и задумано, как у CLI.
 allow_indirect_imports = true
@@ -186,6 +186,7 @@ forbidden_modules = [
     "netscope.tiles._internal",
     "netscope.catalog._internal",
     "netscope.edge._internal",
+    "netscope.integrations._internal",
 ]
 # Запрещён прямой импорт; через <модуль>.public — так и задумано.
 allow_indirect_imports = true

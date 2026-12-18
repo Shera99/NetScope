@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -108,6 +108,34 @@ class Settings(BaseSettings):
             "Сколько задач воркер выполняет одновременно. Тяжёлые загрузки (очередь ingest) "
             "всё равно идут по одной — у них общая блокировка (D-02, 10 §6.1)."
         ),
+    )
+
+    healthcheck_server_url: SecretStr = Field(
+        default=SecretStr(""),
+        description=(
+            "Адрес проверки Healthchecks «server» (БД, api, воркер, диск); пусто — только лог. "
+            "Секрет: знающий адрес может слать ложные сигналы."
+        ),
+    )
+    healthcheck_data_url: SecretStr = Field(
+        default=SecretStr(""),
+        description="Адрес проверки Healthchecks «data» (свежесть, RIB-вид, загрузки).",
+    )
+    monitor_api_url: str = Field(
+        default="http://127.0.0.1:8000",
+        description="Адрес api для проверок мониторинга; в compose — http://api:8000.",
+    )
+    monitor_interval_s: int = Field(
+        default=300,
+        ge=30,
+        le=3600,
+        description="Как часто мониторинг выполняет проверки, секунды.",
+    )
+    monitor_min_free_pct: float = Field(
+        default=15.0,
+        ge=0,
+        le=100,
+        description="Свободного места на диске меньше, % — проблема (10 §14.2, A9).",
     )
 
     @property
