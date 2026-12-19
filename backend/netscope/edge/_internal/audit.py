@@ -108,6 +108,10 @@ class AuditDeduper:
         self._seen[key] = t
         return True
 
+    def forget(self, key: Hashable) -> None:
+        """Событие записать не удалось: следующее с этим ключом снова пройдёт."""
+        self._seen.pop(key, None)
+
     def _evict(self, now: float) -> None:
         """Убирает ключи с истёкшим окном; не помогло — забывает всё (потолок памяти)."""
         self._seen = {k: v for k, v in self._seen.items() if now - v < self._window_s}

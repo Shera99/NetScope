@@ -8,7 +8,8 @@
 2. реестр версий RIB-вида сверяется с данными (брошенные сборки, потеря UNLOGGED);
 3. догонялка: загрузки, чьи данные старше периода, ставятся сразу (``CATCH_UP``).
    Справочники проверяются при каждом старте: проверка — один HEAD, а файл качается,
-   только если у источника новая версия.
+   только если у источника новая версия. Подложка качается и тогда, когда её версия есть в
+   БД, а файла нет: БД восстановили из бэкапа, том данных — новый.
 """
 
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from netscope.common.config import Settings
 from netscope.common.db import connect
 from netscope.common.logging import configure_logging
 from netscope.sources.public import SourceId, source_catalog
+from netscope.tiles.public import basemap_source_path
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,13 @@ async def catch_up(settings: Settings, now: datetime | None = None) -> list[str]
     async with await connect(settings) as conn:
         states = await source_catalog(conn, None, moment)
     as_of = {state.source.id: state.data_as_of for state in states}
+    for state in states:
+        if (
+            state.source.id is SourceId.PROTOMAPS_BASEMAP
+            and state.dataset_version is not None
+            and not basemap_source_path(settings.tiles_dir, state.dataset_version).exists()
+        ):
+            as_of[state.source.id] = None
     deferred: list[str] = []
     for rule in CATCH_UP:
         due = is_due(as_of.get(rule.source), rule.max_age, moment)

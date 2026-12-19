@@ -2,15 +2,20 @@
 
 - CDN-срок — только в ``Cloudflare-CDN-Cache-Control``; ``s-maxage`` не используется нигде:
   на Cloudflare он отключает ``stale-while-revalidate`` и ``stale-if-error``.
-- Браузеру — ``Cache-Control: public, max-age=0`` и сильный ETag.
-- ETag = хеш(release_id, policy_epoch, нормализованный запрос): без ``policy_epoch``
-  после отзыва источника ``304`` оставил бы клиента с отозванным значением.
+- Браузеру — ``Cache-Control: public, max-age=0`` и ETag.
+- ETag = хеш(отпечаток данных, policy_epoch, отпечаток кода, нормализованный запрос): без
+  ``policy_epoch`` после отзыва источника ``304`` оставил бы клиента с отозванным значением,
+  без отпечатка кода — со старой схемой ответа после выкладки.
+- ``If-None-Match`` сравнивается слабо (RFC 9110 §13.1.2): nginx и CDN при сжатии ответа
+  превращают ``"…"`` в ``W/"…"``, и клиент возвращает уже слабый тег.
 """
 
 import hashlib
 from urllib.parse import urlencode
 
 from fastapi import Request, Response
+
+from netscope.common.build import code_fingerprint
 
 # stale-if-error = 4 ч — SLA снятия тайлов (07 §6.1).
 STALE_WHILE_REVALIDATE_S = 60
@@ -24,21 +29,26 @@ def normalized_query(request: Request) -> str:
 
 
 def content_etag(fingerprint: str, policy_epoch: int | str, request: Request) -> str:
-    """Сильный ETag по отпечатку данных ответа и политике.
+    """ETag по отпечатку данных ответа, политике и версии кода.
 
     Отпечаток — ``sources.data_version`` (выпуск и версии справочников, которые подменяются
     на месте без нового выпуска) или содержимое ответа («Источники», манифест слоёв).
     """
-    key = f"{fingerprint}|{policy_epoch}|{request.url.path}?{normalized_query(request)}"
+    key = (
+        f"{fingerprint}|{policy_epoch}|{code_fingerprint()}|"
+        f"{request.url.path}?{normalized_query(request)}"
+    )
     return '"' + hashlib.sha256(key.encode()).hexdigest()[:32] + '"'
 
 
 def is_not_modified(request: Request, etag: str) -> bool:
-    """``If-None-Match`` совпадает с текущим ETag — можно отдать ``304``."""
+    """``If-None-Match`` совпадает с текущим ETag (слабое сравнение) — можно отдать ``304``."""
     header = request.headers.get("if-none-match")
     if not header:
         return False
-    return header.strip() == "*" or etag in {tag.strip() for tag in header.split(",")}
+    return header.strip() == "*" or etag.removeprefix("W/") in {
+        tag.strip().removeprefix("W/") for tag in header.split(",")
+    }
 
 
 def apply_public_get(response: Response, etag: str, cdn_max_age: int) -> None:

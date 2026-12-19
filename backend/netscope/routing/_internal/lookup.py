@@ -12,7 +12,6 @@
    more-specific виден не всем peer'ам.
 """
 
-import ipaddress
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ from typing import Any
 from psycopg import sql
 
 from netscope.common.db import AsyncConn, fetch_all, fetch_one
+from netscope.common.net import parse_ip, parse_network
 from netscope.routing._internal.rib_store import edge_table, table_names
 from netscope.routing._internal.sanitize import PathFlag
 from netscope.sources.public import latest_release
@@ -249,8 +249,8 @@ def normalize_target(target: str) -> str:
     """
     value = target.strip()
     if "/" in value:
-        return str(ipaddress.ip_network(value, strict=False))
-    return str(ipaddress.ip_address(value))
+        return str(parse_network(value))
+    return str(parse_ip(value))
 
 
 async def _peers(conn: AsyncConn) -> dict[int, tuple[str, int, str, int]]:

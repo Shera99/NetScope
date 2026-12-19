@@ -25,9 +25,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from netscope import __version__
 from netscope.app.api.audit import record_policy_hits
 from netscope.app.api.envelope import new_request_id
-from netscope.app.api.errors import install_problem_handlers
+from netscope.app.api.errors import install_problem_handlers, route_template
 from netscope.app.api.limits import route_limiter
-from netscope.app.api.policy import collect_withheld
+from netscope.app.api.policy_hits import collect_withheld
 from netscope.app.api.routers.cards import router as cards_router
 from netscope.app.api.routers.compare import router as compare_router
 from netscope.app.api.routers.map import router as map_router
@@ -236,16 +236,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         hits = collect_withheld()
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        route = request.scope.get("route")
+        route = route_template(request)
         if hits:
-            await record_policy_hits(
-                _pool(request), hits, getattr(route, "path", "unmatched"), app.state.audit_deduper
-            )
+            await record_policy_hits(_pool(request), hits, route, app.state.audit_deduper)
         _ACCESS.info(
             "request",
             extra={
                 "method": request.method,
-                "route": getattr(route, "path", "unmatched"),
+                "route": route,
                 "status": response.status_code,
                 "ms": round((time.perf_counter() - started) * 1000, 1),
                 "request_id": request.state.request_id,

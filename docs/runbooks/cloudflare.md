@@ -1,4 +1,4 @@
-# Runbook: лимиты L0 в Cloudflare
+# Runbook: лимиты L0 и кеш `/v1` в Cloudflare
 
 Слой L0 (11 §8.1, 07 §7.1) — правило Cloudflare перед Tunnel: грубая защита origin по IP. Это настройка в панели Cloudflare, кода у неё нет. Остальные слои шага 2 (решение владельца 2026-12-17, 17 §4):
 
@@ -34,7 +34,26 @@ Security → WAF → Rate limiting rules → Create rule:
 
 **Что не покрыто.** Статика и тайлы идут через CDN и под правило не попадают. На шаге 3 правило перенацеливается на `POST /v1/measurements` и `/auth/*` (11 §8.2, уточнение Stage 5): правило на Free одно.
 
-## Проверка после включения
+## Правило кеша для `/v1`
+
+JSON Cloudflare по умолчанию не кеширует (07 §6.1, п. 3): без правила каждый запрос доходит до сервера, а при его сбое `stale-if-error` не работает. Домен сайта → Caching → Cache Rules → Create rule:
+
+| Поле | Значение |
+|---|---|
+| Выражение | `http.host eq "<домен>" and starts_with(http.request.uri.path, "/v1/")` |
+| Cache eligibility | Eligible for cache |
+| Edge TTL | Use cache-control header if present, bypass cache if not |
+| Browser TTL | Respect origin |
+
+Сроки задаёт сам API (`Cloudflare-CDN-Cache-Control`, 60–300 с), ошибки приходят с `no-store`. Always Online в зоне выключить: он отключает `stale-if-error`.
+
+Проверка — второй запрос подряд отвечает `cf-cache-status: HIT`:
+
+```bash
+for i in 1 2; do curl -s -D - -o /dev/null "https://<домен>/v1/sources" | grep -i cf-cache-status; done
+```
+
+## Проверка лимита после включения
 
 1. Из своей сети сделать 150 запросов за несколько секунд:
 

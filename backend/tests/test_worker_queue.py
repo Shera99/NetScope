@@ -1,6 +1,7 @@
 """Воркер против PostgreSQL: схема очереди, выполнение задач, зависшие задачи, догонялка."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -10,6 +11,8 @@ from netscope.app.worker import runner, tasks
 from netscope.app.worker.app import QUEUE_DEFAULT, app, make_connector
 from netscope.common.config import get_settings
 from netscope.routing.public import RibReconcileReport
+from netscope.sources.public import SourceId, sync_registry, upsert_dataset_version
+from netscope.tiles.public import basemap_source_path
 
 pytestmark = pytest.mark.integration
 
@@ -115,3 +118,21 @@ async def test_lost_rib_triggers_rebuild(worker_db: str, monkeypatch: pytest.Mon
     assert report is not None
     assert report.needs_rebuild
     assert _jobs(worker_db) == [("refresh_rib", "todo", 0)]
+
+
+async def test_catch_up_refetches_lost_basemap_file(worker_db: str) -> None:
+    """БД из бэкапа, том данных пуст: подложка свежая по БД, но файла нет — загрузка нужна."""
+    now = datetime.now(UTC)
+    with psycopg.connect(worker_db, autocommit=True) as conn, conn.transaction():
+        sync_registry(conn)
+        upsert_dataset_version(
+            conn, SourceId.PROTOMAPS_BASEMAP.value, "20261216-z3", now, "published"
+        )
+    settings = get_settings()
+    source_file = basemap_source_path(settings.tiles_dir, "20261216-z3")
+    source_file.parent.mkdir(parents=True)
+    source_file.touch()
+    async with app.open_async():
+        assert "refresh_basemap" not in await runner.catch_up(settings)
+        source_file.unlink()
+        assert await runner.catch_up(settings) == ["refresh_basemap"]

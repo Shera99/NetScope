@@ -5,6 +5,7 @@
 пути убирается; ETag меняется, чтобы закешированный ответ не подтверждался ``304``.
 """
 
+from datetime import UTC, datetime
 from typing import Any
 
 import psycopg
@@ -12,6 +13,12 @@ import pytest
 from fastapi.testclient import TestClient
 from test_api_cards import api  # noqa: F401  (фикстура: RIB-вид, реестр AS, ребро)
 from test_api_routes import _problem
+
+from netscope.app.api import audit
+from netscope.app.api.errors import endpoint_error
+from netscope.edge.public import record_events
+from netscope.routes.public import RouteResult
+from netscope.sources.public import SourceId
 
 ROUTE = {"a": "AS100", "b": "8.8.8.8"}
 
@@ -134,3 +141,79 @@ def test_license_404_and_hidden_variant_are_audited(
     # В журнале нет запросов пользователя: ни адресов из ?a=/?b=, ни путей с IP.
     dump = repr(_audit(migrated_db))
     assert "8.8.8.8" not in dump and "AS100" not in dump
+
+
+@pytest.mark.integration
+def test_withheld_rib_hides_endpoints_and_substitution(
+    api: TestClient,  # noqa: F811
+    migrated_db: str,
+) -> None:
+    """Пути скрыты — значит, и AS, префикс и подстановка из того же RIB-вида не выдаются."""
+    params = {"a": "8.8.8.9", "b": "8.8.8.8"}
+    before = api.get("/v1/routes", params=params).json()["data"]
+    assert before["source_endpoint"]["effective"]["asn"] == 15169
+    assert before["destination_endpoint"]["effective"]["prefix"] is not None
+    assert api.get("/v1/routes", params=ROUTE).json()["data"]["source_endpoint"]["substitution"]
+
+    _withhold(migrated_db, "ripe_ris")
+    data = api.get("/v1/routes", params=params).json()["data"]
+    assert data["source_endpoint"]["effective"] == {
+        "type": "ip",
+        "asn": None,
+        "prefix": None,
+        "ip": "8.8.8.9",
+    }
+    assert data["destination_endpoint"]["effective"] == {
+        "type": "ip",
+        "asn": None,
+        "prefix": None,
+        "ip": "8.8.8.8",
+    }
+    data = api.get("/v1/routes", params=ROUTE).json()["data"]
+    assert data["source_endpoint"]["substitution"] is None
+    assert data["source_endpoint"]["effective"]["asn"] == 100  # введено пользователем
+
+
+def test_moas_candidates_hidden_when_rib_withheld() -> None:
+    """Кандидаты MOAS — origin AS из RIB-вида: при отозванном RIS их нет."""
+    result = RouteResult(
+        status="unavailable",
+        source=None,
+        destination=None,
+        dataset_version_id=1,
+        data_as_of=datetime(2026, 12, 15, tzinfo=UTC),
+        reason_code="ENDPOINT_AMBIGUOUS",
+        candidates=(13238, 208398),
+    )
+    assert [c.asn for c in endpoint_error(result).candidates or []] == [13238, 208398]
+    assert endpoint_error(result, frozenset({SourceId.RIPE_RIS})).candidates is None
+
+
+@pytest.mark.integration
+def test_hidden_search_results_are_audited(api: TestClient, migrated_db: str) -> None:  # noqa: F811
+    _withhold(migrated_db, "iptoasn")
+    api.get("/v1/search", params={"q": "GOOGLE"})
+    assert ("/v1/search", {"effect": "result_hidden", "source_set": ["iptoasn"]}) in [
+        (r[3], r[4]) for r in _audit(migrated_db)
+    ]
+
+
+@pytest.mark.integration
+def test_failed_audit_write_is_retried(
+    api: TestClient,  # noqa: F811
+    migrated_db: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Сбой записи не занимает окно дедупликации: событие пишет следующий запрос."""
+    _withhold(migrated_db, "iptoasn")
+    real = record_events
+
+    async def broken(*_: Any) -> None:
+        raise psycopg.OperationalError("нет связи")
+
+    monkeypatch.setattr(audit, "record_events", broken)
+    assert api.get("/v1/asns/3356").status_code == 200
+    assert _audit(migrated_db) == []
+    monkeypatch.setattr(audit, "record_events", real)
+    api.get("/v1/asns/3356")
+    assert len(_audit(migrated_db)) == 1

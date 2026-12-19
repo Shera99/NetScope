@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Проверка выгрузки тайлов (docker/tiles-sync) на настоящем S3 API: Versity S3 Gateway вместо
 # R2 и заглушка вместо API очистки Cloudflare. Проверяется: порядок и заголовки, повтор без
-# выгрузок, удаление и очистка CDN при отзыве, сбой очистки с повтором, защита от пустого
+# выгрузок (и без случайных удалений при длинном списке файлов), удаление и очистка CDN при отзыве, сбой очистки с повтором, защита от пустого
 # тома, CORS и Range. Всё временное удаляется в конце, на хост ничего не ставится.
 set -euo pipefail
 
@@ -49,7 +49,7 @@ sync() {
   docker run --rm --network "$NET" --read-only --tmpfs /tmp --cap-drop ALL -v "$VOL:/src:ro" -v "$STATE:/state" \
     "${RC[@]}" -e TILES_DIR=/src -e TILES_REMOTE=r2:tiles/tiles -e TILES_ORIGIN=https://tiles.example \
     -e APP_ORIGIN="$SITE" -e CF_ZONE_ID=zone1 -e CF_PURGE_TOKEN=secret-token -e "CF_API=http://$CF$CF_PATH" \
-    "$IMG" once 2>&1
+    --entrypoint bash "$IMG" -c 'for _ in $(seq "$1"); do tiles-sync once || exit; done' _ "${ONCE_LOOP:-1}" 2>&1
 }
 rc() { docker run --rm --network "$NET" "${RC[@]}" --entrypoint rclone "$IMG" "$@" 2>/dev/null; }
 get() { docker run --rm --network "$NET" --entrypoint curl "$IMG" -s -D - -o /dev/null -H "Origin: $SITE" "$@" | tr -d '\r'; }
@@ -96,6 +96,15 @@ echo "== повтор без изменений"
 out="$(sync)"; grep -q 'uploaded\|deleted\|is now\|purged' <<<"$out" && fail "лишняя работа: $out"
 ok "ничего не выгружено"
 
+echo "== длинная история манифеста: 40 сверок подряд ничего не удаляют"
+src 'for i in $(seq 100 140); do echo "{}" > manifest/$i.json; done; echo x > open-v1.pmtiles'
+out="$(ONCE_LOOP=40 sync)" || fail "сверка: $out"
+[[ "$(grep -c 'deleted' <<<"$out")" == 0 ]] || fail "удалён живой файл: $(grep -m3 deleted <<<"$out")"
+src 'for i in $(seq 100 140); do unlink manifest/$i.json; done; unlink open-v1.pmtiles'
+out="$(sync)" || fail "сверка: $out"
+[[ "$(grep -c 'deleted' <<<"$out")" == 42 ]] || fail "лишнее не удалено: $out"
+ok "живые файлы на месте, лишние удалены"
+
 echo "== отзыв: слой снят, очистка CDN сначала не удаётся"
 src "rm base-v1.pmtiles; $(manifest 2 -)"
 CF_PATH=/fail; out="$(sync)" && fail "сбой очистки не замечен: $out"
@@ -110,6 +119,6 @@ ok "файл удалён из хранилища, адреса очищены �
 echo "== указатель без файла (том не подключён): хранилище не трогаем"
 src "$(manifest 3 base-lost.pmtiles)"
 out="$(sync)" && fail "пропущена потеря файла: $out"
-rc cat r2:tiles/tiles/current.json | grep -q '"manifest_version":2' || fail "указатель сменился"
+[[ "$(rc cat r2:tiles/tiles/current.json)" == *'"manifest_version":2'* ]] || fail "указатель сменился"
 ok "остановлено: $(grep -o 'file is missing[^"]*' <<<"$out")"
 echo "OK"

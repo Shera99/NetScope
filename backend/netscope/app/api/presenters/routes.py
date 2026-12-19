@@ -5,8 +5,8 @@
 данных (какой вариант, его ``route_id`` и время наблюдения) принимает модуль ``routes``.
 
 Лицензионная политика (``app/api/policy.py``): вариант с отозванным источником пути не
-выдаётся, имена AS (iptoasn) и места (DB-IP) отозванного набора — ``null`` с
-``*_reason_code``.
+выдаётся, а без вариантов — и подстановка с AS и префиксами концов из RIB-вида; имена AS
+(iptoasn) и места (DB-IP) отозванного набора — ``null`` с ``*_reason_code``.
 """
 
 from fastapi import Request
@@ -15,11 +15,11 @@ from netscope.app.api.envelope import Meta, build_meta
 from netscope.app.api.errors import ReasonCode
 from netscope.app.api.policy import (
     NO_WITHHELD,
-    note_withheld,
     reason,
     require_displayable,
     source_set,
 )
+from netscope.app.api.policy_hits import ROUTING_SOURCES, note_withheld
 from netscope.app.api.schemas.routes import (
     AsnRef,
     BasisOut,
@@ -84,7 +84,7 @@ def route_set(
         if result.destination
         else None
     )
-    shown = [v for v in result.variants if not variant_sources(v) & withheld]
+    shown = _shown(result, withheld)
     if len(shown) < len(result.variants):
         hidden = {s for v in result.variants for s in variant_sources(v)} & withheld
         note_withheld("variant_hidden", hidden)
@@ -174,6 +174,11 @@ def route_meta(
     )
 
 
+def _shown(result: RouteResult, withheld: frozenset[SourceId]) -> list[PathVariant]:
+    """Варианты пути без отозванных наборов среди источников."""
+    return [v for v in result.variants if not variant_sources(v) & withheld]
+
+
 def endpoint_out(
     endpoint: Endpoint,
     result: RouteResult,
@@ -181,43 +186,47 @@ def endpoint_out(
     is_source: bool,
     withheld: frozenset[SourceId] = NO_WITHHELD,
 ) -> EndpointOut:
-    """Конечная точка: запрошенное, во что разрешено, подстановка (для A), место по geo-IP."""
+    """Конечная точка: запрошенное, во что разрешено, подстановка (для A), место по geo-IP.
+
+    Ни одного варианта показать нельзя — подстановки нет, а AS и префикс, найденные по LPM в
+    отозванном RIB-виде, — ``null`` (как карточка префикса, которая в этом случае — ``404``).
+    Введённое пользователем остаётся.
+    """
     c = classify(endpoint.requested)
+    shown = _shown(result, withheld)
+    hidden = withheld & ROUTING_SOURCES if not shown else frozenset()
+    if hidden:
+        note_withheld("field_hidden", hidden)
     if is_source:
         effective = EffectiveEndpoint(
             type=c.kind if c.kind in ("asn", "ip", "prefix") else "asn",
-            asn=endpoint.asn,
+            asn=None if hidden and c.kind != "asn" else endpoint.asn,
             prefix=c.value if c.kind == "prefix" else None,
             ip=c.value if c.kind == "ip" else None,
         )
     else:
         effective = EffectiveEndpoint(
             type="ip" if c.kind == "ip" else "prefix",
-            asn=result.destination_origin,
-            prefix=endpoint.effective,
+            asn=None if hidden else result.destination_origin,
+            prefix=endpoint.effective if not hidden else (c.value if c.kind == "prefix" else None),
             ip=c.value if c.kind == "ip" else None,
         )
     method = "asn" if endpoint.resolution_method == "asn" else "lpm"
     substitution = None
-    if is_source and result.substitution is not None:
+    if is_source and result.substitution is not None and shown:
         s = result.substitution
         vantage = None
         if s.level is SubstitutionLevel.S0:
             vantage = AsnRef(type="asn", asn=s.from_asn)
-        elif s.via_asns:
-            vantage = AsnRef(type="asn", asn=s.via_asns[0])
+        elif via := _via_shown(result, shown):
+            vantage = AsnRef(type="asn", asn=via[0])
         substitution = SubstitutionOut(
             level=s.level.value,
             method=s.method,
             vantage=vantage,
             banner=_BANNER.get(s.level),
             # Подстановка выбрана по показанным вариантам (скрытые в ответ не входят).
-            source_set=source_set(
-                source
-                for v in result.variants
-                if not (used := variant_sources(v)) & withheld
-                for source in used
-            ),
+            source_set=source_set(source for v in shown for source in variant_sources(v)),
         )
     point = result.source_position if is_source else result.destination_position
     place_reason = reason(withheld, SourceId.DBIP_LITE) if point is not None else None
@@ -239,6 +248,18 @@ def endpoint_out(
         place=place,
         place_reason_code=place_reason,
     )
+
+
+def _via_shown(result: RouteResult, shown: list[PathVariant]) -> tuple[int, ...]:
+    """AS, откуда показан путь; если часть вариантов скрыта — только AS показанных."""
+    if result.substitution is None:
+        return ()
+    via = result.substitution.via_asns
+    if len(shown) == len(result.variants):
+        return via
+    seen = {asn for v in shown for _, asn in v.peers}
+    seen |= {v.attachment[1] for v in shown if v.attachment is not None}
+    return tuple(asn for asn in via if asn in seen)
 
 
 def logical(

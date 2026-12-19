@@ -179,3 +179,38 @@ def test_reference_reload_changes_etag(api: TestClient, migrated_db: str) -> Non
     assert after.json()["data"]["name"]["value"] == "LUMEN - Lumen Technologies"
     ip_after = api.get("/v1/ips/8.8.8.8", headers={"If-None-Match": ip.headers["ETag"]})
     assert ip_after.status_code == 200
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/v1/ips/fe80::1%25eth0",
+        "/v1/prefixes/fe80::%25a/64",
+        "/v1/routes?a=fe80::1%25eth0&b=8.8.8.8",
+        "/v1/routes?a=8.8.8.8&b=fe80::1%25eth0",
+        "/v1/search?q=ab%00c",
+    ],
+)
+def test_unparsable_input_is_422(api: TestClient, url: str) -> None:
+    """Зона IPv6 и NUL не доходят до PostgreSQL: 422, а не 500."""
+    assert api.get(url).status_code == 422
+
+
+@pytest.mark.integration
+def test_search_with_ipv6_zone_is_text(api: TestClient) -> None:
+    r = api.get("/v1/search", params={"q": "fe80::1%a"})
+    assert (r.status_code, r.json()["data"]["results"]) == (200, [])
+
+
+@pytest.mark.integration
+def test_statement_timeout_is_set(api: TestClient) -> None:
+    """Запрос API к БД ограничен по времени (11 §8)."""
+
+    async def shown() -> str:
+        async with api.app.state.pool.connection() as conn:  # type: ignore[attr-defined]
+            row = await (await conn.execute("SHOW statement_timeout")).fetchone()
+            return str(row[0])
+
+    assert api.portal is not None
+    assert api.portal.call(shown) == "5s"

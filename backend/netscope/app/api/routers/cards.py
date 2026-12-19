@@ -9,7 +9,6 @@
 ``lpm``), отображение в схемы — ``presenters.cards``, здесь — разбор запроса и кеш.
 """
 
-import ipaddress
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request, Response
@@ -19,10 +18,12 @@ from netscope.app.api.deps import DbConn, Withheld
 from netscope.app.api.envelope import Envelope, Links, PageInfo, build_meta
 from netscope.app.api.errors import ApiError, TransportCode, invalid, problem_examples
 from netscope.app.api.paging import cursor_offset, page_links
-from netscope.app.api.policy import ROUTING_SOURCES, policy_token, sources_of
+from netscope.app.api.policy import policy_token, sources_of
+from netscope.app.api.policy_hits import ROUTING_SOURCES
 from netscope.app.api.presenters import cards as present
 from netscope.app.api.schemas.cards import AddressCard, AsCard, NeighborOut, OriginPrefixOut
 from netscope.common.db import AsyncConn
+from netscope.common.net import parse_ip, parse_network
 from netscope.routes.public import address_info
 from netscope.routing.public import (
     as_neighbors,
@@ -205,7 +206,7 @@ async def get_prefix_card(
     RIB — ``200`` с ``matched_prefix: null``. Фаза 1a.
     """
     try:
-        query = str(ipaddress.ip_network(f"{network}/{length}", strict=False))
+        query = str(parse_network(f"{network}/{length}"))
     except ValueError as exc:
         raise invalid("network", "Not an IP prefix") from exc
     return await _address_card(request, response, conn, withheld, query, is_ip=False)
@@ -232,7 +233,7 @@ async def get_ip_card(
     DB-IP Lite (город, не проверено). Hostname не принимается. Фаза 1a.
     """
     try:
-        query = str(ipaddress.ip_address(ip))
+        query = str(parse_ip(ip))
     except ValueError as exc:
         raise invalid("ip", "Not an IP address") from exc
     return await _address_card(request, response, conn, withheld, query, is_ip=True)

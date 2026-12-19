@@ -18,7 +18,7 @@ import logging
 import psycopg
 from psycopg_pool import PoolTimeout
 
-from netscope.app.api.policy import PolicyHit
+from netscope.app.api.policy_hits import PolicyHit
 from netscope.common.db import ConnectionPool
 from netscope.edge.public import AuditDeduper, AuditEvent, record_events
 
@@ -30,36 +30,37 @@ RULE_ID = "source_withheld"
 AUDIT_TIMEOUT_S = 2.0
 
 
-def policy_events(hits: set[PolicyHit], route: str, deduper: AuditDeduper) -> list[AuditEvent]:
-    """События журнала по отметкам запроса, кроме уже записанных в этом окне."""
-    events = []
-    for effect, sources in sorted(hits):
-        if not deduper.admit((effect, sources, route)):
-            continue
-        events.append(
-            AuditEvent(
-                action=ACTION,
-                decision="deny",
-                rule_id=RULE_ID,
-                resource_type=route,
-                payload={"effect": effect, "source_set": list(sources)},
-            )
-        )
-    return events
-
-
 async def record_policy_hits(
     pool: ConnectionPool, hits: set[PolicyHit], route: str, deduper: AuditDeduper
 ) -> None:
-    """Пишет отметки политики в журнал; сбой только логируется (ответ уже отдан)."""
-    events = policy_events(hits, route, deduper)
-    if not events:
+    """Пишет отметки политики, кроме уже записанных в этом окне, в журнал.
+
+    Сбой только логируется (ответ уже собран), но окно дедупликации не занимает: то же
+    срабатывание запишет следующий запрос.
+    """
+    fresh = [hit for hit in sorted(hits) if deduper.admit((*hit, route))]
+    if not fresh:
         return
     try:
         async with pool.connection(timeout=AUDIT_TIMEOUT_S) as conn:
-            await record_events(conn, events)
-    except (psycopg.Error, PoolTimeout, OSError) as exc:
+            await record_events(conn, [_event(hit, route) for hit in fresh])
+    except BaseException as exc:
+        for hit in fresh:
+            deduper.forget((*hit, route))
+        if not isinstance(exc, (psycopg.Error, PoolTimeout, OSError)):
+            raise
         logger.error(
             "audit_event не записан",
             extra={"action": "audit_write_failed", "route": route, "error": type(exc).__name__},
         )
+
+
+def _event(hit: PolicyHit, route: str) -> AuditEvent:
+    effect, sources = hit
+    return AuditEvent(
+        action=ACTION,
+        decision="deny",
+        rule_id=RULE_ID,
+        resource_type=route,
+        payload={"effect": effect, "source_set": list(sources)},
+    )

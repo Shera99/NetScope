@@ -2,7 +2,8 @@
 # Проверка server-setup.sh и deploy.sh без сервера: «сервер» — контейнер Debian 13 с systemd
 # и своим Docker внутри. Проверяется:
 #   1. отказ настройки без ключа у root; настройка и её повтор; ufw, sshd, вход по ключу;
-#   2. выкладка коммита, выкладка следующего, откат; откат при схеме БД новее кода;
+#   2. выкладка коммита, выкладка следующего (образы другие — контейнеры заменяются), откат;
+#      откат при схеме БД новее кода; версия, где api не поднимается, — диагностика и откат;
 #   3. отказы: правки в репозитории, открытый .env.prod, идущая загрузка;
 #   4. перезапуск Docker останавливает PostgreSQL чисто — UNLOGGED (RIB-вид) цел.
 # Образы собираются здесь и загружаются в «сервер» готовыми: сборка на сервере — те же
@@ -109,12 +110,20 @@ g init -q -b main && g add -A && g commit -qm one
 first="$(g rev-parse --short=12 HEAD)"
 echo two > "$WORK/src/SERVER_TEST" && g add -A && g commit -qm two
 second="$(g rev-parse --short=12 HEAD)"
+echo broken > "$WORK/src/SERVER_TEST" && g add -A && g commit -qm broken
+broken="$(g rev-parse --short=12 HEAD)"
+g branch broken && g reset -q --hard "$second"
 git clone -q --bare "$WORK/src" "$WORK/origin.git"
 root 'cp -r /host/origin.git /srv/origin.git'
-load_images() { # load_images <коммит> — образы «сервера» с тегом коммита
-  local image images=(netscope/postgres:18-postgis3)
+load_images() { # load_images <коммит> [Dockerfile для app] — образы «сервера» с тегом коммита
+  local image extra images=(netscope/postgres:18-postgis3)
   for image in app web backup tiles-sync; do
-    docker tag "netscope/$image:local" "netscope/$image:$1"
+    # Метка: у каждого коммита свои образы, иначе compose не заменил бы контейнеры.
+    extra="LABEL commit=$1"
+    [[ "$image" != app || -z "${2:-}" ]] || extra="$2"
+    printf 'FROM netscope/%s:local\n%s\n' "$image" "$extra" \
+      | docker build -q --platform "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "netscope/$image:local")" \
+        -t "netscope/$image:$1" - >/dev/null
     images+=("netscope/$image:$1")
   done
   docker save "${images[@]}" | docker exec -i "$SRV" docker load >/dev/null
@@ -141,12 +150,19 @@ released() { # released <коммит> — работает именно он
 deploy "scripts/deploy.sh $first" || fail "первая выкладка"
 released "$first"
 # Образов второго коммита ещё нет, сети тоже: сборка падает, прежняя версия остаётся.
-expect_refusal 'сборка не удалась' 'scripts/deploy.sh'
+# --force: воркер без сети держит загрузки в работе, отказ из-за них проверяется ниже.
+expect_refusal 'сборка не удалась' 'scripts/deploy.sh --force'
 released "$first"
 load_images "$second"
-deploy "scripts/deploy.sh" || fail "выкладка main"
+deploy "scripts/deploy.sh --force" || fail "выкладка main"
 released "$second"
-out="$(deploy "scripts/deploy.sh $first")" || fail "откат: $out"
+[[ "$(deploy "docker inspect -f '{{.Config.Image}} {{index .Config.Labels \"commit\"}}' netscope-prod-api-1")" == *" $second" ]] \
+  || fail "контейнер api не заменён"
+load_images "$broken" 'ENTRYPOINT ["sh", "-c", "[ \"$1\" = api ] && exec sleep 900; exec netscope \"$@\"", "sh"]'
+expect_refusal "Откат: scripts/deploy.sh $second" 'scripts/deploy.sh broken --force'
+out="$(deploy "scripts/deploy.sh $second --force")" || fail "откат со сломанной версии: $out"
+released "$second"
+out="$(deploy "scripts/deploy.sh $first --force")" || fail "откат: $out"
 [[ "$out" == *"уже собраны"* ]] || fail "откат пересобирает образы"
 released "$first"
 
@@ -154,7 +170,7 @@ P="docker compose -f compose.prod.yaml --env-file .env.prod"
 sql() { deploy "$P exec -T db psql -U netscope -AtX -v ON_ERROR_STOP=1 -c \"$1\""; }
 revision="$(sql 'SELECT version_num FROM alembic_version')"
 sql "UPDATE alembic_version SET version_num = '9999'" >/dev/null
-out="$(deploy "scripts/deploy.sh $second")" || fail "схема новее кода: $out"
+out="$(deploy "scripts/deploy.sh $second --force")" || fail "схема новее кода: $out"
 [[ "$out" == *"миграции пропущены"* ]] || fail "миграции не пропущены"
 sql "UPDATE alembic_version SET version_num = '$revision'" >/dev/null
 released "$second"

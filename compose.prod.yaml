@@ -60,6 +60,9 @@ services:
     # Остановка с контрольной точкой. Не успела (SIGKILL через 10 с по умолчанию) — PostgreSQL
     # при старте очистит UNLOGGED, и маршруты не отвечают до пересборки RIB-вида (D-26).
     stop_grace_period: 120s
+    # Не хватило памяти — ядро убивает сначала воркер (его задача повторится), в последнюю
+    # очередь PostgreSQL: его аварийная остановка стоит RIB-вида (10 §3.2).
+    oom_score_adj: -900
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -78,6 +81,7 @@ services:
   api:
     <<: *app
     command: ["api", "--host", "0.0.0.0", "--port", "8000"]
+    oom_score_adj: -500
     depends_on:
       migrate: { condition: service_completed_successfully }
     healthcheck:
@@ -91,6 +95,7 @@ services:
   worker:
     <<: *app
     command: ["worker", "--role", "ingest"]
+    oom_score_adj: 500
     environment:
       <<: *app-env
       NETSCOPE_MRT_CACHE_MAX_AGE_HOURS: ${MRT_CACHE_MAX_AGE_HOURS:-72}
@@ -199,6 +204,15 @@ services:
     # Только localhost: для проверки на сервере (curl) и локально; снаружи — через Tunnel.
     ports:
       - "127.0.0.1:${PROD_WEB_PORT:-8088}:8080"
+    # Без root (10 §5.2): порт 8080, временные файлы nginx — в памяти.
+    user: "101:101"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     logging: *logging
 
   # Cloudflare Tunnel (17 §4): исходящее соединение к Cloudflare, публичный hostname
@@ -211,6 +225,9 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on: [web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     logging: *logging
 
 volumes:

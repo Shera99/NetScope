@@ -78,7 +78,7 @@ purge() { # адреса из PENDING — пачками по 30; очищенн
 }
 
 sync_once() {
-  local pointer="${STATE}/current.json" have want name size
+  local pointer="${STATE}/current.json" have want keep name size
   [[ -f "${SRC}/current.json" ]] || { log "nothing published yet"; return 0; }
   # Снимок указателя: публикация может идти одновременно с выгрузкой.
   cp "${SRC}/current.json" "$pointer"
@@ -109,9 +109,12 @@ sync_once() {
     log "current.json is now v$(jq -r .manifest_version "$pointer")"
   fi
 
+  # Без конвейера: grep -q выходит на первом совпадении, предыдущая команда получает SIGPIPE,
+  # и с pipefail «нашёл» превращалось бы в «нет такого файла» — удалялся бы живой слой.
+  keep="$(cut -d' ' -f2- <<<"$want")"$'\n'"$referenced"
   while read -r size name; do
     [[ -n "$name" && "$name" != current.json ]] || continue
-    if ! cut -d' ' -f2- <<<"$want" | grep -qxF "$name"; then
+    if ! grep -qxF -- "$name" <<<"$keep"; then
       echo "$name" >> "$PENDING"
       rclone deletefile "${REMOTE}/${name}"
       log "deleted ${name}"

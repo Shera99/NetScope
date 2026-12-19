@@ -10,11 +10,13 @@ from test_catalog import CITIES, COUNTRIES
 
 from netscope.catalog.public import replace_geonames
 from netscope.sources.public import SourceId, sync_registry, upsert_dataset_version
+from netscope.tiles._internal import manifest
 from netscope.tiles._internal.open_class import city_minzoom
 from netscope.tiles.public import (
     OPEN,
     PmtilesFormatError,
     TileBuildError,
+    TilePublishError,
     VectorLayer,
     basemap_source_path,
     build_vector_tiles,
@@ -208,3 +210,45 @@ def test_open_class_is_built_from_catalog(migrated_db: str, tmp_path: Path) -> N
 def test_city_minzoom_by_population(population: int, zoom: int) -> None:
     """Крупные города — с малых zoom, мелкие — при приближении."""
     assert city_minzoom(population) == zoom
+
+
+@pytest.mark.integration
+def test_failed_class_keeps_layer_and_does_not_block_withdrawal(
+    migrated_db: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Сбой сборки городов: их слой прежний, а отозванная подложка всё равно снята."""
+    _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
+    replace_geonames(migrated_db, COUNTRIES, CITIES, "geonames@2026-12-16", T0 - timedelta(days=1))
+    publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    old_open = next(public_dir(tmp_path).glob("open-*.pmtiles")).name
+
+    def broken(*_: object) -> Path:
+        raise TileBuildError("нет места")
+
+    monkeypatch.setitem(manifest._VECTOR_BUILDERS, "open", broken)
+    replace_geonames(migrated_db, COUNTRIES, CITIES, "geonames@2026-12-17", T0)
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'protomaps_basemap'"
+        )
+    with pytest.raises(TilePublishError, match="нет места") as caught:
+        publish_manifest(migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1))
+    report = caught.value.report
+    assert report.available == ("open",)
+    assert ("base", "SOURCE_NOT_DISPLAYABLE") in report.unavailable
+    assert report.removed_files == ("base-20261216-z3.pmtiles",)
+    current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
+    assert current["layers"][1]["url"] == f"/tiles/{old_open}"
+
+
+@pytest.mark.integration
+def test_lost_basemap_file_keeps_layer(migrated_db: str, tmp_path: Path) -> None:
+    """БД восстановлена, том данных пуст: слой подложки остаётся — её файл цел в R2."""
+    _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
+    publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    basemap_source_path(tmp_path, "20261216-z3").unlink()
+    next(public_dir(tmp_path).glob("base-*.pmtiles")).unlink()
+    with pytest.raises(TilePublishError):
+        publish_manifest(migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1))
+    current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
+    assert current["layers"][0]["available"] is True

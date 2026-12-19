@@ -190,14 +190,23 @@ def register_artifact(
         """,
         (artifact_type, ref, output_class, built_at),
     ).fetchone()
-    artifact_id = int(required_row(row, "artifact RETURNING")[0])
+    new_id = int(required_row(row, "artifact RETURNING")[0])
     for dv_id in input_ids:
         conn.execute(
             "INSERT INTO sources.artifact_lineage (artifact_id, dataset_version_id) "
             "VALUES (%s, %s) ON CONFLICT DO NOTHING",
-            (artifact_id, dv_id),
+            (new_id, dv_id),
         )
-    return artifact_id
+    return new_id
+
+
+def artifact_id(conn: Connection[Any], artifact_type: str, ref: str) -> int | None:
+    """Ключ зарегистрированного артефакта или ``None``."""
+    row = conn.execute(
+        "SELECT artifact_id FROM sources.artifact WHERE artifact_type = %s AND ref = %s",
+        (artifact_type, ref),
+    ).fetchone()
+    return int(row[0]) if row else None
 
 
 def source_db_id(conn: Connection[Any], code: str) -> int:

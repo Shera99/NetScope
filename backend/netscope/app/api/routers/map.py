@@ -10,8 +10,9 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from netscope.app.api.caching import content_etag, public_get
-from netscope.app.api.deps import DbConn
-from netscope.app.api.envelope import POLICY_EPOCH, Envelope, Links, build_meta
+from netscope.app.api.deps import DbConn, Withheld
+from netscope.app.api.envelope import Envelope, Links, build_meta
+from netscope.app.api.policy import policy_token
 from netscope.app.api.presenters.map import layer_sources, map_layers
 from netscope.app.api.schemas.map import MapLayers
 from netscope.tiles.public import current_manifest
@@ -32,19 +33,22 @@ _EXTRA = {"x-netscope-phase": "1a", "x-netscope-cost": 1, "x-netscope-cache": "p
     responses={304: {"description": "Не изменилось."}},
     openapi_extra=_EXTRA,
 )
-async def get_map_layers(request: Request, response: Response, conn: DbConn) -> Any:
+async def get_map_layers(
+    request: Request, response: Response, conn: DbConn, withheld: Withheld
+) -> Any:
     """Манифест слоёв карты (D-08): для каждого лицензионного класса PMTiles — URL файла,
     версия, диапазон zoom, момент данных и атрибуция; недоступный слой — с ``reason_code``
     (``SOURCE_NOT_DISPLAYABLE`` по условиям лицензии, ``DATA_REBUILDING`` — файл ещё не
-    собран). Каноническая запись — ``current.json`` рядом с тайлами; ответ совпадает с ним.
+    собран). Каноническая запись — ``current.json`` рядом с тайлами; ответ совпадает с ним,
+    кроме слоёв источника, отозванного после публикации: они недоступны сразу.
     Манифест ещё не публиковался — ``layers`` пуст. Фаза 1a.
     """
-    data = map_layers(await current_manifest(conn))
-    etag = content_etag(data.model_dump_json(by_alias=True), POLICY_EPOCH, request)
+    data = map_layers(await current_manifest(conn), withheld)
+    etag = content_etag(data.model_dump_json(by_alias=True), policy_token(withheld), request)
     if (hit := public_get(request, response, etag, MAP_LAYERS_CDN_MAX_AGE)) is not None:
         return hit
     return Envelope[MapLayers](
         data=data,
-        meta=build_meta(request, release=None, used=layer_sources(data)),
+        meta=build_meta(request, release=None, used=layer_sources(data), withheld=withheld),
         links=Links(self_=request.url.path),
     )

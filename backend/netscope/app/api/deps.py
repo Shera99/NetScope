@@ -27,9 +27,14 @@ async def db_connection(request: Request) -> AsyncIterator[AsyncConn]:
 DbConn = Annotated[AsyncConn, Depends(db_connection)]
 
 
-async def withheld(conn: DbConn) -> frozenset[SourceId]:
-    """Отозванные наборы — на каждом запросе: политика применяется при чтении (07 §14)."""
-    return await withheld_sources(conn)
+async def withheld(request: Request, conn: DbConn) -> frozenset[SourceId]:
+    """Отозванные наборы — на каждом запросе: политика применяется при чтении (07 §14).
+
+    Остаются и в ``request.state``: их читает перевод доменных ошибок (``errors.py``).
+    """
+    found = await withheld_sources(conn)
+    request.state.withheld = found
+    return found
 
 
 Withheld = Annotated[frozenset[SourceId], Depends(withheld)]

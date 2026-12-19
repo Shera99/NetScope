@@ -21,7 +21,12 @@ from netscope.tiles._internal.classes import (
     basemap_source_path,
     public_dir,
 )
-from netscope.tiles._internal.manifest import PublishReport, current_manifest, publish_manifest
+from netscope.tiles._internal.manifest import (
+    PublishReport,
+    TilePublishError,
+    current_manifest,
+    publish_manifest,
+)
 from netscope.tiles._internal.pmtiles import PmtilesFormatError, PmtilesHeader, read_header
 from netscope.tiles._internal.tippecanoe import (
     TileBuildError,
@@ -43,6 +48,7 @@ __all__ = [
     "PublishReport",
     "TileBuildError",
     "TileClass",
+    "TilePublishError",
     "VectorLayer",
     "basemap_source_path",
     "build_vector_tiles",

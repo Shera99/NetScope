@@ -23,6 +23,7 @@ from psycopg_pool import PoolTimeout
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from netscope.app.api.policy_hits import ROUTING_SOURCES, note_withheld
 from netscope.routes.public import (
     DuplicateRouteError,
     EndpointUnresolvedError,
@@ -32,6 +33,7 @@ from netscope.routes.public import (
     RouteResult,
 )
 from netscope.routing.public import DataRebuildingError
+from netscope.sources.public import SourceId
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +197,11 @@ class ApiError(Exception):
         self.candidates = candidates
 
 
+def route_template(request: Request) -> str:
+    """Шаблон пути (``/v1/ips/{ip}``) для логов: в самом пути бывает IP пользователя."""
+    return str(getattr(request.scope.get("route"), "path", "unmatched"))
+
+
 def problem_response(request: Request, err: ApiError) -> JSONResponse:
     """Тело Problem, ``no-store`` и ``Retry-After`` (07 §4.1, §6.1: ошибки не кешируются)."""
     request_id = str(getattr(request.state, "request_id", ""))
@@ -252,7 +259,7 @@ def install_problem_handlers(app: FastAPI) -> None:
     @app.exception_handler(psycopg.OperationalError)
     async def _database_unavailable(request: Request, exc: Exception) -> JSONResponse:
         # Нет свободного соединения пула или БД недоступна: временно, клиент повторит.
-        logger.warning("БД недоступна: %s (%s)", request.url.path, type(exc).__name__)
+        logger.warning("БД недоступна: %s (%s)", route_template(request), type(exc).__name__)
         err = ApiError(
             503,
             TransportCode.SERVICE_UNAVAILABLE,
@@ -278,7 +285,8 @@ def install_problem_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(EndpointUnresolvedError)
     async def _endpoint(request: Request, exc: EndpointUnresolvedError) -> JSONResponse:
-        return problem_response(request, endpoint_error(exc.result))
+        withheld: frozenset[SourceId] = getattr(request.state, "withheld", frozenset())
+        return problem_response(request, endpoint_error(exc.result, withheld))
 
     @app.exception_handler(MeasuredRouteError)
     async def _measured(request: Request, exc: MeasuredRouteError) -> JSONResponse:
@@ -301,7 +309,7 @@ def install_problem_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Необработанная ошибка: %s", request.url.path)
+        logger.exception("Необработанная ошибка: %s", route_template(request))
         err = ApiError(500, TransportCode.INTERNAL_ERROR, "Internal server error")
         return problem_response(request, err)
 
@@ -354,8 +362,11 @@ def route_not_found() -> ApiError:
     )
 
 
-def endpoint_error(result: RouteResult) -> ApiError:
-    """``422`` по неразрешимой точке; detail — по-английски (07 §4.1), кандидаты — при MOAS."""
+def endpoint_error(result: RouteResult, withheld: frozenset[SourceId] = frozenset()) -> ApiError:
+    """``422`` по неразрешимой точке; detail — по-английски (07 §4.1), кандидаты — при MOAS.
+
+    Кандидаты — origin AS из RIB-вида: при отозванном RIS или RouteViews не выдаются (D-29).
+    """
     code = result.reason_code or "VALIDATION_ERROR"
     titles = {
         "ENDPOINT_AMBIGUOUS": "Endpoint is ambiguous",
@@ -369,6 +380,9 @@ def endpoint_error(result: RouteResult) -> ApiError:
         "VALIDATION_ERROR": "Endpoint is not an IP address, a prefix or an AS number.",
     }
     candidates = [Candidate(type="asn", asn=asn) for asn in result.candidates] or None
+    if candidates and (blocked := withheld & ROUTING_SOURCES):
+        note_withheld("field_hidden", blocked)
+        candidates = None
     enum_code: ReasonCode | TransportCode = (
         TransportCode.VALIDATION_ERROR if code == "VALIDATION_ERROR" else ReasonCode(code)
     )

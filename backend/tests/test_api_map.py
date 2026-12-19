@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import psycopg
 import pytest
 from test_api_routes import _client
 from test_tiles import _basemap
@@ -51,3 +52,24 @@ def test_layers_match_current_json_and_cache(migrated_db: str, tmp_path: Path) -
         etag = r.headers["etag"]
         again = client.get("/v1/map/layers", headers={"If-None-Match": etag})
     assert again.status_code == 304
+
+
+def test_layer_of_withdrawn_source_is_hidden_before_republish(
+    migrated_db: str, tmp_path: Path
+) -> None:
+    """Источник отозван, тайлы ещё не переопубликованы: API уже не объявляет слой."""
+    _basemap(migrated_db, tmp_path, "20261216-z3", T0 - timedelta(hours=4))
+    publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
+    with _client(migrated_db) as client:
+        etag = client.get("/v1/map/layers").headers["etag"]
+        with psycopg.connect(migrated_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE sources.data_source SET status = 'suspended' "
+                "WHERE code = 'protomaps_basemap'"
+            )
+        r = client.get("/v1/map/layers", headers={"If-None-Match": etag})
+    assert r.status_code == 200
+    layer = r.json()["data"]["layers"][0]
+    assert (layer["available"], layer["url"]) == (False, None)
+    assert layer["reason_code"] == "SOURCE_NOT_DISPLAYABLE"
+    assert r.json()["meta"]["sources"] == []

@@ -46,6 +46,7 @@ from netscope.sources._internal.registry import (
 )
 from netscope.sources._internal.store import (
     PublishedVersion,
+    artifact_id,
     insert_data_release,
     latest_graph_version,
     link_inputs,
@@ -71,6 +72,7 @@ __all__ = [
     "SourceState",
     "SourceStatus",
     "archive_version_label",
+    "artifact_id",
     "data_version",
     "get_collector",
     "get_ixf_export",

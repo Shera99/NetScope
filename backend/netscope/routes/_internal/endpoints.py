@@ -5,11 +5,11 @@ Hostname (DNS через egress-политику, FR-7) и ASN как точка
 origin-AS) — шаг 1.
 """
 
-import ipaddress
 import re
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from netscope.common.net import parse_ip, parse_network
 from netscope.routes._internal.models import Endpoint
 from netscope.routing.public import PathLookup
 
@@ -61,8 +61,8 @@ def classify(raw: str) -> Classified:
         return Classified("asn", str(asn))
     try:
         if "/" in value:
-            return Classified("prefix", str(ipaddress.ip_network(value, strict=False)))
-        return Classified("ip", str(ipaddress.ip_address(value)))
+            return Classified("prefix", str(parse_network(value)))
+        return Classified("ip", str(parse_ip(value)))
     except ValueError:
         pass
     if _HOSTNAME.fullmatch(value):
@@ -96,7 +96,7 @@ async def resolve_source(rib: PathSource, raw: str) -> Endpoint:
             + ", ".join(f"AS{a}" for a in origins),
             candidates=tuple(origins),
         )
-    address = c.value if c.kind == "ip" else str(ipaddress.ip_network(c.value).network_address)
+    address = c.value if c.kind == "ip" else str(parse_network(c.value).network_address)
     return Endpoint(
         requested=raw,
         effective=f"AS{origins[0]}",

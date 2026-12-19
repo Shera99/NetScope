@@ -29,7 +29,7 @@
 5. **Токен R2.** R2 → Manage API tokens → Object Read & Write, только бакет `netscope-tiles`.
 6. **Токен очистки.** My Profile → API Tokens → Custom token, единственное право Zone → Cache Purge → Purge, только эта зона. Zone ID — на странице Overview домена.
 7. **`.env.prod`:** `TILES_ORIGIN`, `TILES_BUCKET`, `R2_ENDPOINT`, `R2_TILES_ACCESS_KEY_ID`, `R2_TILES_SECRET_ACCESS_KEY`, `CF_ZONE_ID`, `CF_PURGE_TOKEN`. `TILES_ORIGIN` вшивается в SPA: после его смены образ `web` нужно пересобрать, а манифест опубликовать заново.
-8. Запустить: `$P up -d --build tiles-sync web`.
+8. Запустить: `scripts/deploy.sh --rebuild`, затем `$P exec worker netscope tiles publish`. Не `up --build`: он подменил бы образ мимо выкладки, и откат вернул бы старый адрес тайлов.
 
 Бесплатный объём R2 — 10 ГБ, 1 млн записей и 10 млн чтений в месяц (developers.cloudflare.com/r2/pricing, проверено 2026-12-19). Тайлы с подложкой z7 — около 200 МБ на версию.
 

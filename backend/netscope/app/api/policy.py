@@ -8,7 +8,8 @@
   чтобы не подтверждать существование (07 §8.2): карточки AS, префикса и IP держатся на
   RIB-виде (RIS и RouteViews вместе), сравнение — на путях и местах конечных точек.
 - **Вариант пути**, среди источников которого есть отозванный, из RouteSet убирается; не
-  осталось ни одного — элемент ``unavailable`` с ``SOURCE_NOT_DISPLAYABLE``.
+  осталось ни одного — элемент ``unavailable`` с ``SOURCE_NOT_DISPLAYABLE``, без подстановки
+  и без того, что о конечных точках известно только из RIB-вида (AS и префикс по LPM).
 - **Поле из такого набора** (имя AS — iptoasn, место — DB-IP, IXP — IX-F) — ``null`` и
   ``<поле>_reason_code = SOURCE_NOT_DISPLAYABLE`` (07 §2 п. 14).
 - **Поиск** — результаты отозванного набора не выдаются.
@@ -17,45 +18,21 @@
 подтверждается ``304``.
 
 **Аудит (07 §8.1–8.2, шаг 2).** Каждое срабатывание отмечается в сборщике запроса
-(``collect_withheld``): что сделано (``field_hidden``, ``not_found``, ``variant_hidden``) и
-из-за каких наборов. После ответа middleware пишет отметки в ``edge.audit_event`` с
-дедупликацией (``app/api/audit.py``). Сборщик — ``ContextVar``: функции политики
-вызываются из презентеров, и протаскивать его через все сигнатуры не нужно.
+(``app/api/policy_hits.py``): что сделано (``field_hidden``, ``result_hidden``, ``not_found``,
+``variant_hidden``) и из-за каких наборов. После ответа middleware пишет отметки в
+``edge.audit_event`` с дедупликацией (``app/api/audit.py``).
 """
 
 from collections.abc import Iterable
-from contextvars import ContextVar
 from typing import Literal
 
 from netscope.app.api.envelope import POLICY_EPOCH
 from netscope.app.api.errors import ApiError, TransportCode
+from netscope.app.api.policy_hits import note_withheld
 from netscope.sources.public import SourceId
 
 NOT_DISPLAYABLE: Literal["SOURCE_NOT_DISPLAYABLE"] = "SOURCE_NOT_DISPLAYABLE"
-ROUTING_SOURCES = frozenset({SourceId.RIPE_RIS, SourceId.ROUTEVIEWS})
 NO_WITHHELD: frozenset[SourceId] = frozenset()
-
-PolicyEffect = Literal["field_hidden", "not_found", "variant_hidden"]
-PolicyHit = tuple[PolicyEffect, tuple[str, ...]]
-_HITS: ContextVar[set[PolicyHit] | None] = ContextVar("policy_hits", default=None)
-
-
-def collect_withheld() -> set[PolicyHit]:
-    """Начинает сбор срабатываний политики для текущего запроса и возвращает сборщик.
-
-    Сборщик — изменяемое множество: дочерние задачи (``call_next`` middleware, потоки
-    синхронных зависимостей) получают копию контекста с тем же объектом.
-    """
-    hits: set[PolicyHit] = set()
-    _HITS.set(hits)
-    return hits
-
-
-def note_withheld(effect: PolicyEffect, sources: set[SourceId] | frozenset[SourceId]) -> None:
-    """Отмечает срабатывание политики; вне запроса (CLI, тесты презентеров) — ничего."""
-    hits = _HITS.get()
-    if hits is not None and sources:
-        hits.add((effect, tuple(sorted(s.value for s in sources))))
 
 
 def reason(

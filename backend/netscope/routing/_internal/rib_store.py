@@ -175,6 +175,10 @@ def build_rib_version(
             _index_and_analyze(conn, suffix)
             seconds_index = time.monotonic() - t_index
             counts = _validate(conn, suffix, stats, expected_peers=len(peer_ids))
+            # Интервалы origin (06 §8.2): дифф по новой версии на момент последнего дампа. До
+            # публикации: выпуск входит в ETag карточек, и карточка, собранная во время диффа
+            # (≈ 3 мин) уже с новым выпуском, закрепила бы в кешах прежние origin.
+            origins = refresh_prefix_origin(conn, suffix, dv_id, max(i.dump_time for i in inputs))
             release_id = _publish(
                 conn, dv_id, suffix, stats, counts, inputs, time.monotonic() - started
             )
@@ -183,8 +187,6 @@ def build_rib_version(
             raise
         _drop_old_versions(conn, current_suffix=suffix)
         bytes_total = _version_bytes(conn, suffix)
-        # Интервалы origin (06 §8.2): дифф по новой версии на момент последнего дампа.
-        origins = refresh_prefix_origin(conn, suffix, dv_id, max(i.dump_time for i in inputs))
     return RibBuildReport(
         dataset_version_id=dv_id,
         table_suffix=suffix,

@@ -75,9 +75,32 @@ async def lookup_as(conn: AsyncConn, asns: Iterable[int]) -> list[AsMatch]:
     return [AsMatch(int(a), n, cc, 1.0) for a, n, cc in rows]
 
 
+# Сколько совпадений «в середине имени» сравнивать по близости. Частое сочетание («net») есть
+# у четверти реестра: сортировка всех заняла бы 200 мс при бюджете поиска 100 мс (16).
+_CONTAINS_SCAN_LIMIT = 3000
+_NAME_STARTS = """
+SELECT asn, as_name, registration_cc, similarity(as_name, %(q)s) AS score
+FROM routing.autonomous_system
+WHERE as_name ILIKE %(word)s OR as_name ILIKE %(prefix)s
+ORDER BY score DESC, asn LIMIT %(limit)s
+"""
+_NAME_CONTAINS = """
+SELECT asn, as_name, registration_cc, similarity(as_name, %(q)s) AS score
+FROM (
+  SELECT asn, as_name, registration_cc FROM routing.autonomous_system
+  WHERE as_name ILIKE %(contains)s LIMIT %(scan)s
+) found
+ORDER BY score DESC, asn LIMIT %(limit)s
+"""
+
+
 async def search_as_names(conn: AsyncConn, text: str, limit: int) -> list[AsMatch]:
     """AS, в имени которых есть ``text`` (без учёта регистра); сначала совпадения с начала имени
-    и по слову, затем по trigram-близости. Индекс — ``autonomous_system_name_trgm`` (0005)."""
+    и по слову, затем по trigram-близости. Индекс — ``autonomous_system_name_trgm`` (0005).
+
+    У частых сочетаний близость среди остальных имён считается по части совпадений
+    (``_CONTAINS_SCAN_LIMIT``): имена, начинающиеся с запроса, находятся всегда.
+    """
     needle = text.strip()
     if not needle:
         return []
@@ -91,19 +114,17 @@ async def search_as_names(conn: AsyncConn, text: str, limit: int) -> list[AsMatc
             {"prefix": f"{escaped}%", "word": f"%- {escaped}%", "limit": limit},
         )
         return [AsMatch(int(a), n, cc, 0.5) for a, n, cc in short]
-    rows = await fetch_all(
-        conn,
-        "SELECT asn, as_name, registration_cc, similarity(as_name, %(q)s) AS score "
-        "FROM routing.autonomous_system "
-        "WHERE as_name ILIKE %(contains)s "
-        "ORDER BY (as_name ILIKE %(word)s OR as_name ILIKE %(prefix)s) DESC, score DESC, asn "
-        "LIMIT %(limit)s",
-        {
-            "q": needle,
-            "contains": f"%{escaped}%",
-            "prefix": f"{escaped}%",
-            "word": f"%- {escaped}%",
-            "limit": limit,
-        },
-    )
+    params = {
+        "q": needle,
+        "contains": f"%{escaped}%",
+        "prefix": f"{escaped}%",
+        "word": f"%- {escaped}%",
+        "limit": limit,
+        "scan": _CONTAINS_SCAN_LIMIT,
+    }
+    rows = await fetch_all(conn, _NAME_STARTS, params)
+    if len(rows) < limit:
+        seen = {row[0] for row in rows}
+        rest = await fetch_all(conn, _NAME_CONTAINS, params)
+        rows = [*rows, *(row for row in rest if row[0] not in seen)][:limit]
     return [AsMatch(int(a), n, cc, round(float(s), 3)) for a, n, cc, s in rows]

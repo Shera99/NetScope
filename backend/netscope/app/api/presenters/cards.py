@@ -11,11 +11,11 @@
 from netscope.app.api.errors import ReasonCode
 from netscope.app.api.policy import (
     NO_WITHHELD,
-    ROUTING_SOURCES,
     reason,
     require_displayable,
     source_set,
 )
+from netscope.app.api.policy_hits import ROUTING_SOURCES
 from netscope.app.api.schemas.cards import (
     AddressCard,
     AsCard,

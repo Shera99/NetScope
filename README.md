@@ -122,6 +122,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_DB_POOL_MIN_SIZE` | backend | `2` | Пул соединений API: сколько держать открытыми |
 | `NETSCOPE_DB_POOL_MAX_SIZE` | backend | `20` | Пул соединений API: потолок на процесс (ADF §1 — не больше 20) |
 | `NETSCOPE_DB_POOL_TIMEOUT_S` | backend | `5` | Сколько ждать свободное соединение пула, секунды; дольше — `503 SERVICE_UNAVAILABLE` |
+| `NETSCOPE_DB_STATEMENT_TIMEOUT_MS` | backend | `5000` | Потолок одного запроса к БД в процессе API, мс; дольше — `503`. Загрузок и миграций не касается |
 | `NETSCOPE_L1_ROUTE_SLOTS` | backend | `7` | Слой лимитов L1: одновременных расчётов маршрутов на процесс API (сравнение из n маршрутов занимает n); больше — `503 SERVICE_UNAVAILABLE` + `Retry-After` |
 | `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |

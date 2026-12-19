@@ -51,6 +51,15 @@ class Settings(BaseSettings):
         le=60,
         description="Сколько ждать свободное соединение пула, секунды; дольше — 503.",
     )
+    db_statement_timeout_ms: int = Field(
+        default=5000,
+        ge=100,
+        le=60_000,
+        description=(
+            "Потолок одного запроса к БД в процессе api, мс (11 §8, 10 §4.5); дольше — 503. "
+            "Загрузок, миграций и CLI не касается."
+        ),
+    )
     l1_route_slots: int = Field(
         default=7,
         ge=1,

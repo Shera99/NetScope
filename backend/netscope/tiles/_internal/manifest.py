@@ -14,11 +14,17 @@
    (снятие тайлов ≤ 4 ч, D-29), а ``drop_old`` убирает все прежние версии — для снятия
    одного поставщика внутри класса. В R2 удаление повторяет ``docker/tiles-sync``.
 
+Класс собирается отдельно: сбой одного (Tippecanoe, диск, битый файл, пропавший вход
+подложки) не отменяет публикацию остальных и, главное, снятие отозванного. У такого класса
+остаётся прежний слой, а публикация после записи файлов заканчивается ``TilePublishError`` —
+задача воркера и CLI видят неудачу.
+
 ``current.json`` всегда переписывается из опубликованной записи БД: если процесс упал
 между фиксацией и записью файла, следующий запуск восстановит указатель.
 """
 
 import json
+import logging
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,7 +38,13 @@ from psycopg.types.json import Jsonb
 
 from netscope.catalog.public import ixp_dataset_versions, ixp_fingerprint
 from netscope.common.db import AsyncConn, fetch_one, required_row
-from netscope.sources.public import SOURCES, published_version, register_artifact, sync_registry
+from netscope.sources.public import (
+    SOURCES,
+    artifact_id,
+    published_version,
+    register_artifact,
+    sync_registry,
+)
 from netscope.tiles._internal.classes import (
     CLASSES,
     MANIFEST_FILE,
@@ -46,7 +58,10 @@ from netscope.tiles._internal.classes import (
 from netscope.tiles._internal.ixf_class import build_ixf_class, ixf_attribution
 from netscope.tiles._internal.open_class import build_open_class
 from netscope.tiles._internal.osm_class import build_osm_class
-from netscope.tiles._internal.pmtiles import read_header
+from netscope.tiles._internal.pmtiles import PmtilesFormatError, read_header
+from netscope.tiles._internal.tippecanoe import TileBuildError
+
+logger = logging.getLogger(__name__)
 
 # pg_advisory_lock публикации манифеста: публикация короткая, вторая ждёт первую.
 _PUBLISH_LOCK = 0x4E53_0003
@@ -75,6 +90,19 @@ class PublishReport:
     available: tuple[str, ...]  # id доступных слоёв
     unavailable: tuple[tuple[str, str], ...]  # (id слоя, reason_code)
     removed_files: tuple[str, ...]  # файлы истёкших версий
+    failed: tuple[tuple[str, str], ...] = ()  # (id слоя, ошибка): остался прежний слой
+
+
+class TilePublishError(RuntimeError):
+    """Часть классов не собралась; остальное опубликовано (``report``)."""
+
+    def __init__(self, report: PublishReport) -> None:
+        self.report = report
+        super().__init__("; ".join(f"{layer}: {error}" for layer, error in report.failed))
+
+
+class _SourceFileMissingError(RuntimeError):
+    """Версия набора опубликована, а файла входа в каталоге данных нет."""
 
 
 def publish_manifest(
@@ -85,7 +113,11 @@ def publish_manifest(
     *,
     drop_old: bool = False,
 ) -> PublishReport:
-    """Собирает классы, публикует манифест и чистит истёкшие версии (см. модуль)."""
+    """Собирает классы, публикует манифест и чистит истёкшие версии (см. модуль).
+
+    Raises:
+        TilePublishError: часть классов не собралась; манифест и чистка при этом выполнены.
+    """
     moment = now or datetime.now(UTC)
     public = public_dir(tiles_dir)
     (public / "manifest").mkdir(parents=True, exist_ok=True)
@@ -93,12 +125,26 @@ def publish_manifest(
         conn.execute("SELECT pg_advisory_lock(%s)", (_PUBLISH_LOCK,))
         with conn.transaction():
             sync_registry(conn)
-            built = [_build_layer(conn, cls, tiles_dir, url_prefix, moment) for cls in CLASSES]
-            layers = [layer for layer, _ in built]
-            artifact_ids = sorted({a for _, a in built if a is not None})
             current = conn.execute(
                 "SELECT manifest_version, body FROM tiles.tile_manifest WHERE status = 'published'"
             ).fetchone()
+            previous = {x["class"]: x for x in (current[1].get("layers", []) if current else [])}
+            failed: list[tuple[str, str]] = []
+            built: list[tuple[dict[str, Any], int | None]] = []
+            for cls in CLASSES:
+                try:
+                    with conn.transaction():  # точка сохранения: сбой класса не рвёт публикацию
+                        built.append(_build_layer(conn, cls, tiles_dir, url_prefix, moment))
+                except (TileBuildError, PmtilesFormatError, _SourceFileMissingError, OSError) as e:
+                    logger.error(
+                        "Класс тайлов не собран",
+                        extra={"action": "tile_class_failed", "class": cls.class_name},
+                        exc_info=True,
+                    )
+                    failed.append((cls.layer_id, f"{type(e).__name__}: {e}"))
+                    built.append(_keep_previous(conn, cls, previous.get(cls.class_name)))
+            layers = [layer for layer, _ in built]
+            artifact_ids = sorted({a for _, a in built if a is not None})
             if current is not None and current[1].get("layers") == layers:
                 changed = False
                 version, body = int(current[0]), dict(current[1])
@@ -114,7 +160,7 @@ def publish_manifest(
             )
         denied = {x["class"] for x in layers if x.get("reason_code") == "SOURCE_NOT_DISPLAYABLE"}
         removed = _prune(conn, public, moment, denied)
-    return PublishReport(
+    report = PublishReport(
         manifest_version=version,
         changed=changed,
         available=tuple(layer["id"] for layer in layers if layer["available"]),
@@ -122,7 +168,11 @@ def publish_manifest(
             (layer["id"], layer["reason_code"]) for layer in layers if not layer["available"]
         ),
         removed_files=removed,
+        failed=tuple(failed),
     )
+    if failed:
+        raise TilePublishError(report)
+    return report
 
 
 async def current_manifest(conn: AsyncConn) -> dict[str, Any] | None:
@@ -160,12 +210,17 @@ def _build_layer(
         else:
             origin = basemap_source_path(tiles_dir, version.version_label)
             if not origin.exists():
-                return _unavailable(cls, "DATA_REBUILDING"), None
+                # Том данных потерян, а БД восстановлена: файл может быть цел в R2 (tiles-sync).
+                raise _SourceFileMissingError(f"нет файла входа {origin.name}")
             _link_or_copy(origin, target)
-    header = read_header(target)
+    try:
+        header = read_header(target)
+    except PmtilesFormatError:
+        target.unlink()  # иначе битый файл считался бы готовым и в следующий раз
+        raise
     lineage = _LINEAGE.get(cls.class_name)
     inputs = lineage(conn) if lineage is not None else [version.dataset_version_id]
-    artifact_id = register_artifact(conn, "pmtiles", name, "bulk", now, inputs)
+    artifact = register_artifact(conn, "pmtiles", name, "bulk", now, inputs)
     attribution_of = _ATTRIBUTION.get(cls.class_name)
     layer: dict[str, Any] = {
         "id": cls.layer_id,
@@ -191,7 +246,19 @@ def _build_layer(
             ]
         ),
     }
-    return layer, artifact_id
+    return layer, artifact
+
+
+def _keep_previous(
+    conn: Connection[Any], cls: TileClass, layer: dict[str, Any] | None
+) -> tuple[dict[str, Any], int | None]:
+    """Прежний слой класса, который не собрался; не было доступного — ``DATA_REBUILDING``.
+
+    Отозванный источник сюда не попадает: ``_build_layer`` решает это до сборки.
+    """
+    if layer is None or not layer.get("available"):
+        return _unavailable(cls, "DATA_REBUILDING"), None
+    return layer, artifact_id(conn, "pmtiles", Path(layer["url"]).name)
 
 
 def _unavailable(cls: TileClass, reason_code: str) -> dict[str, Any]:

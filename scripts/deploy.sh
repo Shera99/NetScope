@@ -34,7 +34,7 @@ psql_db() { # psql_db <SQL> — запрос к рабочей БД
 
 check_env() {
   [[ -f "$ENV_FILE" ]] || die "нет $ENV_FILE: скопируйте .env.prod.example и заполните"
-  local mode name value
+  local mode name value empty=""
   mode="$(stat -c %a "$ENV_FILE")"
   [[ "$mode" == 600 ]] || die "$ENV_FILE читают другие пользователи (права $mode): chmod 600 $ENV_FILE"
   for name in POSTGRES_PASSWORD APP_ORIGIN OPERATOR_NAME PRIVACY_EMAIL; do
@@ -47,9 +47,12 @@ check_env() {
   for name in APP_IMAGE WEB_IMAGE BACKUP_IMAGE TILES_SYNC_IMAGE; do
     [[ -z "$(env_value "$name")${!name:-}" ]] || die "$name задан: выкладка управляет образами сама"
   done
-  for name in CLOUDFLARE_TUNNEL_TOKEN BACKUP_AGE_RECIPIENT TILES_BUCKET HEALTHCHECK_SERVER_URL; do
-    [[ -n "$(env_value "$name")" ]] || echo "внимание: $name пуст — эта часть работать не будет"
+  for name in CLOUDFLARE_TUNNEL_TOKEN TILES_ORIGIN TILES_BUCKET R2_ENDPOINT R2_TILES_ACCESS_KEY_ID \
+    R2_TILES_SECRET_ACCESS_KEY CF_ZONE_ID CF_PURGE_TOKEN BACKUP_AGE_RECIPIENT R2_BACKUP_ACCESS_KEY_ID \
+    R2_BACKUP_SECRET_ACCESS_KEY BACKUP_HEALTHCHECK_URL HEALTHCHECK_SERVER_URL HEALTHCHECK_DATA_URL; do
+    [[ -n "$(env_value "$name")" ]] || empty+=" $name"
   done
+  [[ -z "$empty" ]] || echo "внимание: пусты${empty} — эти части работать не будут"
 }
 
 images_exist() { # images_exist <тег>
@@ -74,6 +77,24 @@ prune_images() { # оставляет образы KEEP последних вы�
     done < <(docker image ls --format '{{.Tag}}' "$image")
   done
   docker image prune -f >/dev/null
+}
+
+busy_work() { # что прервёт замена контейнеров: загрузка воркера или бэкап; пусто — ничего
+  local jobs
+  if [[ "$(psql_db "SELECT to_regclass('procrastinate.procrastinate_jobs') IS NOT NULL")" == t ]]; then
+    jobs="$(psql_db "SELECT string_agg(task_name, ', ') FROM procrastinate.procrastinate_jobs WHERE status = 'doing' AND queue_name = 'ingest'")"
+    [[ -z "$jobs" ]] || echo "загрузка: $jobs"
+  fi
+  if [[ "$(psql_db "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'pg_dump'")" != 0 ]]; then
+    echo "бэкап"
+  fi
+}
+
+release_failed() { # release_failed <причина> <прежний коммит>
+  "${COMPOSE[@]}" ps -a >&2 || true
+  "${COMPOSE[@]}" logs --tail 30 api web >&2 || true
+  [[ -z "$2" ]] || die "$1. Откат: scripts/deploy.sh $2"
+  die "$1"
 }
 
 main() {
@@ -105,13 +126,10 @@ main() {
   echo "коммит: $(git log -1 --format='%h %s' "$sha"); прежняя выкладка: ${previous:-нет}"
 
   if [[ -n "$("${COMPOSE[@]}" ps -q --status running db)" ]]; then running=1; fi
+  local busy
   if ((running && !force)); then
-    local busy
-    busy="$(psql_db "SELECT CASE WHEN to_regclass('procrastinate.procrastinate_jobs') IS NULL THEN 'new' END")"
-    if [[ "$busy" != new ]]; then
-      busy="$(psql_db "SELECT string_agg(task_name, ', ') FROM procrastinate.procrastinate_jobs WHERE status = 'doing' AND queue_name = 'ingest'")"
-      [[ -z "$busy" ]] || die "идёт загрузка ($busy): дождитесь конца или повторите с --force"
-    fi
+    busy="$(busy_work)"
+    [[ -z "$busy" ]] || die "идёт $busy: дождитесь конца или повторите с --force"
   fi
 
   local head
@@ -121,7 +139,9 @@ main() {
     step "сборка образов"
     local pull=()
     ((!rebuild)) || pull=(--pull) # заодно свежие базовые образы
-    if ! "${COMPOSE[@]}" build "${pull[@]}"; then
+    # Без аттестаций: в них время сборки, и образ PostgreSQL менялся бы при каждой выкладке —
+    # БД перезапускалась бы без причины.
+    if ! BUILDX_NO_DEFAULT_ATTESTATIONS=1 "${COMPOSE[@]}" build "${pull[@]}"; then
       # compose.prod.yaml в каталоге должен соответствовать работающим контейнерам.
       git checkout --quiet --detach "$head"
       die "сборка не удалась, работает прежняя версия"
@@ -132,6 +152,15 @@ main() {
     tag_images "$tag" local
   fi
 
+  # Сборка идёт до 20 минут: за это время могла начаться загрузка.
+  if ((running && !force)); then
+    busy="$(busy_work)"
+    if [[ -n "$busy" ]]; then
+      git checkout --quiet --detach "$head"
+      die "образы собраны, но началось: $busy. Повторите позже (сборки не будет) или с --force"
+    fi
+  fi
+
   step "запуск"
   local services=(api worker monitor web backup tiles-sync)
   local profile=()
@@ -140,20 +169,21 @@ main() {
     services+=(cloudflared)
   fi
   "${COMPOSE[@]}" up -d --no-build --wait db
-  local revision=""
+  local revision="" up=("${COMPOSE[@]}" "${profile[@]}" up -d --no-build)
   if [[ -n "$(psql_db "SELECT to_regclass('public.alembic_version')")" ]]; then
     revision="$(psql_db 'SELECT version_num FROM public.alembic_version')"
   fi
   if [[ -n "$revision" ]] && ! grep -rqE "^revision[^=]*= *[\"']${revision}[\"']" backend/migrations/versions; then
     echo "внимание: схема БД новее кода (ревизия $revision) — миграции пропущены"
-    "${COMPOSE[@]}" "${profile[@]}" up -d --no-build --no-deps "${services[@]}"
+    up+=(--no-deps)
   else
     # Сначала миграции: при их сбое прежние контейнеры продолжают работать.
     "${COMPOSE[@]}" run --rm -T migrate </dev/null
-    "${COMPOSE[@]}" "${profile[@]}" up -d --no-build "${services[@]}"
   fi
-  # Запись до проверки сайта: этот коммит уже работает, откатываться — к предыдущему.
+  # Запись до замены: с этого момента прежних контейнеров нет, откатываться — к предыдущему.
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $tag" >> "$LOG"
+  # web ждёт готовности api: api не поднялся — up возвращает ошибку.
+  "${up[@]}" "${services[@]}" || release_failed "контейнеры не запустились" "$previous"
 
   step "проверка сайта"
   local base ok=0
@@ -165,14 +195,7 @@ main() {
       && "$(curl -fsS -m 5 "$base/v1/sources" 2>/dev/null)" == *'"data"'* ]]; then ok=1; break; fi
     sleep 2
   done
-  if ((!ok)); then
-    "${COMPOSE[@]}" ps >&2
-    "${COMPOSE[@]}" logs --tail 30 api web >&2
-    if [[ -n "$previous" ]]; then
-      die "сайт не отвечает. Откат: scripts/deploy.sh $previous"
-    fi
-    die "сайт не отвечает"
-  fi
+  ((ok)) || release_failed "сайт не отвечает" "$previous"
   prune_images
   echo "OK: выложен $tag"
   if [[ -n "$previous" ]]; then echo "откат: scripts/deploy.sh $previous"; fi

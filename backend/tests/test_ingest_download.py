@@ -1,6 +1,10 @@
 """Скачивание RIB-дампов: поиск последнего, докачка, проверка размера, кеш."""
 
 import os
+import threading
+import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -168,3 +172,28 @@ def test_prune_cache_removes_only_old_files(tmp_path: Path) -> None:
     os.utime(fresh, (now - 3600, now - 3600))
     assert prune_cache(tmp_path, 72, now) == [(old, 5)]
     assert fresh.exists()
+
+
+def test_parallel_downloads_of_one_file_do_not_mix(tmp_path: Path) -> None:
+    """Воркер и CLI просят один дамп сразу: качает один, второй получает готовый файл."""
+    dest = tmp_path / "rib.bz2"
+    started = threading.Barrier(2)
+
+    def slow() -> Iterator[bytes]:
+        for i in range(0, len(PAYLOAD), 1024):
+            time.sleep(0.005)
+            yield PAYLOAD[i : i + 1024]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "range" not in request.headers
+        return httpx.Response(200, content=slow(), headers={"content-length": str(len(PAYLOAD))})
+
+    def run() -> tuple[int, bool]:
+        started.wait()
+        return download(URL, dest, httpx.Client(transport=httpx.MockTransport(handler)))
+
+    with ThreadPoolExecutor(2) as pool:
+        results = sorted(f.result() for f in [pool.submit(run), pool.submit(run)])
+    assert results == [(len(PAYLOAD), False), (len(PAYLOAD), True)]
+    assert dest.read_bytes() == PAYLOAD
+    assert not (tmp_path / "rib.bz2.part").exists()

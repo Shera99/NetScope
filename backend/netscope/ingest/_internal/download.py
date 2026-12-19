@@ -1,9 +1,12 @@
 """Поиск и скачивание RIB-дампов в локальный MRT-кеш.
 
 Файл качается во временный ``*.part`` с докачкой (HTTP Range) и переименовывается
-только после проверки размера, поэтому готовый файл в кеше всегда целый.
+только после проверки размера, поэтому готовый файл в кеше всегда целый. Два процесса
+(воркер и CLI) могут просить один файл сразу: пишет тот, кто взял блокировку ``*.part``,
+второй ждёт и получает готовый.
 """
 
+import fcntl
 import re
 import time
 from collections.abc import Callable
@@ -104,23 +107,29 @@ def download(url: str, dest: Path, client: httpx.Client) -> tuple[int, bool]:
         return dest.stat().st_size, True
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
-    start = part.stat().st_size if part.exists() else 0
-    headers = {"Range": f"bytes={start}-"} if start else {}
-    with client.stream("GET", url, headers=headers) as response:
-        response.raise_for_status()
-        if response.status_code == httpx.codes.PARTIAL_CONTENT:
-            mode, written = "ab", start
-        else:  # сервер не поддержал Range — качаем заново
-            mode, written = "wb", 0
-        expected = _expected_total(response, written)
-        with part.open(mode) as fh:
+    with part.open("ab") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)  # снимается с закрытием файла, в том числе при сбое
+        if dest.exists():  # пока ждали, файл скачал другой процесс
+            part.unlink(missing_ok=True)
+            return dest.stat().st_size, True
+        start = fh.seek(0, 2)
+        headers = {"Range": f"bytes={start}-"} if start else {}
+        with client.stream("GET", url, headers=headers) as response:
+            response.raise_for_status()
+            written = start
+            if response.status_code != httpx.codes.PARTIAL_CONTENT:
+                fh.truncate(0)  # сервер не поддержал Range — качаем заново
+                written = 0
+            expected = _expected_total(response, written)
             for chunk in response.iter_bytes(_CHUNK):
                 fh.write(chunk)
                 written += len(chunk)
-    if expected is not None and written != expected:
-        raise DownloadError(f"{url}: получено {written} байт из {expected}")
-    part.rename(dest)
-    return written, False
+        fh.flush()
+        size = part.stat().st_size
+        if expected is not None and size != expected:
+            raise DownloadError(f"{url}: получено {size} байт из {expected}")
+        part.rename(dest)
+    return size, False
 
 
 def _expected_total(response: httpx.Response, offset: int) -> int | None:

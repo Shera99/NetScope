@@ -34,10 +34,15 @@ def create_pool(settings: Settings) -> ConnectionPool:
     Пул создаётся закрытым и открывается в lifespan приложения. Соединение проверяется
     перед выдачей (``check_connection``): перезапуск PostgreSQL не превращается в ошибки
     запросов. Нет свободного соединения дольше ``db_pool_timeout_s`` — ``PoolTimeout``.
+    Запрос дольше ``db_statement_timeout_ms`` отменяет сервер (``QueryCanceled`` → 503).
     """
     return AsyncConnectionPool(
         psycopg_conninfo(settings),
-        kwargs={"autocommit": True, "connect_timeout": settings.db_connect_timeout_s},
+        kwargs={
+            "autocommit": True,
+            "connect_timeout": settings.db_connect_timeout_s,
+            "options": f"-c statement_timeout={settings.db_statement_timeout_ms}",
+        },
         min_size=settings.db_pool_min_size,
         max_size=settings.db_pool_max_size,
         timeout=settings.db_pool_timeout_s,

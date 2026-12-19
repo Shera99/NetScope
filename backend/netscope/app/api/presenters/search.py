@@ -1,6 +1,7 @@
 """Результаты омнипоиска → схема ответа ``SearchResults`` (07 §11.1)."""
 
-from netscope.app.api.policy import NO_WITHHELD, ROUTING_SOURCES, source_set, sources_of
+from netscope.app.api.policy import NO_WITHHELD, source_set, sources_of
+from netscope.app.api.policy_hits import ROUTING_SOURCES, note_withheld
 from netscope.app.api.schemas.search import SearchPosition, SearchResultOut, SearchResults
 from netscope.search.public import SearchResult
 from netscope.sources.public import SourceId
@@ -14,7 +15,12 @@ def search_results(
 
     Результаты отозванного набора не выдаются (``app/api/policy.py``).
     """
-    hits = [h for h in result.hits if not _hit_sources(h.type) & withheld]
+    hits = []
+    for hit in result.hits:
+        if blocked := _hit_sources(hit.type) & withheld:
+            note_withheld("result_hidden", blocked)
+        else:
+            hits.append(hit)
     data = SearchResults(
         results=[
             SearchResultOut(

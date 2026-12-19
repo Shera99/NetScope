@@ -28,6 +28,9 @@ data/
 # Frontend: зависимости и сборка (зависимости живут в Docker-томе)
 web/node_modules/
 web/dist/
+# Отчёты и следы запусков Playwright (эталоны снимков — web/e2e/__screenshots__ — коммитятся)
+web/test-results/
+web/playwright-report/
 # Прежняя подложка GeoJSON (make web-basemap, до тайлов) — больше не используется
 web/public/basemap/
 

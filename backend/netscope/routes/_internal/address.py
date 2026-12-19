@@ -33,9 +33,11 @@ class AddressInfo:
 
 async def address_info(conn: AsyncConn, query: str, *, is_ip: bool) -> AddressInfo:
     """Карточка префикса или IP: LPM и origin, видимость, IXP и место (только для IP)."""
+    # Версия — раньше значений: подмена справочника между запросами даст лишнюю ревалидацию,
+    # а не старое значение под новым ETag.
+    version = await data_version(conn, ADDRESS_REFERENCES)
     match = await lpm(conn, query)
     ixp = await ixp_for_address(conn, query) if is_ip else None
-    version = await data_version(conn, ADDRESS_REFERENCES)
     return AddressInfo(
         query=query,
         match=match,

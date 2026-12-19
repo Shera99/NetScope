@@ -70,6 +70,8 @@ async def get_search(
     """Ищет AS по номеру и имени (реестр iptoasn), IP-адрес и префикс — с покрывающим
     префиксом RIB-вида и его origin. Hostname не резолвится. Фаза 1a.
     """
+    if "\x00" in q:  # PostgreSQL не хранит NUL в тексте
+        raise invalid("q", "NUL characters are not allowed")
     wanted = _parse_types(types)
     etag = content_etag(await data_version(conn, _REFERENCES), policy_token(withheld), request)
     if (hit := public_get(request, response, etag, SEARCH_CDN_MAX_AGE)) is not None:

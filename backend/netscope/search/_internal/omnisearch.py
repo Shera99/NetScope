@@ -7,13 +7,13 @@
 DNS только в ``endpoints/resolve``.
 """
 
-import ipaddress
 import re
 from dataclasses import dataclass
 from typing import Literal
 
 from netscope.catalog.public import CityMatch, search_cities
 from netscope.common.db import AsyncConn
+from netscope.common.net import parse_ip, parse_network
 from netscope.routing.public import (
     AsMatch,
     DataRebuildingError,
@@ -54,13 +54,13 @@ def classify(query: str) -> Literal["asn", "ip", "prefix", "text"]:
     if _ASN.match(value):
         return "asn"
     try:
-        ipaddress.ip_address(value)
+        parse_ip(value)
         return "ip"
     except ValueError:
         pass
     if "/" in value:
         try:
-            ipaddress.ip_network(value, strict=False)
+            parse_network(value)
             return "prefix"
         except ValueError:
             pass
@@ -114,7 +114,7 @@ async def _network_hits(
     conn: AsyncConn, value: str, kind: str, types: frozenset[SearchType]
 ) -> tuple[list[SearchHit], int | None]:
     """IP или префикс и покрывающий префикс RIB-вида с origin AS (LPM)."""
-    target = str(ipaddress.ip_network(value, strict=False)) if kind == "prefix" else value
+    target = str(parse_network(value)) if kind == "prefix" else value
     try:
         rib = await pin_rib(conn)
     except DataRebuildingError:
@@ -124,7 +124,7 @@ async def _network_hits(
     if rib is not None:
         lookup = await rib.paths_to(target)
         if lookup.covering_prefixes:
-            prefix = max(lookup.covering_prefixes, key=lambda p: ipaddress.ip_network(p).prefixlen)
+            prefix = max(lookup.covering_prefixes, key=lambda p: parse_network(p).prefixlen)
             origins = sorted({p.asns[-1] for p in lookup.paths if p.prefix == prefix and p.asns})
     origin_text = ", ".join(f"AS{a}" for a in origins)
     hits: list[SearchHit] = []
