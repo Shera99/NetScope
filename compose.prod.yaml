@@ -44,8 +44,22 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-netscope}
     volumes:
       - pgdata:/var/lib/postgresql
-    # Сборка RIB-вида держит большие сортировки; 64 МБ по умолчанию мало.
-    shm_size: 1g
+    # Память — по серверу (10 §3.3, значения в .env.prod.example и docs/runbooks/server.md).
+    # Без переменных — небольшие значения для локальной проверки (make prod-smoke).
+    command:
+      - postgres
+      - -cshared_buffers=${PG_SHARED_BUFFERS:-256MB}
+      - -ceffective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1GB}
+      - -cmaintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-128MB}
+      - -cwork_mem=${PG_WORK_MEM:-8MB}
+      - -cmax_wal_size=${PG_MAX_WAL_SIZE:-1GB}
+      - -cwal_compression=zstd
+      - -cjit=off
+    # Не меньше PG_MAINTENANCE_WORK_MEM: параллельные операции берут память из /dev/shm.
+    shm_size: ${PG_SHM_SIZE:-1g}
+    # Остановка с контрольной точкой. Не успела (SIGKILL через 10 с по умолчанию) — PostgreSQL
+    # при старте очистит UNLOGGED, и маршруты не отвечают до пересборки RIB-вида (D-26).
+    stop_grace_period: 120s
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

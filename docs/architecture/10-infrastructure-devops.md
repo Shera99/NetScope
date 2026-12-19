@@ -353,6 +353,8 @@ flowchart TB
 | Docker | `log-driver json-file` (`max-size 10m`, `max-file 5`), `live-restore`, без монтирования `docker.sock` в приложения; Alloy получает данные Docker API через read-only proxy сокета `[U]` |
 | Контейнеры | non-root, `read_only`, `cap_drop: ALL`, `no-new-privileges`, `tmpfs` для `/tmp` (§8.3 ADF) |
 
+*Реализация шага 2 (2026-12-19, один сервер — 17 §4):* хост настраивает `scripts/server-setup.sh`: ufw (входящие — только SSH), вход только по ключам, `unattended-upgrades` без автоматической перезагрузки. `live-restore` не включается: при перезагрузке хоста с ним контейнеры останавливает не Docker, и PostgreSQL может не закрыться чисто — тогда UNLOGGED RIB-вид теряется (D-26); вместо него `shutdown-timeout` 150 с. SSH через Cloudflare Access не настроен — решение за владельцем. Порядок — [runbook](../runbooks/server.md).
+
 ### 4.5. Egress-proxy: Squid (выбор делегирован D-15; окончательный, ратифицировано S6-06 (10.16))
 
 **Правило egress (S5-31).**

@@ -66,6 +66,8 @@ make api        # API на http://127.0.0.1:8000
 docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 ```
 
+**Сервер и выкладка.** `scripts/server-setup.sh` настраивает чистый сервер (Docker, вход только по ключам, ufw, обновления), `scripts/deploy.sh [<коммит>]` на сервере собирает образы, применяет миграции, заменяет контейнеры и проверяет сайт; откат — та же команда с прежним коммитом. Первый запуск по шагам — [docs/runbooks/server.md](docs/runbooks/server.md), проверка обоих скриптов в контейнере — `make server-test`.
+
 **Бэкап БД** — сервис `backup` (образ `docker/backup`, команда `netscope-db`): `pg_dump` раз в сутки в `BACKUP_AT` (UTC) без данных UNLOGGED (RIB-вид пересобирается воркером), шифрование age, выгрузка rclone в бакет R2, хранение `BACKUP_RETENTION_DAYS` (14) суток. Восстановление — [docs/runbooks/restore.md](docs/runbooks/restore.md); `make backup-test` проверяет бэкап и восстановление на dev-БД (сверка ревизии Alembic и числа строк, пустые UNLOGGED, `503 DATA_REBUILDING` до пересборки).
 
 **Мониторинг** — сервис `monitor` (`netscope monitor`): раз в 5 минут проверяет `api`, воркер, диск, свежесть данных и загрузки и шлёт сигналы в Healthchecks; сайт снаружи проверяет UptimeRobot по `/readyz`. Настройка и порядок действий при тревоге — [docs/runbooks/monitoring.md](docs/runbooks/monitoring.md). Разовая проверка: `netscope monitor --once` (код выхода 1 — есть проблемы).
@@ -140,6 +142,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_MONITOR_MIN_FREE_PCT` | monitor | `15` | Свободного места на диске меньше, % — проблема |
 | `TILES_BUCKET`, `R2_TILES_ACCESS_KEY_ID`, `R2_TILES_SECRET_ACCESS_KEY` | tiles-sync | — | Бакет R2 тайлов и токен только на него; без бакета тайлы не выгружаются |
 | `CF_ZONE_ID`, `CF_PURGE_TOKEN` | tiles-sync | — | Очистка CDN после удаления файлов (право «Cache Purge») |
+| `PG_SHARED_BUFFERS`, `PG_EFFECTIVE_CACHE_SIZE`, `PG_MAINTENANCE_WORK_MEM`, `PG_WORK_MEM`, `PG_MAX_WAL_SIZE`, `PG_SHM_SIZE` | compose.prod | `256MB`, `1GB`, `128MB`, `8MB`, `1GB`, `1g` | Память PostgreSQL; значения под сервер — `.env.prod.example` и docs/runbooks/server.md |
 | `OPERATOR_NAME`, `PRIVACY_EMAIL` | compose.prod | — | Кто отвечает за сайт и адрес для вопросов о данных: видны всем в `/privacy`, обязательны для сборки образа `web` |
 | `API_PROXY_TARGET` | web | `http://backend:8000` (в compose) | Куда Vite проксирует `/v1` |
 | `TILES_PROXY_TARGET` | web | `http://tiles:80` (в compose) | Куда Vite проксирует `/tiles` (сервис `tiles` — nginx, раздаёт `data/tiles/public` с Range) |
@@ -347,9 +350,9 @@ compose.yaml         dev-окружение
 compose.prod.yaml    продакшен-окружение (шаг 2)
 Makefile             команды разработки
 docs/architecture/   документы 00–17, диаграммы, исследования и утверждённая архитектура
-docs/runbooks/       runbook: восстановление из бэкапа, лимиты L0 в Cloudflare, мониторинг, тайлы в R2
+docs/runbooks/       runbook: сервер и выкладка, восстановление из бэкапа, лимиты L0 в Cloudflare, мониторинг, тайлы в R2
 docs/letters/        письма поставщикам данных (Globalping, PeeringDB) и их статус
-scripts/             вспомогательные скрипты (проверка диаграмм)
+scripts/             настройка сервера, выкладка, проверки (образы, бэкап, тайлы, диаграммы)
 .claude/agents/      агенты Claude Code для разработки и исследований
 CLAUDE.md            правила проекта для Claude Code
 ```

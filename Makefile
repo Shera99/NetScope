@@ -5,7 +5,7 @@ RUN_DB := $(COMPOSE) run --rm backend
 WEB := $(COMPOSE) run --rm --no-deps web
 
 .DEFAULT_GOAL := help
-.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down backup-test tiles-sync-test secrets ci ci-fast hooks
+.PHONY: help build up down logs api lock sync migrate fmt lint typecheck imports test test-unit check db-check psql diagrams web worker jobs tiles web-install web-types web-i18n web-check web-budget web-preview web-e2e web-e2e-update image image-smoke prod-smoke prod-down backup-test tiles-sync-test server-test secrets ci ci-fast hooks
 
 help: ## Список команд
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ backup-test: ## Бэкап dev-БД и восстановление в чист�
 
 tiles-sync-test: ## Выгрузка тайлов в S3-хранилище (Versity вместо R2): порядок, заголовки, отзыв, CORS
 	scripts/tiles-sync-test.sh
+
+server-test: ## Настройка сервера и выкладка (scripts/server-setup.sh, deploy.sh) в контейнере Debian с systemd
+	scripts/server-test.sh
 
 down: ## Остановить окружение (данные БД сохраняются в томе)
 	$(COMPOSE) down
