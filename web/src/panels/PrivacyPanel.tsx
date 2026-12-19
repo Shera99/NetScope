@@ -6,6 +6,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { BackLink } from './BackLink';
 import styles from './RoutePanel.module.css';
 import own from './PrivacyPanel.module.css';
 
@@ -49,9 +50,7 @@ interface Props {
 export function PrivacyPanel({ hasRoute, operator = operatorFromEnv(import.meta.env) }: Props) {
   return (
     <article className={styles.card}>
-      <Link to="/" search={(prev) => prev} className={styles.back}>
-        {hasRoute ? <Trans>← Back to the route</Trans> : <Trans>← Close</Trans>}
-      </Link>
+      <BackLink hasRoute={hasRoute} />
       <div className={styles.cardHead}>
         <h2 className={styles.title}>
           <Trans>Privacy policy</Trans>

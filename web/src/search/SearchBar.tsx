@@ -15,11 +15,13 @@ interface Props {
   onSubmit: (a: string, b: string) => void;
   /** «×» в поле: точка убирается из маршрута. */
   onClear: (side: 'A' | 'B') => void;
+  /** «Reset»: убрать обе точки и вернуться к началу. */
+  onReset: () => void;
   /** В подсказках выбран город (не сеть). */
   onPlace: (result: SearchResult) => void;
 }
 
-export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onPlace }: Props) {
+export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPlace }: Props) {
   const { t } = useLingui();
   const [valueA, setValueA] = useState(a);
   const [valueB, setValueB] = useState(b);
@@ -71,6 +73,21 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onPlace }: Pr
       <button type="submit" className={styles.submit} disabled={!valueA.trim() || !valueB.trim()}>
         <Trans>Show route</Trans>
       </button>
+      {(valueA || valueB) && (
+        <button
+          type="button"
+          className={styles.reset}
+          title={t`Clear both endpoints`}
+          onClick={() => {
+            // Набранное, но не отправленное, в URL не попало — поля очищаются и сами.
+            setValueA('');
+            setValueB('');
+            onReset();
+          }}
+        >
+          <Trans>Reset</Trans>
+        </button>
+      )}
     </form>
   );
 }

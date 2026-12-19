@@ -2,22 +2,14 @@
 // атрибуцией, версией в работе и свежестью. Открывается в правой панели по /sources,
 // карта и маршрут остаются на месте. Тексты источников приходят из API (английские), не HTML.
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import { problemMessage } from '../routes/format';
 import { asOfLabel, cadenceLabel, statusLabel } from '../sources/format';
 import { useSources, type SourceInfo } from '../sources/useSources';
+import { BackLink } from './BackLink';
 import styles from './RoutePanel.module.css';
 import own from './SourcesPanel.module.css';
-
-function BackLink({ hasRoute }: { hasRoute: boolean }) {
-  return (
-    <Link to="/" search={(prev) => prev} className={styles.back}>
-      {hasRoute ? <Trans>← Back to the route</Trans> : <Trans>← Close</Trans>}
-    </Link>
-  );
-}
 
 function External({ href, children }: { href: string; children: ReactNode }) {
   return (

@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 
 import { App } from './App';
+import { trackScreens } from './useBack';
 
 export interface AppSearch {
   a?: string;
@@ -79,6 +80,8 @@ export const router = createRouter({
   parseSearch: parseSearchWith((value: string) => value),
   stringifySearch: stringifySearchWith((value: unknown) => String(value)),
 });
+
+trackScreens(router.history);
 
 declare module '@tanstack/react-router' {
   interface Register {

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useAddressCard, useAsCard, useAsNeighbors, useAsPrefixes } from '../cards/useCards';
 import { cityLabel, problemMessage, shortAsName } from '../routes/format';
 import { type AttributionItem, attributionKey, uniqueAttribution } from './attribution';
+import { BackLink } from './BackLink';
 import styles from './RoutePanel.module.css';
 
 /** Источники значений карточки — ссылками: атрибуция обязательна рядом с результатом
@@ -33,14 +34,6 @@ interface Common {
   hasRoute: boolean;
   onUseAsA: (value: string) => void;
   onRouteTo: (value: string) => void;
-}
-
-function BackLink({ hasRoute }: { hasRoute: boolean }) {
-  return (
-    <Link to="/" search={(prev) => prev} className={styles.back}>
-      {hasRoute ? <Trans>← Back to the route</Trans> : <Trans>← Close</Trans>}
-    </Link>
-  );
 }
 
 function AsLink({ asn }: { asn: number }) {

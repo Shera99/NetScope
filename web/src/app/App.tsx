@@ -4,7 +4,7 @@
 // Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link, useCanGoBack, useLocation, useParams, useRouter } from '@tanstack/react-router';
+import { Link, useCanGoBack, useLocation, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
@@ -25,6 +25,7 @@ import { SearchBar } from '../search/SearchBar';
 import type { SearchResult } from '../search/useSearch';
 import { useRouteView } from '../state/routeView';
 import styles from './App.module.css';
+import { useBack } from './useBack';
 import { applyPatch, useUrlState } from './useUrlState';
 
 // Чанк карты (MapLibre) грузится отдельно от оболочки (09 §3.4).
@@ -138,23 +139,13 @@ export function App() {
   const clearEndpoint = (side: 'A' | 'B') => {
     setUrl(side === 'A' ? { a: '', b: shownB, r: '' } : { a: shownA, b: '', r: '' });
   };
-  // «← Back»: как «назад» браузера — к прошлому экрану; если истории нет (ссылку открыли
-  // сразу), — к началу со списком примеров. Проекция — настройка вида, а не экран: после
-  // возврата она остаётся текущей.
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
-  const goBack = () => {
-    if (!canGoBack) {
-      setUrl({ a: '', b: '', r: '', home: true });
-      return;
-    }
-    const proj = url.proj;
-    const unsubscribe = router.subscribe('onResolved', () => {
-      unsubscribe();
-      setUrl({ proj, replace: true });
-    });
-    router.history.back();
+  // «Reset»: обе точки убираются с любого экрана; настройки вида и набор сравнения остаются.
+  const reset = () => {
+    hidePlace();
+    setUrl({ a: '', b: '', r: '', home: true });
   };
+  const { back } = useBack();
+  const canGoBack = useCanGoBack();
   const copyLink = (routeId: string) => {
     const link = new URLSearchParams({ r: routeId });
     if (url.proj === 'mercator') link.set('proj', '2d');
@@ -190,6 +181,7 @@ export function App() {
             setUrl({ a, b, r: '', home: true });
           }}
           onClear={clearEndpoint}
+          onReset={reset}
           onPlace={showPlace}
         />
       </header>
@@ -340,7 +332,7 @@ export function App() {
           ) : (
             <>
               {panelState.kind !== 'idle' && (
-                <button type="button" className={styles.back} onClick={goBack} title={canGoBack ? t`Back to the previous screen` : t`Back to the start`}>
+                <button type="button" className={styles.back} onClick={back} title={canGoBack ? t`Back to the previous screen` : t`Back to the start`}>
                   <Trans>← Back</Trans>
                 </button>
               )}

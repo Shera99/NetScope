@@ -107,8 +107,8 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted);
-  font-size: 18px;
+  color: var(--text);
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -166,6 +166,21 @@
   white-space: nowrap;
 }
 
+.reset {
+  height: 40px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.reset:hover {
+  background: var(--hover);
+}
+
 @media (width < 768px) {
   .form {
     flex-wrap: wrap;
@@ -180,6 +195,6 @@
   }
 
   .submit {
-    flex: 1 1 100%;
+    flex: 1 1 60%;
   }
 }

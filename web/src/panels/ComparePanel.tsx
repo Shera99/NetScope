@@ -10,6 +10,7 @@ import { alignmentRows, asNames, labelOf, percent } from '../compare/format';
 import type { CompareData, CompareResult } from '../compare/useCompare';
 import { slotColor } from '../routes/drawing';
 import { levelLabel, problemMessage } from '../routes/format';
+import { BackLink } from './BackLink';
 import own from './ComparePanel.module.css';
 import styles from './RoutePanel.module.css';
 
@@ -29,14 +30,6 @@ function Badge({ label }: { label: number }) {
     <span className={styles.slot} style={{ background: slotColor(label - 1) }}>
       {label}
     </span>
-  );
-}
-
-function BackLink({ hasRoute }: { hasRoute: boolean }) {
-  return (
-    <Link to="/" search={(prev) => prev} className={styles.back}>
-      {hasRoute ? <Trans>← Back to the route</Trans> : <Trans>← Close</Trans>}
-    </Link>
   );
 }
 
