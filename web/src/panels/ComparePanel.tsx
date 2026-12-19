@@ -197,7 +197,7 @@ export function ComparePanel({ ids, routes, query, hasRoute, onRemove, onReplace
 }
 
 function Metrics({ data, byId }: { data: CompareData; byId: Map<string, LogicalObserved | undefined> }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const metrics = new Map(data.metrics.map((m) => [m.route_id, m]));
   return (
     <>
@@ -230,7 +230,7 @@ function Metrics({ data, byId }: { data: CompareData; byId: Map<string, LogicalO
                   </th>
                   <td>{m?.as_count ?? '—'}</td>
                   <td title={m?.rtt_lb_ms == null ? t`A or B has no place (an AS number or an address without a city)` : undefined}>
-                    {m?.rtt_lb_ms == null ? '—' : `≥ ${String(m.rtt_lb_ms)} ms`}
+                    {m?.rtt_lb_ms == null ? '—' : t`≥ ${new Intl.NumberFormat(i18n.locale).format(m.rtt_lb_ms)} ms`}
                   </td>
                   <td>{route ? levelLabel(route.final_level) : '—'}</td>
                 </tr>
@@ -251,6 +251,7 @@ function Metrics({ data, byId }: { data: CompareData; byId: Map<string, LogicalO
 }
 
 function Differences({ data, names }: { data: CompareData; names: Map<number, string> }) {
+  const { t } = useLingui();
   const reference = data.routes[0]?.route_id;
   const pairs = data.pairs.filter((p) => p.a === reference);
   return (
@@ -264,7 +265,7 @@ function Differences({ data, names }: { data: CompareData; names: Map<number, st
           <section key={p.b} className={own.pairBlock}>
             <div className={own.pairHead}>
               <Badge label={left} />
-              <span className={styles.muted}>vs</span>
+              <span className={styles.muted}>{t`vs`}</span>
               <Badge label={right} />
               <span className={own.pairStats}>
                 <Trans>
@@ -278,7 +279,7 @@ function Differences({ data, names }: { data: CompareData; names: Map<number, st
                 {conv !== null && <Trans>They join again at AS{conv}.</Trans>}
               </p>
             )}
-            <ol className={own.alignment} aria-label={`${String(left)} vs ${String(right)}`}>
+            <ol className={own.alignment} aria-label={`${String(left)} ${t`vs`} ${String(right)}`}>
               {alignmentRows(p.alignment.ops).map((row, i) => (
                 <li key={i} className={row.match ? own.rowMatch : own.row}>
                   <span className={own.cell}>{row.left !== null && <AsLabel asn={row.left} names={names} />}</span>

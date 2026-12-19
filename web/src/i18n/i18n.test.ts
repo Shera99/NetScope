@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { activate, initialLocale } from './i18n';
+import { activate, chooseLocale, i18n, initialLocale } from './i18n';
 
 const open = (search: string) => {
   window.history.replaceState(null, '', `/${search}`);
@@ -30,5 +30,22 @@ describe('язык интерфейса', () => {
     open('?lang=xx');
     expect(initialLocale()).toBe('en');
     expect(window.localStorage).toHaveLength(0);
+  });
+
+  it('выбор в переключателе применяется и запоминается', async () => {
+    expect(await chooseLocale('ru')).toBe(true);
+    expect(i18n.locale).toBe('ru');
+    expect(document.documentElement.lang).toBe('ru');
+    expect(initialLocale()).toBe('ru');
+    expect(await chooseLocale('en')).toBe(true);
+    expect(initialLocale()).toBe('en');
+  });
+
+  it('при быстрых нажатиях остаётся последний выбор', async () => {
+    const first = chooseLocale('ru');
+    const second = chooseLocale('en');
+    expect(await Promise.all([first, second])).toEqual([false, true]);
+    expect(i18n.locale).toBe('en');
+    expect(initialLocale()).toBe('en');
   });
 });

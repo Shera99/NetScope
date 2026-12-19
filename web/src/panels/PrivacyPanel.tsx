@@ -11,7 +11,7 @@ import styles from './RoutePanel.module.css';
 import own from './PrivacyPanel.module.css';
 
 /** Дата последнего изменения текста политики. */
-export const POLICY_UPDATED = '2026-12-19';
+export const POLICY_UPDATED = '2026-12-20';
 
 export interface Operator {
   name: string;
@@ -133,7 +133,7 @@ export function PrivacyPanel({ hasRoute, operator = operatorFromEnv(import.meta.
         <Section title={<Trans>Cookies and browser storage</Trans>}>
           <p>
             <Trans>
-              NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s
+              NetScope sets no cookies. If you choose a language, the choice is saved in your browser’s
               local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its
               own strictly technical cookie to tell people from bots.
             </Trans>

@@ -35,6 +35,25 @@ export async function activate(locale: Locale): Promise<void> {
   document.documentElement.lang = locale;
 }
 
+let lastChoice = 0;
+
+/**
+ * Выбор языка пользователем: активируется и запоминается. false — не применён: каталог не
+ * загрузился (язык прежний) или пользователь уже выбрал другой.
+ */
+export async function chooseLocale(locale: Locale): Promise<boolean> {
+  const choice = ++lastChoice;
+  try {
+    if (locale !== 'en') await loaders[locale]();
+  } catch {
+    return false;
+  }
+  if (choice !== lastChoice) return false;
+  await activate(locale);
+  window.localStorage.setItem(STORAGE_KEY, locale);
+  return true;
+}
+
 // Английский активен сразу, чтобы первый кадр не ждал загрузки каталога.
 i18n.loadAndActivate({ locale: 'en', messages: en });
 

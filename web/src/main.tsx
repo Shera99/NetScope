@@ -12,24 +12,29 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { retryDelay, shouldRetry } from './api/retry';
 import { router } from './app/router';
 import { activate, i18n, initialLocale } from './i18n/i18n';
 
-void activate(initialLocale());
-
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: shouldRetry, retryDelay, refetchOnWindowFocus: false } },
 });
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Нет элемента #root');
 
-createRoot(root).render(
-  <StrictMode>
-    <I18nProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </I18nProvider>
-  </StrictMode>,
-);
+// Первый кадр — сразу на выбранном языке. Каталог не загрузился — интерфейс остаётся английским.
+// Без await на верхнем уровне: чанк каталога может зависеть от этого модуля.
+void activate(initialLocale())
+  .catch(() => undefined)
+  .then(() => {
+    createRoot(root).render(
+      <StrictMode>
+        <I18nProvider i18n={i18n}>
+          <QueryClientProvider client={queryClient}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </I18nProvider>
+      </StrictMode>,
+    );
+  });

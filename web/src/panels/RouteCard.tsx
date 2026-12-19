@@ -112,9 +112,16 @@ export function RouteCard({ route, slot, meta, hiddenSpeculative, onReveal, onCo
           <strong>
             <Trans>A speculative hypothesis is hidden</Trans>
           </strong>
-          <p>
-            <Trans>No session sees a path from A or its neighbours. Only the common tail of paths to B is known.</Trans>
-          </p>
+          {vp.level === 'S4' && (
+            <p>
+              <Trans>No session sees a path from A or its neighbours. Only the common tail of paths to B is known.</Trans>
+            </p>
+          )}
+          {vp.level === 'S3' && (
+            <p>
+              <Trans>No session sees a path from A or its neighbours. This path belongs to another network in the same country.</Trans>
+            </p>
+          )}
           <button type="button" className={styles.secondary} onClick={onReveal}>
             <Trans>Show on map</Trans>
           </button>

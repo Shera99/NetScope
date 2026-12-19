@@ -292,42 +292,18 @@
   gap: 4px 10px;
 }
 
-/* Mobile: панель — нижняя шторка поверх карты (09 §10.1). */
-@media (width < 768px) {
-  .brand {
-    width: auto;
-  }
-
-  .brand span {
-    display: none;
-  }
-
+/* Телефон и планшет: логотип и язык — первой строкой, поиск — под ними во всю ширину. */
+@media (width < 960px) {
   .header {
     flex-wrap: wrap;
   }
 
-  .body {
-    flex-direction: column;
+  .header form {
+    order: 1;
+    flex-basis: 100%;
   }
 
-  .map {
-    flex: 0 0 45%;
-  }
-
-  .panel {
-    flex: 1;
-    width: auto;
-    margin-top: -16px;
-    border-left: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 16px 16px 0 0;
-    z-index: 2;
-  }
-
-  .legend {
-    display: none;
-  }
-
+  /* Карта узкая: атрибуция свёрнута в «©» (App: compact), иначе она закрывает кнопки карты. */
   .attribution {
     top: 8px;
     bottom: auto;
@@ -363,6 +339,39 @@
     border-radius: 6px;
     background: var(--panel);
     justify-content: flex-start;
+  }
+}
+
+/* Mobile: панель — нижняя шторка поверх карты (09 §10.1). */
+@media (width < 768px) {
+  .brand {
+    width: auto;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .map {
+    flex: 0 0 45%;
+  }
+
+  .panel {
+    flex: 1;
+    width: auto;
+    margin-top: -16px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    z-index: 2;
+  }
+
+  .legend {
+    display: none;
   }
 
   .focus {

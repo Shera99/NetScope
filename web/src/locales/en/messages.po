@@ -8,7 +8,7 @@ msgstr ""
 "Language: en\n"
 
 #. placeholder {0}: url.c.length
-#: src/app/App.tsx:341
+#: src/app/App.tsx:343
 msgid "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 msgstr "{0, plural, one {# route in comparison} other {# routes in comparison}}"
 
@@ -19,12 +19,12 @@ msgstr "{0} · geo-IP, not verified"
 
 #. placeholder {0}: place(route.source_endpoint.place)
 #. placeholder {1}: place(route.destination_endpoint.place)
-#: src/panels/RouteCard.tsx:221
+#: src/panels/RouteCard.tsx:228
 msgid "{0} → {1}, DB-IP geo-IP, not verified"
 msgstr "{0} → {1}, DB-IP geo-IP, not verified"
 
 #. placeholder {0}: place.label
-#: src/app/App.tsx:198
+#: src/app/App.tsx:200
 msgid "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 msgstr "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
 
@@ -38,7 +38,7 @@ msgstr "{0} logo"
 msgid "{0} routes"
 msgstr "{0} routes"
 
-#: src/app/App.tsx:214
+#: src/app/App.tsx:216
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
 
@@ -46,7 +46,7 @@ msgstr "{hidden, plural, one {# other route hidden} other {# other routes hidden
 msgid "{n, plural, one {# network} other {# networks}}"
 msgstr "{n, plural, one {# network} other {# networks}}"
 
-#: src/app/App.tsx:336
+#: src/app/App.tsx:338
 msgid "← Back"
 msgstr "← Back"
 
@@ -58,15 +58,20 @@ msgstr "← Back to the route"
 msgid "← Close"
 msgstr "← Close"
 
+#. placeholder {0}: new Intl.NumberFormat(i18n.locale).format(m.rtt_lb_ms)
+#: src/panels/ComparePanel.tsx:233
+msgid "≥ {0} ms"
+msgstr "≥ {0} ms"
+
 #: src/panels/RouteCard.tsx:15
 msgid "A and B are in the same network: there is no path between networks."
 msgstr "A and B are in the same network: there is no path between networks."
 
-#: src/panels/RouteCard.tsx:218
+#: src/panels/RouteCard.tsx:225
 msgid "A and B places"
 msgstr "A and B places"
 
-#: src/app/App.tsx:257
+#: src/app/App.tsx:259
 msgid "A and B, placed by IP geolocation (not verified)"
 msgstr "A and B, placed by IP geolocation (not verified)"
 
@@ -86,7 +91,7 @@ msgstr "A speculative hypothesis is hidden"
 msgid "Add at least two routes: open a route and press “Add to comparison”."
 msgstr "Add at least two routes: open a route and press “Add to comparison”."
 
-#: src/panels/RouteCard.tsx:235
+#: src/panels/RouteCard.tsx:242
 msgid "Add to comparison"
 msgstr "Add to comparison"
 
@@ -95,11 +100,11 @@ msgid "Addresses and networks you look up"
 msgstr "Addresses and networks you look up"
 
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:213
+#: src/app/App.tsx:215
 msgid "All {0} routes shown"
 msgstr "All {0} routes shown"
 
-#: src/app/App.tsx:287
+#: src/app/App.tsx:289
 msgid "All sources and licenses"
 msgstr "All sources and licenses"
 
@@ -137,11 +142,11 @@ msgstr "B is in the routing table, but no session gave a path we could show. Try
 msgid "B's prefix is announced by several networks (MOAS)."
 msgstr "B's prefix is announced by several networks (MOAS)."
 
-#: src/app/App.tsx:335
+#: src/app/App.tsx:337
 msgid "Back to the previous screen"
 msgstr "Back to the previous screen"
 
-#: src/app/App.tsx:335
+#: src/app/App.tsx:337
 msgid "Back to the start"
 msgstr "Back to the start"
 
@@ -177,7 +182,7 @@ msgstr "Choose a network"
 msgid "City"
 msgstr "City"
 
-#: src/app/App.tsx:346
+#: src/app/App.tsx:348
 msgid "Clear"
 msgstr "Clear"
 
@@ -210,7 +215,7 @@ msgstr "common tail"
 msgid "Common tail of paths to B, seen by {0} sessions"
 msgstr "Common tail of paths to B, seen by {0} sessions"
 
-#: src/app/App.tsx:343
+#: src/app/App.tsx:345
 msgid "Compare"
 msgstr "Compare"
 
@@ -222,8 +227,8 @@ msgstr "Compare routes"
 msgid "Comparing routes…"
 msgstr "Comparing routes…"
 
-#: src/app/App.tsx:299
-#: src/app/App.tsx:340
+#: src/app/App.tsx:301
+#: src/app/App.tsx:342
 msgid "Comparison"
 msgstr "Comparison"
 
@@ -240,7 +245,7 @@ msgid "Comparison views"
 msgstr "Comparison views"
 
 #: src/panels/ComparePanel.tsx:218
-#: src/panels/RouteCard.tsx:127
+#: src/panels/RouteCard.tsx:134
 msgid "Confidence"
 msgstr "Confidence"
 
@@ -257,15 +262,15 @@ msgstr "Copied"
 msgid "Copy JSON"
 msgstr "Copy JSON"
 
-#: src/panels/RouteCard.tsx:239
+#: src/panels/RouteCard.tsx:246
 msgid "Copy link"
 msgstr "Copy link"
 
-#: src/panels/RouteCard.tsx:242
+#: src/panels/RouteCard.tsx:249
 msgid "Copy route ID"
 msgstr "Copy route ID"
 
-#: src/panels/RouteCard.tsx:167
+#: src/panels/RouteCard.tsx:174
 msgid "Country: where the network is registered, not where traffic went."
 msgstr "Country: where the network is registered, not where traffic went."
 
@@ -281,7 +286,7 @@ msgstr "Data"
 msgid "Data about networks"
 msgstr "Data about networks"
 
-#: src/panels/RouteCard.tsx:204
+#: src/panels/RouteCard.tsx:211
 #: src/panels/SourcesPanel.tsx:92
 msgid "Data as of"
 msgstr "Data as of"
@@ -290,14 +295,14 @@ msgstr "Data as of"
 msgid "Data center"
 msgstr "Data center"
 
-#: src/app/App.tsx:272
+#: src/app/App.tsx:274
 msgid "Data centers and cable landing stations (OSM, incomplete)"
 msgstr "Data centers and cable landing stations (OSM, incomplete)"
 
 #: src/panels/CardPanels.tsx:199
 #: src/panels/CardPanels.tsx:347
 #: src/panels/ComparePanel.tsx:189
-#: src/panels/RouteCard.tsx:212
+#: src/panels/RouteCard.tsx:219
 #: src/panels/SourcesPanel.tsx:185
 msgid "Dataset"
 msgstr "Dataset"
@@ -310,7 +315,7 @@ msgstr "Depending on where you live, you can ask for access to your data, its co
 msgid "Destination endpoint B"
 msgstr "Destination endpoint B"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 msgid "Details"
 msgstr "Details"
 
@@ -318,7 +323,7 @@ msgstr "Details"
 msgid "Differences"
 msgstr "Differences"
 
-#: src/app/App.tsx:203
+#: src/app/App.tsx:205
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -340,7 +345,7 @@ msgstr "Every {0} h"
 msgid "Every {0} months"
 msgstr "Every {0} months"
 
-#: src/panels/ComparePanel.tsx:347
+#: src/panels/ComparePanel.tsx:348
 msgid "Exchange points and cities are compared only between measured routes."
 msgstr "Exchange points and cities are compared only between measured routes."
 
@@ -348,11 +353,11 @@ msgstr "Exchange points and cities are compared only between measured routes."
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/app/App.tsx:234
+#: src/app/App.tsx:236
 msgid "Fit route"
 msgstr "Fit route"
 
-#: src/app/App.tsx:217
+#: src/app/App.tsx:219
 msgid "Focus"
 msgstr "Focus"
 
@@ -364,7 +369,7 @@ msgstr "For each request we log the time, the type of page or API method, the re
 msgid "from the IXP's IX-F export"
 msgstr "from the IXP's IX-F export"
 
-#: src/app/App.tsx:225
+#: src/app/App.tsx:227
 msgid "Globe"
 msgstr "Globe"
 
@@ -397,15 +402,15 @@ msgid "If you write to us"
 msgstr "If you write to us"
 
 #. placeholder {0}: all.length
-#: src/panels/ComparePanel.tsx:311
+#: src/panels/ComparePanel.tsx:312
 msgid "In all routes ({0})"
 msgstr "In all routes ({0})"
 
-#: src/panels/RouteCard.tsx:235
+#: src/panels/RouteCard.tsx:242
 msgid "In comparison ✓ (remove)"
 msgstr "In comparison ✓ (remove)"
 
-#: src/panels/ComparePanel.tsx:330
+#: src/panels/ComparePanel.tsx:331
 msgid "In some routes"
 msgstr "In some routes"
 
@@ -413,7 +418,7 @@ msgstr "In some routes"
 msgid "Internet exchange"
 msgstr "Internet exchange"
 
-#: src/app/App.tsx:262
+#: src/app/App.tsx:264
 msgid "Internet exchange (IXP) from IX-F exports — incomplete data"
 msgstr "Internet exchange (IXP) from IX-F exports — incomplete data"
 
@@ -429,11 +434,15 @@ msgstr "IP or prefix"
 msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
+#: src/i18n/LanguageSwitch.tsx:24
+msgid "Language"
+msgstr "Language"
+
 #: src/panels/PrivacyPanel.tsx:59
 msgid "Last updated: {POLICY_UPDATED}"
 msgstr "Last updated: {POLICY_UPDATED}"
 
-#: src/app/App.tsx:243
+#: src/app/App.tsx:245
 msgid "Legend"
 msgstr "Legend"
 
@@ -445,7 +454,7 @@ msgstr "License"
 msgid "Links to data sources lead to other sites with their own privacy policies."
 msgstr "Links to data sources lead to other sites with their own privacy policies."
 
-#: src/app/App.tsx:191
+#: src/app/App.tsx:193
 msgid "Loading map…"
 msgstr "Loading map…"
 
@@ -459,7 +468,7 @@ msgstr "Loading…"
 msgid "Logical path · AS level"
 msgstr "Logical path · AS level"
 
-#: src/app/App.tsx:246
+#: src/app/App.tsx:248
 msgid "Logical path (AS path) — schematic, not geography"
 msgstr "Logical path (AS path) — schematic, not geography"
 
@@ -479,7 +488,7 @@ msgstr "Map is ready. Keep this tab in front and do not touch the map during the
 msgid "Map performance (G0-4)"
 msgstr "Map performance (G0-4)"
 
-#: src/app/App.tsx:223
+#: src/app/App.tsx:225
 msgid "Map projection"
 msgstr "Map projection"
 
@@ -507,7 +516,7 @@ msgstr "Neighbors"
 msgid "Neighbors · prefixes"
 msgstr "Neighbors · prefixes"
 
-#: src/app/App.tsx:164
+#: src/app/App.tsx:165
 msgid "NetScope — start over"
 msgstr "NetScope — start over"
 
@@ -521,8 +530,8 @@ msgid "NetScope is a non-commercial project run by a private individual: {0}. Co
 msgstr "NetScope is a non-commercial project run by a private individual: {0}. Contact for any question about your data:"
 
 #: src/panels/PrivacyPanel.tsx:135
-msgid "NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
-msgstr "NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
+msgid "NetScope sets no cookies. If you choose a language, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
+msgstr "NetScope sets no cookies. If you choose a language, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
 
 #: src/panels/SourcesPanel.tsx:152
 msgid "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
@@ -532,11 +541,11 @@ msgstr "NetScope uses only open datasets whose terms allow it. Every answer name
 msgid "Networks"
 msgstr "Networks"
 
-#: src/panels/ComparePanel.tsx:296
+#: src/panels/ComparePanel.tsx:297
 msgid "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 msgstr "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
 
-#: src/app/App.tsx:253
+#: src/app/App.tsx:255
 msgid "Networks on the path, in order; their place on the line is schematic"
 msgstr "Networks on the path, in order; their place on the line is schematic"
 
@@ -548,7 +557,7 @@ msgstr "No — only the common tail of paths to B (S4)"
 msgid "No — substituted by a session in the same country (S3)"
 msgstr "No — substituted by a session in the same country (S3)"
 
-#: src/panels/ComparePanel.tsx:315
+#: src/panels/ComparePanel.tsx:316
 msgid "No network is shared by all routes."
 msgstr "No network is shared by all routes."
 
@@ -556,9 +565,13 @@ msgstr "No network is shared by all routes."
 msgid "No route"
 msgstr "No route"
 
-#: src/panels/RouteCard.tsx:116
+#: src/panels/RouteCard.tsx:117
 msgid "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
 msgstr "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
+
+#: src/panels/RouteCard.tsx:122
+msgid "No session sees a path from A or its neighbours. This path belongs to another network in the same country."
+msgstr "No session sees a path from A or its neighbours. This path belongs to another network in the same country."
 
 #: src/panels/RoutePanel.tsx:28
 msgid "No source gave a path"
@@ -581,7 +594,7 @@ msgstr "Not displayed"
 msgid "not required"
 msgstr "not required"
 
-#: src/panels/RouteCard.tsx:133
+#: src/panels/RouteCard.tsx:140
 msgid "Observation"
 msgstr "Observation"
 
@@ -631,7 +644,7 @@ msgstr "Out of date"
 msgid "Partly — via A's neighbour; A's choice not seen (S2)"
 msgstr "Partly — via A's neighbour; A's choice not seen (S2)"
 
-#: src/panels/RouteCard.tsx:139
+#: src/panels/RouteCard.tsx:146
 msgid "Path from A?"
 msgstr "Path from A?"
 
@@ -646,11 +659,11 @@ msgid "Path shown from {vantage}, not from A."
 msgstr "Path shown from {vantage}, not from A."
 
 #. placeholder {0}: nodes.length
-#: src/panels/RouteCard.tsx:147
+#: src/panels/RouteCard.tsx:154
 msgid "Path: {0} networks"
 msgstr "Path: {0} networks"
 
-#: src/panels/ComparePanel.tsx:277
+#: src/panels/ComparePanel.tsx:278
 msgid "Paths split after AS{div}. "
 msgstr "Paths split after AS{div}. "
 
@@ -672,11 +685,11 @@ msgstr "Prefix in BGP"
 msgid "Prefixes seen by up to {0} of {1} sessions"
 msgstr "Prefixes seen by up to {0} of {1} sessions"
 
-#: src/app/App.tsx:290
+#: src/app/App.tsx:292
 msgid "Privacy"
 msgstr "Privacy"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 #: src/panels/PrivacyPanel.tsx:56
 #: src/panels/RoutePanel.tsx:80
 msgid "Privacy policy"
@@ -688,7 +701,7 @@ msgstr "Privacy policy"
 #: src/panels/CardPanels.tsx:202
 #: src/panels/CardPanels.tsx:350
 #: src/panels/ComparePanel.tsx:192
-#: src/panels/RouteCard.tsx:215
+#: src/panels/RouteCard.tsx:222
 #: src/panels/SourcesPanel.tsx:188
 msgid "release {0}"
 msgstr "release {0}"
@@ -715,7 +728,7 @@ msgid "Route"
 msgstr "Route"
 
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:214
+#: src/app/App.tsx:216
 msgid "Route {0} in focus"
 msgstr "Route {0} in focus"
 
@@ -727,7 +740,7 @@ msgstr "Route server of"
 msgid "Route to here (B)"
 msgstr "Route to here (B)"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 msgid "Routes"
 msgstr "Routes"
 
@@ -763,7 +776,7 @@ msgstr "Running: {0}"
 
 #. placeholder {0}: percent(p.similarity.lcs)
 #. placeholder {1}: percent(p.similarity.jaccard)
-#: src/panels/ComparePanel.tsx:270
+#: src/panels/ComparePanel.tsx:271
 msgid "same order {0} · shared networks {1}"
 msgstr "same order {0} · shared networks {1}"
 
@@ -793,7 +806,7 @@ msgstr "share-alike"
 msgid "Shared"
 msgstr "Shared"
 
-#: src/app/App.tsx:217
+#: src/app/App.tsx:219
 msgid "Show all"
 msgstr "Show all"
 
@@ -806,7 +819,7 @@ msgstr "Show how traffic gets from A to B"
 msgid "Show more"
 msgstr "Show more"
 
-#: src/panels/RouteCard.tsx:119
+#: src/panels/RouteCard.tsx:126
 msgid "Show on map"
 msgstr "Show on map"
 
@@ -814,7 +827,11 @@ msgstr "Show on map"
 msgid "Show route"
 msgstr "Show route"
 
-#: src/panels/RouteCard.tsx:195
+#: src/routes/format.ts:57
+msgid "Something went wrong on our side. Try again later."
+msgstr "Something went wrong on our side. Try again later."
+
+#: src/panels/RouteCard.tsx:202
 msgid "Source"
 msgstr "Source"
 
@@ -828,8 +845,8 @@ msgstr "Source endpoint A"
 msgid "Sources"
 msgstr "Sources"
 
-#: src/app/App.tsx:278
-#: src/app/App.tsx:299
+#: src/app/App.tsx:280
+#: src/app/App.tsx:301
 #: src/panels/PrivacyPanel.tsx:211
 #: src/panels/SourcesPanel.tsx:149
 msgid "Sources and attribution"
@@ -839,7 +856,7 @@ msgstr "Sources and attribution"
 msgid "Speculative"
 msgstr "Speculative"
 
-#: src/app/App.tsx:165
+#: src/app/App.tsx:166
 msgid "Start over"
 msgstr "Start over"
 
@@ -863,7 +880,7 @@ msgstr "Swap A and B"
 msgid "The collector session uses add-path: several paths of one router are visible at once."
 msgstr "The collector session uses add-path: several paths of one router are visible at once."
 
-#: src/panels/RouteCard.tsx:232
+#: src/panels/RouteCard.tsx:239
 msgid "The comparison is full: remove a route first"
 msgstr "The comparison is full: remove a route first"
 
@@ -891,7 +908,7 @@ msgstr "The operator is not configured in this build. It must not be published."
 msgid "The path contains an AS_SET: the order inside it is unknown."
 msgstr "The path contains an AS_SET: the order inside it is unknown."
 
-#: src/panels/RouteCard.tsx:171
+#: src/panels/RouteCard.tsx:178
 msgid "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
 msgstr "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
 
@@ -908,7 +925,11 @@ msgstr "The path looks like it may contain AS path poisoning."
 msgid "The routes were observed {0} h apart: paths may have changed in between. The comparison is still shown."
 msgstr "The routes were observed {0} h apart: paths may have changed in between. The comparison is still shown."
 
-#: src/panels/ComparePanel.tsx:278
+#: src/routes/format.ts:55
+msgid "The service is temporarily unavailable. Try again in a minute."
+msgstr "The service is temporarily unavailable. Try again in a minute."
+
+#: src/panels/ComparePanel.tsx:279
 msgid "They join again at AS{conv}."
 msgstr "They join again at AS{conv}."
 
@@ -919,6 +940,10 @@ msgstr "This prefix is announced by several networks. Choose one:"
 #: src/routes/format.ts:47
 msgid "This route is no longer observed in the current data."
 msgstr "This route is no longer observed in the current data."
+
+#: src/routes/format.ts:53
+msgid "Too many requests. Wait a little and try again."
+msgstr "Too many requests. Wait a little and try again."
 
 #: src/panels/CardPanels.tsx:108
 msgid "Transit degree"
@@ -932,7 +957,7 @@ msgstr "Transit network"
 msgid "Unknown name"
 msgstr "Unknown name"
 
-#: src/routes/format.ts:60
+#: src/routes/format.ts:66
 msgid "Unknown place"
 msgstr "Unknown place"
 
@@ -970,6 +995,11 @@ msgstr "via AS{peer} · {collector}"
 msgid "Visibility"
 msgstr "Visibility"
 
+#: src/panels/ComparePanel.tsx:268
+#: src/panels/ComparePanel.tsx:282
+msgid "vs"
+msgstr "vs"
+
 #: src/perf/probe.ts:165
 msgid "Waiting for the map to finish loading…"
 msgstr "Waiting for the map to finish loading…"
@@ -991,7 +1021,7 @@ msgid "Who is responsible"
 msgstr "Who is responsible"
 
 #. placeholder {0}: route.confidence.basis.length
-#: src/panels/RouteCard.tsx:182
+#: src/panels/RouteCard.tsx:189
 msgid "Why this level ({0})"
 msgstr "Why this level ({0})"
 
@@ -1019,10 +1049,10 @@ msgstr "Your IP address"
 msgid "Your rights"
 msgstr "Your rights"
 
-#: src/app/App.tsx:232
+#: src/app/App.tsx:234
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/app/App.tsx:233
+#: src/app/App.tsx:235
 msgid "Zoom out"
 msgstr "Zoom out"

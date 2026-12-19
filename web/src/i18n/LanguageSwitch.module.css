@@ -1,0 +1,32 @@
+/* Язык интерфейса: того же вида, что переключатель проекции, но тише — это настройка. */
+.switch {
+  display: flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.switch button {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.switch button:hover {
+  color: var(--text);
+}
+
+.switch button[aria-checked='true'] {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+}

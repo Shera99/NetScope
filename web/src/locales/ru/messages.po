@@ -8,679 +8,692 @@ msgstr ""
 "Language: ru\n"
 
 #. placeholder {0}: url.c.length
-#: src/app/App.tsx:341
+#: src/app/App.tsx:343
 msgid "{0, plural, one {# route in comparison} other {# routes in comparison}}"
-msgstr ""
+msgstr "{0, plural, one {# маршрут в сравнении} few {# маршрута в сравнении} many {# маршрутов в сравнении} other {# маршрута в сравнении}}"
 
 #. placeholder {0}: cityLabel(c.geo.city, c.geo.country)
 #: src/panels/CardPanels.tsx:302
 msgid "{0} · geo-IP, not verified"
-msgstr ""
+msgstr "{0} · geo-IP, не проверено"
 
 #. placeholder {0}: place(route.source_endpoint.place)
 #. placeholder {1}: place(route.destination_endpoint.place)
-#: src/panels/RouteCard.tsx:221
+#: src/panels/RouteCard.tsx:228
 msgid "{0} → {1}, DB-IP geo-IP, not verified"
-msgstr ""
+msgstr "{0} → {1}, geo-IP по DB-IP, не проверено"
 
 #. placeholder {0}: place.label
-#: src/app/App.tsx:198
+#: src/app/App.tsx:200
 msgid "{0} is a city, not a network. As A or B, enter an IP address, a prefix or an AS located there."
-msgstr ""
+msgstr "{0} — город, а не сеть. В поле A или B укажите IP-адрес, префикс или AS из этого города."
 
 #. placeholder {0}: source.name ?? source.id
 #: src/panels/SourcesPanel.tsx:61
 msgid "{0} logo"
-msgstr ""
+msgstr "Логотип {0}"
 
 #. placeholder {0}: data.routes.length
 #: src/panels/ComparePanel.tsx:115
 msgid "{0} routes"
-msgstr ""
+msgstr "{0, plural, one {# маршрут} few {# маршрута} many {# маршрутов} other {# маршрута}}"
 
-#: src/app/App.tsx:214
+#: src/app/App.tsx:216
 msgid "{hidden, plural, one {# other route hidden} other {# other routes hidden}}"
-msgstr ""
+msgstr "{hidden, plural, one {ещё # маршрут скрыт} few {ещё # маршрута скрыто} many {ещё # маршрутов скрыто} other {ещё # маршрута скрыто}}"
 
 #: src/map/MapView.tsx:49
 msgid "{n, plural, one {# network} other {# networks}}"
-msgstr ""
+msgstr "{n, plural, one {# сеть} few {# сети} many {# сетей} other {# сети}}"
 
-#: src/app/App.tsx:336
+#: src/app/App.tsx:338
 msgid "← Back"
-msgstr ""
+msgstr "← Назад"
 
 #: src/panels/BackLink.tsx:22
 msgid "← Back to the route"
-msgstr ""
+msgstr "← К маршруту"
 
 #: src/panels/BackLink.tsx:22
 msgid "← Close"
-msgstr ""
+msgstr "← Закрыть"
+
+#. placeholder {0}: new Intl.NumberFormat(i18n.locale).format(m.rtt_lb_ms)
+#: src/panels/ComparePanel.tsx:233
+msgid "≥ {0} ms"
+msgstr "≥ {0} мс"
 
 #: src/panels/RouteCard.tsx:15
 msgid "A and B are in the same network: there is no path between networks."
-msgstr ""
+msgstr "A и B в одной сети: пути между сетями нет."
 
-#: src/panels/RouteCard.tsx:218
+#: src/panels/RouteCard.tsx:225
 msgid "A and B places"
-msgstr ""
+msgstr "Места A и B"
 
-#: src/app/App.tsx:257
+#: src/app/App.tsx:259
 msgid "A and B, placed by IP geolocation (not verified)"
-msgstr ""
+msgstr "A и B, место по геолокации IP (не проверено)"
 
 #: src/panels/ComparePanel.tsx:232
 msgid "A or B has no place (an AS number or an address without a city)"
-msgstr ""
+msgstr "У A или B нет места (номер AS или адрес без города)"
 
 #: src/routes/format.ts:43
 msgid "A place is not a network. Enter an AS number, an IP address or a prefix."
-msgstr ""
+msgstr "Место — это не сеть. Укажите номер AS, IP-адрес или префикс."
 
 #: src/panels/RouteCard.tsx:113
 msgid "A speculative hypothesis is hidden"
-msgstr ""
+msgstr "Предположительный путь скрыт"
 
 #: src/panels/ComparePanel.tsx:70
 msgid "Add at least two routes: open a route and press “Add to comparison”."
-msgstr ""
+msgstr "Добавьте хотя бы два маршрута: откройте маршрут и нажмите «Добавить к сравнению»."
 
-#: src/panels/RouteCard.tsx:235
+#: src/panels/RouteCard.tsx:242
 msgid "Add to comparison"
-msgstr ""
+msgstr "Добавить к сравнению"
 
 #: src/panels/PrivacyPanel.tsx:105
 msgid "Addresses and networks you look up"
-msgstr ""
+msgstr "Адреса и сети, которые вы ищете"
 
 #. placeholder {0}: String(ready.length)
-#: src/app/App.tsx:213
+#: src/app/App.tsx:215
 msgid "All {0} routes shown"
-msgstr ""
+msgstr "Показаны все маршруты: {0}"
 
-#: src/app/App.tsx:287
+#: src/app/App.tsx:289
 msgid "All sources and licenses"
-msgstr ""
+msgstr "Все источники и лицензии"
 
 #: src/panels/PrivacyPanel.tsx:91
 msgid "All traffic to the site passes through Cloudflare, which sees your IP address, the address of the page you request and technical details of your browser. It uses them to deliver the site and to block attacks and excessive requests."
-msgstr ""
+msgstr "Весь трафик сайта проходит через Cloudflare. Эта компания видит ваш IP-адрес, адрес запрошенной страницы и технические сведения о браузере. Они нужны ей, чтобы доставлять сайт и блокировать атаки и чрезмерное число запросов."
 
 #: src/panels/CardPanels.tsx:168
 msgid "Announced prefixes"
-msgstr ""
+msgstr "Анонсируемые префиксы"
 
 #: src/panels/RouteCard.tsx:78
 #: src/routes/format.ts:33
 msgid "another network"
-msgstr ""
+msgstr "другой сети"
 
 #. placeholder {0}: String(asn)
 #: src/panels/CardPanels.tsx:72
 msgid "AS{0} is not observed in our data."
-msgstr ""
+msgstr "AS{0} не наблюдается в наших данных."
 
 #: src/panels/SourcesPanel.tsx:57
 msgid "Attribution"
-msgstr ""
+msgstr "Атрибуция"
 
 #: src/panels/CardPanels.tsx:86
 msgid "Autonomous system"
-msgstr ""
+msgstr "Автономная система"
 
 #: src/panels/RoutePanel.tsx:29
 msgid "B is in the routing table, but no session gave a path we could show. Try another destination."
-msgstr ""
+msgstr "B есть в таблице маршрутизации, но ни одна сессия не дала пути, который можно показать. Попробуйте другую точку назначения."
 
 #: src/panels/RouteCard.tsx:18
 msgid "B's prefix is announced by several networks (MOAS)."
-msgstr ""
+msgstr "Префикс B анонсируют несколько сетей (MOAS)."
 
-#: src/app/App.tsx:335
+#: src/app/App.tsx:337
 msgid "Back to the previous screen"
-msgstr ""
+msgstr "К предыдущему экрану"
 
-#: src/app/App.tsx:335
+#: src/app/App.tsx:337
 msgid "Back to the start"
-msgstr ""
+msgstr "К началу"
 
 #: src/panels/RoutePanel.tsx:90
 msgid "Building the route…"
-msgstr ""
+msgstr "Строим маршрут…"
 
 #: src/panels/SourcesPanel.tsx:173
 msgid "Built by NetScope"
-msgstr ""
+msgstr "Построено NetScope"
 
 #: src/panels/SourcesPanel.tsx:82
 msgid "Built from"
-msgstr ""
+msgstr "Построено из"
 
 #: src/map/MapView.tsx:50
 msgid "Cable landing station"
-msgstr ""
+msgstr "Станция высадки кабеля"
 
 #: src/panels/PrivacyPanel.tsx:216
 msgid "Changes"
-msgstr ""
+msgstr "Изменения"
 
 #: src/routes/format.ts:50
 msgid "Check the input: {fields}"
-msgstr ""
+msgstr "Проверьте ввод: {fields}"
 
 #: src/panels/RoutePanel.tsx:104
 msgid "Choose a network"
-msgstr ""
+msgstr "Выберите сеть"
 
 #: src/search/EndpointField.tsx:128
 msgid "City"
-msgstr ""
+msgstr "Город"
 
-#: src/app/App.tsx:346
+#: src/app/App.tsx:348
 msgid "Clear"
-msgstr ""
+msgstr "Очистить"
 
 #: src/search/EndpointField.tsx:100
 msgid "Clear {tag}"
-msgstr ""
+msgstr "Очистить {tag}"
 
 #: src/search/SearchBar.tsx:80
 msgid "Clear both endpoints"
-msgstr ""
+msgstr "Очистить обе точки"
 
 #: src/panels/PrivacyPanel.tsx:146
 msgid "Cloudflare — delivery and protection of the site, storage of map files and encrypted database backups. It may process data in the United States and other countries under the EU–U.S. Data Privacy Framework and standard contractual clauses."
-msgstr ""
+msgstr "Cloudflare — доставка и защита сайта, хранение файлов карты и зашифрованных резервных копий базы данных. Может обрабатывать данные в США и других странах на основании EU–U.S. Data Privacy Framework и стандартных договорных условий."
 
 #: src/panels/PrivacyPanel.tsx:152
 msgid "Cloudflare privacy policy"
-msgstr ""
+msgstr "Политика приватности Cloudflare"
 
 #: src/panels/SourcesPanel.tsx:102
 msgid "Collectors"
-msgstr ""
+msgstr "Коллекторы"
 
 #: src/panels/RoutePanel.tsx:160
 msgid "common tail"
-msgstr ""
+msgstr "общий хвост"
 
 #. placeholder {0}: String(vp.observed_by)
 #: src/panels/RouteCard.tsx:73
 msgid "Common tail of paths to B, seen by {0} sessions"
-msgstr ""
+msgstr "Общий хвост путей к B, его {0, plural, one {видит # сессия} few {видят # сессии} many {видят # сессий} other {видят # сессии}}"
 
-#: src/app/App.tsx:343
+#: src/app/App.tsx:345
 msgid "Compare"
-msgstr ""
+msgstr "Сравнить"
 
 #: src/panels/ComparePanel.tsx:67
 msgid "Compare routes"
-msgstr ""
+msgstr "Сравнение маршрутов"
 
 #: src/panels/ComparePanel.tsx:80
 msgid "Comparing routes…"
-msgstr ""
+msgstr "Сравниваем маршруты…"
 
-#: src/app/App.tsx:299
-#: src/app/App.tsx:340
+#: src/app/App.tsx:301
+#: src/app/App.tsx:342
 msgid "Comparison"
-msgstr ""
+msgstr "Сравнение"
 
 #: src/panels/ComparePanel.tsx:111
 msgid "Comparison · AS level"
-msgstr ""
+msgstr "Сравнение · уровень AS"
 
 #: src/panels/ComparePanel.tsx:90
 msgid "Comparison is unavailable."
-msgstr ""
+msgstr "Сравнение недоступно."
 
 #: src/panels/ComparePanel.tsx:160
 msgid "Comparison views"
-msgstr ""
+msgstr "Разделы сравнения"
 
 #: src/panels/ComparePanel.tsx:218
-#: src/panels/RouteCard.tsx:127
+#: src/panels/RouteCard.tsx:134
 msgid "Confidence"
-msgstr ""
+msgstr "Достоверность"
 
 #: src/panels/PrivacyPanel.tsx:133
 msgid "Cookies and browser storage"
-msgstr ""
+msgstr "Cookie и хранилище браузера"
 
 #: src/perf/probe.ts:178
 msgid "Copied"
-msgstr ""
+msgstr "Скопировано"
 
 #: src/perf/probe.ts:174
 #: src/perf/probe.ts:235
 msgid "Copy JSON"
-msgstr ""
+msgstr "Скопировать JSON"
 
-#: src/panels/RouteCard.tsx:239
+#: src/panels/RouteCard.tsx:246
 msgid "Copy link"
-msgstr ""
+msgstr "Копировать ссылку"
 
-#: src/panels/RouteCard.tsx:242
+#: src/panels/RouteCard.tsx:249
 msgid "Copy route ID"
-msgstr ""
+msgstr "Копировать ID"
 
-#: src/panels/RouteCard.tsx:167
+#: src/panels/RouteCard.tsx:174
 msgid "Country: where the network is registered, not where traffic went."
-msgstr ""
+msgstr "Страна — где зарегистрирована сеть, а не где шёл трафик."
 
 #: src/sources/format.ts:14
 msgid "Daily"
-msgstr ""
+msgstr "Раз в сутки"
 
 #: src/panels/SourcesPanel.tsx:145
 msgid "Data"
-msgstr ""
+msgstr "Данные"
 
 #: src/panels/PrivacyPanel.tsx:203
 msgid "Data about networks"
-msgstr ""
+msgstr "Данные о сетях"
 
-#: src/panels/RouteCard.tsx:204
+#: src/panels/RouteCard.tsx:211
 #: src/panels/SourcesPanel.tsx:92
 msgid "Data as of"
-msgstr ""
+msgstr "Данные на"
 
 #: src/map/MapView.tsx:50
 msgid "Data center"
-msgstr ""
+msgstr "Дата-центр"
 
-#: src/app/App.tsx:272
+#: src/app/App.tsx:274
 msgid "Data centers and cable landing stations (OSM, incomplete)"
-msgstr ""
+msgstr "Дата-центры и станции высадки кабелей (OSM, неполные данные)"
 
 #: src/panels/CardPanels.tsx:199
 #: src/panels/CardPanels.tsx:347
 #: src/panels/ComparePanel.tsx:189
-#: src/panels/RouteCard.tsx:212
+#: src/panels/RouteCard.tsx:219
 #: src/panels/SourcesPanel.tsx:185
 msgid "Dataset"
-msgstr ""
+msgstr "Набор данных"
 
 #: src/panels/PrivacyPanel.tsx:194
 msgid "Depending on where you live, you can ask for access to your data, its correction or deletion, a limit on its processing, and you can object to it. Write to the address above; we answer within one month. We usually hold nothing that would let us recognise you, so we may need details from you to find anything. You can also complain to the data protection authority of your country."
-msgstr ""
+msgstr "В зависимости от страны проживания вы можете запросить доступ к своим данным, их исправление или удаление, ограничение обработки, а также возразить против неё. Напишите на адрес выше — мы ответим в течение месяца. Обычно у нас нет ничего, что позволило бы вас узнать, поэтому для поиска нам могут понадобиться сведения от вас. Вы также можете подать жалобу в орган по защите данных своей страны."
 
 #: src/search/SearchBar.tsx:68
 msgid "Destination endpoint B"
-msgstr ""
+msgstr "Точка назначения B"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 msgid "Details"
-msgstr ""
+msgstr "Подробности"
 
 #: src/panels/ComparePanel.tsx:101
 msgid "Differences"
-msgstr ""
+msgstr "Различия"
 
-#: src/app/App.tsx:203
+#: src/app/App.tsx:205
 msgid "Dismiss"
-msgstr ""
+msgstr "Скрыть"
 
 #: src/perf/probe.ts:236
 msgid "Done. Press “Copy JSON” and paste the whole result into the chat."
-msgstr ""
+msgstr "Готово. Нажмите «Скопировать JSON» и вставьте весь результат в чат."
 
 #: src/panels/RoutePanel.tsx:64
 msgid "Enter an IP address, a prefix or an AS number as A and an IP or a prefix as B. The path is the order of networks seen in BGP, with how much it can be trusted."
-msgstr ""
+msgstr "Укажите IP-адрес, префикс или номер AS как A и IP-адрес или префикс как B. Путь — это порядок сетей, наблюдаемый в BGP, с оценкой, насколько ему можно доверять."
 
 #. placeholder {0}: String(n)
 #: src/sources/format.ts:15
 msgid "Every {0} h"
-msgstr ""
+msgstr "Раз в {0} ч"
 
 #. placeholder {0}: String(n)
 #: src/sources/format.ts:13
 msgid "Every {0} months"
-msgstr ""
+msgstr "Раз в {0} мес."
 
-#: src/panels/ComparePanel.tsx:347
+#: src/panels/ComparePanel.tsx:348
 msgid "Exchange points and cities are compared only between measured routes."
-msgstr ""
+msgstr "Точки обмена и города сравниваются только у измеренных маршрутов."
 
 #: src/panels/SourcesPanel.tsx:161
 msgid "External datasets"
-msgstr ""
+msgstr "Внешние наборы данных"
 
-#: src/app/App.tsx:234
+#: src/app/App.tsx:236
 msgid "Fit route"
-msgstr ""
+msgstr "Показать маршрут целиком"
 
-#: src/app/App.tsx:217
+#: src/app/App.tsx:219
 msgid "Focus"
-msgstr ""
+msgstr "Только один"
 
 #: src/panels/PrivacyPanel.tsx:124
 msgid "For each request we log the time, the type of page or API method, the result code and the duration, without the IP address or the values you entered. If something fails, a technical error entry may contain the requested address, including those values. Logs are limited in size, and new entries replace the oldest ones."
-msgstr ""
+msgstr "Для каждого запроса мы записываем время, тип страницы или метод API, код результата и длительность — без IP-адреса и введённых вами значений. При сбое техническая запись об ошибке может содержать запрошенный адрес вместе с этими значениями. Размер журналов ограничен, новые записи вытесняют самые старые."
 
 #: src/panels/CardPanels.tsx:322
 msgid "from the IXP's IX-F export"
-msgstr ""
+msgstr "из экспорта IX-F этой IXP"
 
-#: src/app/App.tsx:225
+#: src/app/App.tsx:227
 msgid "Globe"
-msgstr ""
+msgstr "Глобус"
 
 #: src/panels/PrivacyPanel.tsx:156
 msgid "Hetzner — hosting of our server."
-msgstr ""
+msgstr "Hetzner — размещение нашего сервера."
 
 #: src/panels/PrivacyPanel.tsx:158
 msgid "Hetzner privacy policy"
-msgstr ""
+msgstr "Политика приватности Hetzner"
 
 #: src/panels/RoutePanel.tsx:177
 msgid "Hidden"
-msgstr ""
+msgstr "Скрыт"
 
 #: src/routes/format.ts:16
 msgid "High"
-msgstr ""
+msgstr "Высокая"
 
 #: src/panels/RouteCard.tsx:14
 msgid "Hot-potato routing: networks hand traffic off at the nearest exit, so the return path B→A may differ."
-msgstr ""
+msgstr "Маршрутизация hot-potato: сети отдают трафик в ближайшей точке выхода, поэтому обратный путь B→A может отличаться."
 
 #: src/panels/PrivacyPanel.tsx:218
 msgid "If the way we process data changes, we update this page and the date at the top before the change takes effect."
-msgstr ""
+msgstr "Если обработка данных меняется, мы обновляем эту страницу и дату вверху до того, как изменение вступит в силу."
 
 #: src/panels/PrivacyPanel.tsx:183
 msgid "If you write to us"
-msgstr ""
+msgstr "Если вы нам пишете"
 
 #. placeholder {0}: all.length
-#: src/panels/ComparePanel.tsx:311
+#: src/panels/ComparePanel.tsx:312
 msgid "In all routes ({0})"
-msgstr ""
+msgstr "Во всех маршрутах ({0})"
 
-#: src/panels/RouteCard.tsx:235
+#: src/panels/RouteCard.tsx:242
 msgid "In comparison ✓ (remove)"
-msgstr ""
+msgstr "В сравнении ✓ (убрать)"
 
-#: src/panels/ComparePanel.tsx:330
+#: src/panels/ComparePanel.tsx:331
 msgid "In some routes"
-msgstr ""
+msgstr "В части маршрутов"
 
 #: src/panels/CardPanels.tsx:310
 msgid "Internet exchange"
-msgstr ""
+msgstr "Точка обмена"
 
-#: src/app/App.tsx:262
+#: src/app/App.tsx:264
 msgid "Internet exchange (IXP) from IX-F exports — incomplete data"
-msgstr ""
+msgstr "Точка обмена трафиком (IXP) из экспортов IX-F — неполные данные"
 
 #: src/panels/CardPanels.tsx:242
 msgid "IP address"
-msgstr ""
+msgstr "IP-адрес"
 
 #: src/search/SearchBar.tsx:67
 msgid "IP or prefix"
-msgstr ""
+msgstr "IP или префикс"
 
 #: src/search/SearchBar.tsx:52
 msgid "IP, prefix or AS"
-msgstr ""
+msgstr "IP, префикс или AS"
+
+#: src/i18n/LanguageSwitch.tsx:24
+msgid "Language"
+msgstr "Язык"
 
 #: src/panels/PrivacyPanel.tsx:59
 msgid "Last updated: {POLICY_UPDATED}"
-msgstr ""
+msgstr "Обновлено: {POLICY_UPDATED}"
 
-#: src/app/App.tsx:243
+#: src/app/App.tsx:245
 msgid "Legend"
-msgstr ""
+msgstr "Обозначения"
 
 #: src/panels/SourcesPanel.tsx:46
 msgid "License"
-msgstr ""
+msgstr "Лицензия"
 
 #: src/panels/PrivacyPanel.tsx:170
 msgid "Links to data sources lead to other sites with their own privacy policies."
-msgstr ""
+msgstr "Ссылки на источники данных ведут на другие сайты со своими политиками приватности."
 
-#: src/app/App.tsx:191
+#: src/app/App.tsx:193
 msgid "Loading map…"
-msgstr ""
+msgstr "Загружаем карту…"
 
 #: src/panels/CardPanels.tsx:62
 #: src/panels/CardPanels.tsx:219
 #: src/panels/SourcesPanel.tsx:120
 msgid "Loading…"
-msgstr ""
+msgstr "Загрузка…"
 
 #: src/panels/RouteCard.tsx:97
 msgid "Logical path · AS level"
-msgstr ""
+msgstr "Логический путь · уровень AS"
 
-#: src/app/App.tsx:246
+#: src/app/App.tsx:248
 msgid "Logical path (AS path) — schematic, not geography"
-msgstr ""
+msgstr "Логический путь (AS path) — схема, а не география"
 
 #: src/routes/format.ts:20
 msgid "Low"
-msgstr ""
+msgstr "Низкая"
 
 #: src/panels/SourcesPanel.tsx:191
 msgid "Map"
-msgstr ""
+msgstr "Карта"
 
 #: src/perf/probe.ts:194
 msgid "Map is ready. Keep this tab in front and do not touch the map during the run (~30 s)."
-msgstr ""
+msgstr "Карта готова. Не закрывайте вкладку другими окнами и не трогайте карту во время замера (~30 с)."
 
 #: src/perf/probe.ts:164
 msgid "Map performance (G0-4)"
-msgstr ""
+msgstr "Производительность карты (G0-4)"
 
-#: src/app/App.tsx:223
+#: src/app/App.tsx:225
 msgid "Map projection"
-msgstr ""
+msgstr "Проекция карты"
 
 #: src/routes/format.ts:18
 msgid "Medium"
-msgstr ""
+msgstr "Средняя"
 
 #: src/panels/CardPanels.tsx:319
 msgid "Member network"
-msgstr ""
+msgstr "Сеть-участник"
 
 #: src/panels/ComparePanel.tsx:100
 msgid "Metrics"
-msgstr ""
+msgstr "Метрики"
 
 #: src/sources/format.ts:13
 msgid "Monthly"
-msgstr ""
+msgstr "Раз в месяц"
 
 #: src/panels/CardPanels.tsx:141
 msgid "Neighbors"
-msgstr ""
+msgstr "Соседи"
 
 #: src/panels/CardPanels.tsx:125
 msgid "Neighbors · prefixes"
-msgstr ""
+msgstr "Соседи · префиксы"
 
-#: src/app/App.tsx:164
+#: src/app/App.tsx:165
 msgid "NetScope — start over"
-msgstr ""
+msgstr "NetScope — начать заново"
 
 #: src/panels/PrivacyPanel.tsx:65
 msgid "NetScope has no accounts, no advertising and no analytics. We do not build profiles of visitors and do not sell data. The site still has to process your IP address to deliver pages to you; this policy explains how."
-msgstr ""
+msgstr "В NetScope нет аккаунтов, рекламы и аналитики. Мы не составляем профили посетителей и не продаём данные. Но чтобы показать вам страницы, сайту приходится обрабатывать ваш IP-адрес; здесь объясняется, как именно."
 
 #. placeholder {0}: operator.name
 #: src/panels/PrivacyPanel.tsx:74
 msgid "NetScope is a non-commercial project run by a private individual: {0}. Contact for any question about your data:"
-msgstr ""
+msgstr "NetScope — некоммерческий проект, который ведёт частное лицо: {0}. Адрес для любых вопросов о ваших данных:"
 
 #: src/panels/PrivacyPanel.tsx:135
-msgid "NetScope sets no cookies. If you choose a language through a link, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
-msgstr ""
+msgid "NetScope sets no cookies. If you choose a language, the choice is saved in your browser’s local storage; you can delete it in the browser settings. If Cloudflare suspects an attack, it may set its own strictly technical cookie to tell people from bots."
+msgstr "NetScope не ставит cookie. Если вы выбрали язык, выбор сохраняется в локальном хранилище браузера; удалить его можно в настройках браузера. Если Cloudflare заподозрит атаку, она может поставить собственный строго технический cookie, чтобы отличить людей от ботов."
 
 #: src/panels/SourcesPanel.tsx:152
 msgid "NetScope uses only open datasets whose terms allow it. Every answer names its sources, and their attribution is shown next to the data. “Out of date” means the data is older than its refresh threshold."
-msgstr ""
+msgstr "NetScope использует только открытые наборы данных, условия которых это разрешают. В каждом ответе названы источники, а их атрибуция показана рядом с данными. «Устарел» — данные старше порога обновления."
 
 #: src/panels/ComparePanel.tsx:212
 msgid "Networks"
-msgstr ""
+msgstr "Сети"
 
-#: src/panels/ComparePanel.tsx:296
+#: src/panels/ComparePanel.tsx:297
 msgid "Networks in order, without AS prepending. “=” — in both paths; ◂ only in the left one, ▸ only in the right one. A shared network does not mean a shared router or city."
-msgstr ""
+msgstr "Сети по порядку, без AS prepending. «=» — в обоих путях; ◂ только в левом, ▸ только в правом. Общая сеть не означает общий маршрутизатор или город."
 
-#: src/app/App.tsx:253
+#: src/app/App.tsx:255
 msgid "Networks on the path, in order; their place on the line is schematic"
-msgstr ""
+msgstr "Сети пути по порядку; их место на линии условное"
 
 #: src/panels/RouteCard.tsx:29
 msgid "No — only the common tail of paths to B (S4)"
-msgstr ""
+msgstr "Нет — только общий хвост путей к B (S4)"
 
 #: src/panels/RouteCard.tsx:28
 msgid "No — substituted by a session in the same country (S3)"
-msgstr ""
+msgstr "Нет — заменён сессией в той же стране (S3)"
 
-#: src/panels/ComparePanel.tsx:315
+#: src/panels/ComparePanel.tsx:316
 msgid "No network is shared by all routes."
-msgstr ""
+msgstr "Нет сети, общей для всех маршрутов."
 
 #: src/panels/RoutePanel.tsx:134
 msgid "No route"
-msgstr ""
+msgstr "Нет маршрута"
 
-#: src/panels/RouteCard.tsx:116
+#: src/panels/RouteCard.tsx:117
 msgid "No session sees a path from A or its neighbours. Only the common tail of paths to B is known."
-msgstr ""
+msgstr "Ни одна сессия не видит пути от A или её соседей. Известен только общий хвост путей к B."
+
+#: src/panels/RouteCard.tsx:122
+msgid "No session sees a path from A or its neighbours. This path belongs to another network in the same country."
+msgstr "Ни одна сессия не видит пути от A или её соседей. Это путь другой сети из той же страны."
 
 #: src/panels/RoutePanel.tsx:28
 msgid "No source gave a path"
-msgstr ""
+msgstr "Ни один источник не дал пути"
 
 #: src/panels/RoutePanel.tsx:25
 msgid "None of the BGP sessions in this dataset sees a prefix for this address. Try another address in the same network."
-msgstr ""
+msgstr "Ни одна BGP-сессия этого набора данных не видит префикса для этого адреса. Попробуйте другой адрес той же сети."
 
 #: src/panels/CardPanels.tsx:262
 #: src/panels/RoutePanel.tsx:24
 msgid "Not covered by our routing table"
-msgstr ""
+msgstr "Нет в нашей таблице маршрутизации"
 
 #: src/sources/format.ts:36
 msgid "Not displayed"
-msgstr ""
+msgstr "Не показывается"
 
 #: src/panels/SourcesPanel.tsx:65
 msgid "not required"
-msgstr ""
+msgstr "не обязательна"
 
-#: src/panels/RouteCard.tsx:133
+#: src/panels/RouteCard.tsx:140
 msgid "Observation"
-msgstr ""
+msgstr "Наблюдение"
 
 #. placeholder {0}: utc(observed.from, i18n.locale)
 #: src/panels/ComparePanel.tsx:119
 msgid "Observed {0}"
-msgstr ""
+msgstr "Наблюдались {0}"
 
 #. placeholder {0}: utc(observed.from, i18n.locale)
 #. placeholder {1}: utc(observed.to, i18n.locale)
 #: src/panels/ComparePanel.tsx:121
 msgid "Observed {0} – {1}"
-msgstr ""
+msgstr "Наблюдались {0} – {1}"
 
 #: src/panels/CardPanels.tsx:159
 msgid "Observed adjacency only: provider and customer relationships are not published yet. “×” — sessions that see the link."
-msgstr ""
+msgstr "Только наблюдаемое соседство: отношения «провайдер — клиент» пока не публикуются. «×» — число сессий, которые видят связь."
 
 #. placeholder {0}: String(vp.peer_asn ?? '?')
 #. placeholder {1}: vp.collector ?? '—'
 #: src/panels/RouteCard.tsx:74
 msgid "Observed at peer AS{0} on {1}"
-msgstr ""
+msgstr "Наблюдается у пира AS{0} на {1}"
 
 #: src/panels/PrivacyPanel.tsx:162
 msgid "Only if you open the API documentation (/v1/docs, /v1/redoc): your browser loads scripts, fonts and icons from jsDelivr, Google Fonts, FastAPI and Redocly, and these services see your IP address. The map and the rest of the site load nothing from other companies’ servers except Cloudflare."
-msgstr ""
+msgstr "Только если вы открываете документацию API (/v1/docs, /v1/redoc): браузер загружает скрипты, шрифты и значки с jsDelivr, Google Fonts, FastAPI и Redocly, и эти сервисы видят ваш IP-адрес. Карта и остальные страницы сайта ничего не загружают с серверов других компаний, кроме Cloudflare."
 
 #: src/panels/RouteCard.tsx:82
 #: src/routes/format.ts:31
 msgid "Only the common tail of paths to B is shown; the path from A is not claimed."
-msgstr ""
+msgstr "Показан только общий хвост путей к B; о пути от A мы ничего не утверждаем."
 
 #: src/panels/CardPanels.tsx:268
 msgid "Origin"
-msgstr ""
+msgstr "Origin AS"
 
 #: src/panels/PrivacyPanel.tsx:98
 msgid "Our own server does not record your IP address or browser details in its request logs, database or backups."
-msgstr ""
+msgstr "Наш собственный сервер не записывает ваш IP-адрес и сведения о браузере ни в журналы запросов, ни в базу данных, ни в резервные копии."
 
 #: src/sources/format.ts:32
 msgid "Out of date"
-msgstr ""
+msgstr "Устарел"
 
 #: src/panels/RouteCard.tsx:27
 msgid "Partly — via A's neighbour; A's choice not seen (S2)"
-msgstr ""
+msgstr "Частично — через соседа A; выбор самой A не виден (S2)"
 
-#: src/panels/RouteCard.tsx:139
+#: src/panels/RouteCard.tsx:146
 msgid "Path from A?"
-msgstr ""
+msgstr "Путь от A?"
 
 #. placeholder {0}: String(aAsn)
 #: src/panels/RouteCard.tsx:84
 msgid "Path shown from {vantage}, not from A (AS{0})."
-msgstr ""
+msgstr "Показан путь от {vantage}, а не от A (AS{0})."
 
 #: src/panels/RouteCard.tsx:85
 #: src/routes/format.ts:34
 msgid "Path shown from {vantage}, not from A."
-msgstr ""
+msgstr "Показан путь от {vantage}, а не от A."
 
 #. placeholder {0}: nodes.length
-#: src/panels/RouteCard.tsx:147
+#: src/panels/RouteCard.tsx:154
 msgid "Path: {0} networks"
-msgstr ""
+msgstr "Путь: {0, plural, one {# сеть} few {# сети} many {# сетей} other {# сети}}"
 
-#: src/panels/ComparePanel.tsx:277
+#: src/panels/ComparePanel.tsx:278
 msgid "Paths split after AS{div}. "
-msgstr ""
+msgstr "Пути расходятся после AS{div}. "
 
 #: src/panels/CardPanels.tsx:299
 msgid "Place"
-msgstr ""
+msgstr "Место"
 
 #: src/panels/CardPanels.tsx:242
 msgid "Prefix"
-msgstr ""
+msgstr "Префикс"
 
 #: src/panels/CardPanels.tsx:250
 msgid "Prefix in BGP"
-msgstr ""
+msgstr "Префикс в BGP"
 
 #. placeholder {0}: String(vis.peers_seen)
 #. placeholder {1}: String(vis.peers_total)
 #: src/panels/CardPanels.tsx:119
 msgid "Prefixes seen by up to {0} of {1} sessions"
-msgstr ""
+msgstr "Префиксы видит до {0} из {1} сессий"
 
-#: src/app/App.tsx:290
+#: src/app/App.tsx:292
 msgid "Privacy"
-msgstr ""
+msgstr "Приватность"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 #: src/panels/PrivacyPanel.tsx:56
 #: src/panels/RoutePanel.tsx:80
 msgid "Privacy policy"
-msgstr ""
+msgstr "Политика приватности"
 
 #. placeholder {0}: card.data.meta.dataset_version ?? '—'
 #. placeholder {0}: meta.dataset_version ?? '—'
@@ -688,341 +701,358 @@ msgstr ""
 #: src/panels/CardPanels.tsx:202
 #: src/panels/CardPanels.tsx:350
 #: src/panels/ComparePanel.tsx:192
-#: src/panels/RouteCard.tsx:215
+#: src/panels/RouteCard.tsx:222
 #: src/panels/SourcesPanel.tsx:188
 msgid "release {0}"
-msgstr ""
+msgstr "выпуск {0}"
 
 #. placeholder {0}: String(r.label_index)
 #: src/panels/ComparePanel.tsx:150
 msgid "Remove route {0} from comparison"
-msgstr ""
+msgstr "Убрать маршрут {0} из сравнения"
 
 #: src/search/SearchBar.tsx:88
 msgid "Reset"
-msgstr ""
+msgstr "Сбросить"
 
 #: src/panels/RoutePanel.tsx:121
 msgid "Retry now"
-msgstr ""
+msgstr "Повторить"
 
 #: src/panels/CardPanels.tsx:99
 msgid "Role in paths"
-msgstr ""
+msgstr "Роль в путях"
 
 #: src/panels/ComparePanel.tsx:209
 msgid "Route"
-msgstr ""
+msgstr "Маршрут"
 
 #. placeholder {0}: String(selected + 1)
-#: src/app/App.tsx:214
+#: src/app/App.tsx:216
 msgid "Route {0} in focus"
-msgstr ""
+msgstr "Показан маршрут {0}"
 
 #: src/panels/CardPanels.tsx:319
 msgid "Route server of"
-msgstr ""
+msgstr "Route server сети"
 
 #: src/panels/CardPanels.tsx:335
 msgid "Route to here (B)"
-msgstr ""
+msgstr "Маршрут сюда (B)"
 
-#: src/app/App.tsx:299
+#: src/app/App.tsx:301
 msgid "Routes"
-msgstr ""
+msgstr "Маршруты"
 
 #. placeholder {0}: ready.length
 #: src/panels/RoutePanel.tsx:155
 msgid "Routes ({0})"
-msgstr ""
+msgstr "Маршруты ({0})"
 
 #: src/panels/PrivacyPanel.tsx:205
 msgid "Routes, network names and approximate locations come from public datasets about internet infrastructure, listed in Sources and attribution. The location of an IP address is an estimate, usually a city, and does not identify a person."
-msgstr ""
+msgstr "Маршруты, названия сетей и примерные места взяты из открытых наборов данных об инфраструктуре интернета; они перечислены в разделе «Источники и атрибуция». Место IP-адреса — оценка, обычно с точностью до города; она не указывает на конкретного человека."
 
 #: src/routes/format.ts:45
 msgid "Routing data is being rebuilt. Try again in a few seconds."
-msgstr ""
+msgstr "Данные маршрутизации обновляются. Повторите через несколько секунд."
 
 #: src/panels/ComparePanel.tsx:215
 msgid "RTT lower bound"
-msgstr ""
+msgstr "RTT, минимум"
 
 #: src/panels/ComparePanel.tsx:243
 msgid "RTT lower bound: distance between the places of A and B at two thirds of the speed of light — an estimate from below, not a measurement; places are by geo-IP. Hop count, measured RTT and reachability come with traceroute measurements."
-msgstr ""
+msgstr "Минимум RTT — время на расстояние между местами A и B при двух третях скорости света: оценка снизу, а не измерение; места — по geo-IP. Число hop'ов, измеренный RTT и доступность появятся вместе с измерениями traceroute."
 
 #: src/perf/probe.ts:166
 msgid "Run camera scenario"
-msgstr ""
+msgstr "Запустить сценарий камеры"
 
 #. placeholder {0}: phase.name
 #: src/perf/probe.ts:206
 msgid "Running: {0}"
-msgstr ""
+msgstr "Выполняется: {0}"
 
 #. placeholder {0}: percent(p.similarity.lcs)
 #. placeholder {1}: percent(p.similarity.jaccard)
-#: src/panels/ComparePanel.tsx:270
+#: src/panels/ComparePanel.tsx:271
 msgid "same order {0} · shared networks {1}"
-msgstr ""
+msgstr "тот же порядок {0} · общие сети {1}"
 
 #. placeholder {0}: String(c.visibility.peers_seen)
 #. placeholder {1}: String(c.visibility.peers_total)
 #: src/panels/CardPanels.tsx:292
 msgid "Seen by {0} of {1} sessions"
-msgstr ""
+msgstr "Видят {0} из {1} сессий"
 
 #: src/panels/CardPanels.tsx:148
 msgid "Seen closer to the vantage point at least once"
-msgstr ""
+msgstr "Хотя бы раз была ближе к точке наблюдения"
 
 #: src/panels/PrivacyPanel.tsx:122
 msgid "Server logs"
-msgstr ""
+msgstr "Журналы сервера"
 
 #: src/panels/CardPanels.tsx:283
 msgid "Several networks announce this prefix (MOAS)."
-msgstr ""
+msgstr "Этот префикс анонсируют несколько сетей (MOAS)."
 
 #: src/panels/SourcesPanel.tsx:50
 msgid "share-alike"
-msgstr ""
+msgstr "на тех же условиях (share-alike)"
 
 #: src/panels/ComparePanel.tsx:102
 msgid "Shared"
-msgstr ""
+msgstr "Общее"
 
-#: src/app/App.tsx:217
+#: src/app/App.tsx:219
 msgid "Show all"
-msgstr ""
+msgstr "Показать все"
 
 #: src/panels/RoutePanel.tsx:61
 msgid "Show how traffic gets from A to B"
-msgstr ""
+msgstr "Как трафик идёт из A в B"
 
 #: src/panels/CardPanels.tsx:155
 #: src/panels/CardPanels.tsx:186
 msgid "Show more"
-msgstr ""
+msgstr "Показать ещё"
 
-#: src/panels/RouteCard.tsx:119
+#: src/panels/RouteCard.tsx:126
 msgid "Show on map"
-msgstr ""
+msgstr "Показать на карте"
 
 #: src/search/SearchBar.tsx:74
 msgid "Show route"
-msgstr ""
+msgstr "Показать путь"
 
-#: src/panels/RouteCard.tsx:195
+#: src/routes/format.ts:57
+msgid "Something went wrong on our side. Try again later."
+msgstr "Ошибка на нашей стороне. Повторите позже."
+
+#: src/panels/RouteCard.tsx:202
 msgid "Source"
-msgstr ""
+msgstr "Источник"
 
 #: src/search/SearchBar.tsx:53
 msgid "Source endpoint A"
-msgstr ""
+msgstr "Точка отправления A"
 
 #: src/panels/CardPanels.tsx:193
 #: src/panels/CardPanels.tsx:341
 #: src/panels/ComparePanel.tsx:185
 msgid "Sources"
-msgstr ""
+msgstr "Источники"
 
-#: src/app/App.tsx:278
-#: src/app/App.tsx:299
+#: src/app/App.tsx:280
+#: src/app/App.tsx:301
 #: src/panels/PrivacyPanel.tsx:211
 #: src/panels/SourcesPanel.tsx:149
 msgid "Sources and attribution"
-msgstr ""
+msgstr "Источники и атрибуция"
 
 #: src/routes/format.ts:22
 msgid "Speculative"
-msgstr ""
+msgstr "Предположительная"
 
-#: src/app/App.tsx:165
+#: src/app/App.tsx:166
 msgid "Start over"
-msgstr ""
+msgstr "Начать заново"
 
 #: src/sources/format.ts:9
 msgid "Static"
-msgstr ""
+msgstr "Не обновляется"
 
 #: src/panels/CardPanels.tsx:102
 msgid "Stub: never seen as transit"
-msgstr ""
+msgstr "Тупиковая: транзитом не наблюдалась"
 
 #: src/search/EndpointField.tsx:113
 msgid "Suggestions"
-msgstr ""
+msgstr "Подсказки"
 
 #: src/search/SearchBar.tsx:58
 msgid "Swap A and B"
-msgstr ""
+msgstr "Поменять A и B местами"
 
 #: src/panels/RouteCard.tsx:17
 msgid "The collector session uses add-path: several paths of one router are visible at once."
-msgstr ""
+msgstr "Сессия коллектора использует add-path: видно сразу несколько путей одного маршрутизатора."
 
-#: src/panels/RouteCard.tsx:232
+#: src/panels/RouteCard.tsx:239
 msgid "The comparison is full: remove a route first"
-msgstr ""
+msgstr "Набор сравнения заполнен: сначала уберите маршрут"
 
 #: src/panels/RouteCard.tsx:21
 msgid "The data is older than 10 hours."
-msgstr ""
+msgstr "Данные старше 10 часов."
 
 #: src/panels/PrivacyPanel.tsx:107
 msgid "The IP addresses, prefixes, networks and cities you enter are sent to our server to build the answer. We do not keep a history of searches. The answer is computed from data we already hold: nothing is sent to the addresses you enter, and they are not passed to the suppliers of our data."
-msgstr ""
+msgstr "Введённые вами IP-адреса, префиксы, сети и города отправляются на наш сервер, чтобы построить ответ. Историю поиска мы не храним. Ответ вычисляется по данным, которые у нас уже есть: на введённые адреса ничего не отправляется, и поставщикам наших данных они не передаются."
 
 #: src/panels/PrivacyPanel.tsx:176
 msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
-msgstr ""
+msgstr "Правовое основание — наш законный интерес в том, чтобы сайт работал и был защищён (статья 6(1)(f) GDPR). Без обработки вашего IP-адреса сайт нельзя вам доставить."
 
 #: src/panels/RoutePanel.tsx:148
 msgid "The link pointed to older data; the route was recalculated on the current dataset."
-msgstr ""
+msgstr "Ссылка вела на более старые данные; маршрут пересчитан на текущем наборе."
 
 #: src/panels/PrivacyPanel.tsx:84
 msgid "The operator is not configured in this build. It must not be published."
-msgstr ""
+msgstr "В этой сборке не указан оператор. Публиковать её нельзя."
 
 #: src/panels/RouteCard.tsx:19
 msgid "The path contains an AS_SET: the order inside it is unknown."
-msgstr ""
+msgstr "В пути есть AS_SET: порядок внутри него неизвестен."
 
-#: src/panels/RouteCard.tsx:171
+#: src/panels/RouteCard.tsx:178
 msgid "The path is not drawn on the map: an endpoint has no place (an AS or a prefix has no position, only an IP address does)."
-msgstr ""
+msgstr "Путь не нарисован на карте: у одной из точек нет места (оно есть только у IP-адреса, но не у AS и не у префикса)."
 
 #: src/panels/RouteCard.tsx:16
 msgid "The path is seen from one BGP session: from other regions the networks may route traffic differently."
-msgstr ""
+msgstr "Путь виден из одной BGP-сессии: из других регионов сети могут направлять трафик иначе."
 
 #: src/panels/RouteCard.tsx:20
 msgid "The path looks like it may contain AS path poisoning."
-msgstr ""
+msgstr "В пути, возможно, есть AS path poisoning."
 
 #. placeholder {0}: String(w.span_hours ?? '')
 #: src/panels/ComparePanel.tsx:130
 msgid "The routes were observed {0} h apart: paths may have changed in between. The comparison is still shown."
-msgstr ""
+msgstr "Между наблюдениями маршрутов {0} ч: за это время пути могли измениться. Сравнение всё равно показано."
 
-#: src/panels/ComparePanel.tsx:278
+#: src/routes/format.ts:55
+msgid "The service is temporarily unavailable. Try again in a minute."
+msgstr "Сервис временно недоступен. Повторите через минуту."
+
+#: src/panels/ComparePanel.tsx:279
 msgid "They join again at AS{conv}."
-msgstr ""
+msgstr "Снова сходятся в AS{conv}."
 
 #: src/routes/format.ts:41
 msgid "This prefix is announced by several networks. Choose one:"
-msgstr ""
+msgstr "Этот префикс анонсируют несколько сетей. Выберите одну:"
 
 #: src/routes/format.ts:47
 msgid "This route is no longer observed in the current data."
-msgstr ""
+msgstr "В текущих данных этот маршрут больше не наблюдается."
+
+#: src/routes/format.ts:53
+msgid "Too many requests. Wait a little and try again."
+msgstr "Слишком много запросов. Подождите немного и повторите."
 
 #: src/panels/CardPanels.tsx:108
 msgid "Transit degree"
-msgstr ""
+msgstr "Степень транзита"
 
 #: src/panels/CardPanels.tsx:102
 msgid "Transit network"
-msgstr ""
+msgstr "Транзитная сеть"
 
 #: src/panels/CardPanels.tsx:91
 msgid "Unknown name"
-msgstr ""
+msgstr "Название неизвестно"
 
-#: src/routes/format.ts:60
+#: src/routes/format.ts:66
 msgid "Unknown place"
-msgstr ""
+msgstr "Место неизвестно"
 
 #: src/sources/format.ts:30
 msgid "Up to date"
-msgstr ""
+msgstr "Актуален"
 
 #: src/panels/SourcesPanel.tsx:96
 msgid "Updates"
-msgstr ""
+msgstr "Обновление"
 
 #: src/panels/CardPanels.tsx:148
 msgid "upstream?"
-msgstr ""
+msgstr "upstream?"
 
 #: src/panels/CardPanels.tsx:135
 #: src/panels/CardPanels.tsx:332
 msgid "Use as A"
-msgstr ""
+msgstr "Взять как A"
 
 #: src/panels/RouteCard.tsx:69
 msgid "vantage"
-msgstr ""
+msgstr "точка наблюдения"
 
 #: src/panels/SourcesPanel.tsx:88
 msgid "Version"
-msgstr ""
+msgstr "Версия"
 
 #: src/panels/RoutePanel.tsx:173
 msgid "via AS{peer} · {collector}"
-msgstr ""
+msgstr "через AS{peer} · {collector}"
 
 #: src/panels/CardPanels.tsx:115
 #: src/panels/CardPanels.tsx:288
 msgid "Visibility"
-msgstr ""
+msgstr "Видимость"
+
+#: src/panels/ComparePanel.tsx:268
+#: src/panels/ComparePanel.tsx:282
+msgid "vs"
+msgstr "и"
 
 #: src/perf/probe.ts:165
 msgid "Waiting for the map to finish loading…"
-msgstr ""
+msgstr "Ждём окончания загрузки карты…"
 
 #: src/panels/PrivacyPanel.tsx:185
 msgid "We use your email address and message only to answer you and delete the correspondence no later than 12 months after the last message. Email providers on both sides also process it."
-msgstr ""
+msgstr "Ваш адрес почты и письмо нужны нам только для ответа; переписку мы удаляем не позднее чем через 12 месяцев после последнего письма. Её также обрабатывают почтовые провайдеры обеих сторон."
 
 #: src/panels/PrivacyPanel.tsx:114
 msgid "What you enter becomes part of the page address, so it stays in your browser history and in any link you share. If you look up your own IP address, anyone who gets the link will see it. Cloudflare may keep a copy of an answer for a short time to serve it faster; the copy is not linked to you."
-msgstr ""
+msgstr "Введённое становится частью адреса страницы, поэтому остаётся в истории браузера и в любой ссылке, которой вы поделитесь. Если вы ищете собственный IP-адрес, его увидит каждый, кто получит ссылку. Cloudflare может недолго хранить копию ответа, чтобы отдавать его быстрее; с вами эта копия не связана."
 
 #: src/panels/PrivacyPanel.tsx:143
 msgid "Who else processes data"
-msgstr ""
+msgstr "Кто ещё обрабатывает данные"
 
 #: src/panels/PrivacyPanel.tsx:71
 msgid "Who is responsible"
-msgstr ""
+msgstr "Кто отвечает за сайт"
 
 #. placeholder {0}: route.confidence.basis.length
-#: src/panels/RouteCard.tsx:182
+#: src/panels/RouteCard.tsx:189
 msgid "Why this level ({0})"
-msgstr ""
+msgstr "Почему такой уровень ({0})"
 
 #: src/panels/PrivacyPanel.tsx:174
 msgid "Why we are allowed to do this"
-msgstr ""
+msgstr "На каком основании"
 
 #: src/sources/format.ts:34
 msgid "Withdrawn"
-msgstr ""
+msgstr "Отозван"
 
 #: src/panels/RouteCard.tsx:25
 msgid "Yes — A's own BGP session (S0)"
-msgstr ""
+msgstr "Да — собственная BGP-сессия A (S0)"
 
 #: src/panels/RouteCard.tsx:26
 msgid "Yes — observed from A's network (S1)"
-msgstr ""
+msgstr "Да — наблюдается из сети A (S1)"
 
 #: src/panels/PrivacyPanel.tsx:89
 msgid "Your IP address"
-msgstr ""
+msgstr "Ваш IP-адрес"
 
 #: src/panels/PrivacyPanel.tsx:192
 msgid "Your rights"
-msgstr ""
+msgstr "Ваши права"
 
-#: src/app/App.tsx:232
+#: src/app/App.tsx:234
 msgid "Zoom in"
-msgstr ""
+msgstr "Приблизить"
 
-#: src/app/App.tsx:233
+#: src/app/App.tsx:235
 msgid "Zoom out"
-msgstr ""
+msgstr "Отдалить"

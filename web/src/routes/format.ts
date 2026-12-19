@@ -49,6 +49,12 @@ export function problemMessage(problem: Problem): string {
       const fields = (problem.errors ?? []).map((e) => e.pointer).join(', ');
       return t`Check the input: ${fields}`;
     }
+    case 'RATE_LIMITED':
+      return t`Too many requests. Wait a little and try again.`;
+    case 'SERVICE_UNAVAILABLE':
+      return t`The service is temporarily unavailable. Try again in a minute.`;
+    case 'INTERNAL_ERROR':
+      return t`Something went wrong on our side. Try again later.`;
     default:
       return problem.title;
   }

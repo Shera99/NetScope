@@ -9,6 +9,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import { compareLimit, useCompare, useComparedRoutes } from '../compare/useCompare';
+import { LanguageSwitch } from '../i18n/LanguageSwitch';
 import { geonameId } from '../map/cities';
 import { availableLayer, layerAttribution, useLayerManifest } from '../map/manifest';
 import type { MapHandle } from '../map/MapView';
@@ -49,8 +50,8 @@ export function App() {
   const compared = useComparedRoutes(onCompare ? url.c : []);
   const [limit] = useState(compareLimit);
   const mapRef = useRef<MapHandle>(null);
-  // На телефоне атрибуция свёрнута в кнопку «©» (09 §10.1, доступна в одно касание).
-  const [compact] = useState(() => window.matchMedia('(width < 768px)').matches);
+  // На телефоне и планшете атрибуция свёрнута в кнопку «©» (09 §10.1, доступна в одно касание).
+  const [compact] = useState(() => window.matchMedia('(width < 960px)').matches);
   // Выбор варианта и раскрытия привязаны к паре A→B (Zustand): у новой пары — по умолчанию.
   const { selected, showAll, revealed, select, toggleAll, reveal } = useRouteView(`${url.a}|${url.b}|${url.r}`);
 
@@ -184,6 +185,7 @@ export function App() {
           onReset={reset}
           onPlace={showPlace}
         />
+        <LanguageSwitch />
       </header>
 
       <div className={styles.body}>
@@ -239,7 +241,7 @@ export function App() {
             </div>
           </div>
 
-          <details className={styles.legend} open>
+          <details className={styles.legend} open={!compact}>
             <summary><Trans>Legend</Trans></summary>
             <div className={styles.legendRow}>
               <svg width="44" height="10" aria-hidden="true"><path d="M3 5H41" stroke="#CFEBFB" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 7" /></svg>
