@@ -73,6 +73,7 @@ def test_as_card_not_observed(api: TestClient) -> None:
     _problem(api.get("/v1/asns/0"), 422, "VALIDATION_ERROR")
 
 
+@pytest.mark.integration
 def test_as_neighbors_and_prefixes(api: TestClient) -> None:
     """Соседи с position_stats (сосед справа — не upstream); префиксы AS. Списки — 07 §3.3."""
     neighbors = api.get("/v1/asns/15169/neighbors").json()
@@ -99,6 +100,7 @@ def test_as_neighbors_and_prefixes(api: TestClient) -> None:
     _problem(api.get("/v1/asns/15169/neighbors", params={"cursor": huge}), 422, "VALIDATION_ERROR")
 
 
+@pytest.mark.integration
 def test_as_prefixes_follow_next_link(migrated_db: str) -> None:
     """links.next ведёт на следующую страницу и сохраняет limit; страницы не пересекаются."""
     prefixes = ("8.8.8.0/24", "8.8.4.0/24", "8.34.208.0/20")
@@ -141,6 +143,7 @@ def test_ip_and_prefix_cards(api: TestClient) -> None:
     _problem(api.get("/v1/ips/not-an-ip"), 422, "VALIDATION_ERROR")
 
 
+@pytest.mark.integration
 def test_ip_card_shows_ixp_and_ixf_member_asn(api: TestClient, migrated_db: str) -> None:
     """Адрес из LAN IXP: IXP в карточке, ASN участника — из IX-F (ip_asn_source = ixf)."""
     replace_geonames(migrated_db, COUNTRIES, [], "geonames@2026-12-16", T0)
