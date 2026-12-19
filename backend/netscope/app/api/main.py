@@ -82,7 +82,7 @@ API NetScope показывает, как трафик идёт из A в B, п�
 OPENAPI_TAGS: list[dict[str, Any]] = [
     {
         "name": "search",
-        "description": "Омнипоиск: AS по номеру и имени, IP и префикс с origin",
+        "description": "Омнипоиск: AS по номеру и имени, IP и префикс с origin, кабели, города",
         "externalDocs": {
             "description": "Контракт API, раздел 11.1",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",

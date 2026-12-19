@@ -207,6 +207,10 @@ export function App() {
           onClear={clearEndpoint}
           onReset={reset}
           onPlace={showPlace}
+          onCable={(id) => {
+            hidePlace();
+            openCable(id);
+          }}
         />
         <LanguageSwitch />
       </header>

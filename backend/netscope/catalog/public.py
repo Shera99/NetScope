@@ -9,6 +9,7 @@
   ``iter_ixp_points`` и ``ixp_fingerprint`` (слой ``ixf``);
 - слой OSM (ЦОД, станции высадки): ``replace_osm_telecom``, ``iter_osm_telecom``;
 - подводные кабели (свой каталог): ``load_cables`` (запись), ``cable_by_id`` (карточка),
+  ``search_cables`` (поиск по названию),
   ``iter_cable_lines`` и ``iter_landing_points`` (слой ``cables``).
 """
 
@@ -17,11 +18,13 @@ from netscope.catalog._internal.cables import (
     CableDataError,
     CableLine,
     CableLoadReport,
+    CableMatch,
     LandingPoint,
     cable_by_id,
     iter_cable_lines,
     iter_landing_points,
     load_cables,
+    search_cables,
 )
 from netscope.catalog._internal.geonames import (
     CatalogReport,
@@ -59,6 +62,7 @@ __all__ = [
     "CableDataError",
     "CableLine",
     "CableLoadReport",
+    "CableMatch",
     "CatalogReport",
     "CityMatch",
     "CityPoint",
@@ -87,5 +91,6 @@ __all__ = [
     "replace_geonames",
     "replace_osm_telecom",
     "route_server_asns",
+    "search_cables",
     "search_cities",
 ]

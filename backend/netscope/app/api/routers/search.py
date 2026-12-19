@@ -1,4 +1,4 @@
-"""``GET /v1/search`` — омнипоиск по AS, IP и префиксам (07 §11.1)."""
+"""``GET /v1/search`` — омнипоиск по AS, IP, префиксам, кабелям и городам (07 §11.1)."""
 
 from typing import Annotated, Any, get_args
 
@@ -14,8 +14,8 @@ from netscope.app.api.schemas.search import SearchResults
 from netscope.search.public import SearchType, search
 from netscope.sources.public import SourceId, data_version
 
-# Справочники поиска кроме выпуска RIB-вида: имена AS и города (ETag).
-_REFERENCES = (SourceId.IPTOASN, SourceId.GEONAMES)
+# Справочники поиска кроме выпуска RIB-вида: имена AS, города и кабели (ETag).
+_REFERENCES = (SourceId.IPTOASN, SourceId.GEONAMES, SourceId.NETSCOPE_CABLES)
 
 router = APIRouter(prefix="/v1", tags=["search"])
 
@@ -26,7 +26,7 @@ ALL_TYPES: tuple[str, ...] = get_args(SearchType)
 @router.get(
     "/search",
     operation_id="search_search",
-    summary="Омнипоиск: AS, IP, префикс",
+    summary="Омнипоиск: AS, IP, префикс, кабель, город",
     response_model=Envelope[SearchResults],
     response_description="Объекты по запросу, не больше limit на тип.",
     responses={
@@ -49,7 +49,10 @@ async def get_search(
         Query(
             min_length=2,
             max_length=128,
-            description="Запрос: номер AS (AS6939, 6939), IP, префикс или часть имени AS.",
+            description=(
+                "Запрос: номер AS (AS6939, 6939), IP, префикс, часть имени AS, название "
+                "подводного кабеля или города."
+            ),
             examples=["hurricane"],
         ),
     ],
@@ -58,7 +61,7 @@ async def get_search(
         Query(
             description=(
                 "Типы через запятую: asn, ip, prefix, city, country, ixp, org, facility, cable. "
-                "По умолчанию — все; данные сейчас есть для asn, ip и prefix."
+                "По умолчанию — все; данные сейчас есть для asn, ip, prefix, cable и city."
             ),
             examples=["asn,ip,prefix"],
         ),
@@ -68,7 +71,8 @@ async def get_search(
     ] = 5,
 ) -> Any:
     """Ищет AS по номеру и имени (реестр iptoasn), IP-адрес и префикс — с покрывающим
-    префиксом RIB-вида и его origin. Hostname не резолвится. Фаза 1a.
+    префиксом RIB-вида и его origin, подводный кабель по названию (пробелы, дефисы и регистр
+    не важны, опечатка допустима) и город. Hostname не резолвится. Фаза 1a.
     """
     if "\x00" in q:  # PostgreSQL не хранит NUL в тексте
         raise invalid("q", "NUL characters are not allowed")

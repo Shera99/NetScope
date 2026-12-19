@@ -14,7 +14,12 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from test_api_routes import _client, _problem
 
-from netscope.catalog._internal.cables import CableFact, read_cable_files
+from netscope.catalog._internal.cables import (
+    CableFact,
+    name_key,
+    name_score,
+    read_cable_files,
+)
 from netscope.catalog.public import (
     CableDataError,
     iter_cable_lines,
@@ -173,3 +178,55 @@ def test_cable_card_errors(api: TestClient, migrated_db: str) -> None:
     with psycopg.connect(migrated_db, autocommit=True) as conn:
         conn.execute("UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'geonames'")
     _problem(api.get("/v1/cables/marea"), 404, "NOT_FOUND")
+
+
+@pytest.mark.parametrize(
+    ("query", "name", "found"),
+    [
+        ("marea", "MAREA", True),
+        ("sea me we 5", "SEA-ME-WE 5", True),
+        ("ac1", "AC-1", True),
+        ("optica", "Fibra Óptica Austral", True),
+        ("aae", "Asia-Africa-Europe 1 (AAE-1)", True),
+        ("jupitr", "JUPITER", True),  # опечатка
+        ("mareaa", "MAREA", True),
+        ("tokyo", "Topaz", False),
+        ("pi", "JUPITER", True),  # короткий запрос — только вхождение
+        ("xx", "AC-1", False),
+        ("echo", "AEConnect-1 (AEC-1)", False),
+        ("--", "AC-1", False),
+    ],
+)
+def test_name_score(query: str, name: str, found: bool) -> None:
+    assert (name_score(name_key(query), name_key(name)) > 0) is found
+
+
+def test_name_score_order() -> None:
+    """Точное название выше начала, начало — выше середины, опечатка — ниже всех."""
+    scores = [
+        name_score("jupiter", n) for n in ("jupiter", "jupiternorth", "newjupiter", "jupitor")
+    ]
+    assert scores == sorted(scores, reverse=True)
+    assert len(set(scores)) == 4
+
+
+@pytest.mark.integration
+def test_search_finds_cable(api: TestClient, migrated_db: str) -> None:
+    """Кабель в /v1/search: id карточки, год и владельцы; фильтр типов и отзыв набора."""
+    params = {"q": "Pacific 1", "types": "asn,cable"}
+    r = api.get("/v1/search", params=params)
+    (hit,) = r.json()["data"]["results"]
+    assert (hit["type"], hit["id"], hit["label"]) == ("cable", "pacific-1", "PACIFIC-1")
+    assert hit["sublabel"] == "Meta"  # года нет — только владельцы
+    assert hit["source_set"] == ["geonames", "netscope_cables"]
+    assert api.get(f"/v1/cables/{hit['id']}").status_code == 200
+    marea = api.get("/v1/search", params={"q": "marea"}).json()["data"]["results"]
+    assert marea[0]["sublabel"] == "2018 · Meta"
+    assert api.get("/v1/search", params={"q": "marea", "types": "asn"}).json()["data"] == {
+        "results": []
+    }
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'netscope_cables'"
+        )
+    assert api.get("/v1/search", params=params).json()["data"]["results"] == []

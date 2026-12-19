@@ -19,9 +19,11 @@ interface Props {
   onReset: () => void;
   /** В подсказках выбран город (не сеть). */
   onPlace: (result: SearchResult) => void;
+  /** В подсказках выбран подводный кабель. */
+  onCable: (cableId: string) => void;
 }
 
-export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPlace }: Props) {
+export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPlace, onCable }: Props) {
   const { t } = useLingui();
   const [valueA, setValueA] = useState(a);
   const [valueB, setValueB] = useState(b);
@@ -43,6 +45,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPl
     setValueB(valueA);
   };
 
+  // Название кабеля — не точка: после выбора в поле возвращается прежнее значение.
   return (
     <form className={styles.form} onSubmit={submit} role="search">
       <EndpointField
@@ -54,6 +57,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPl
         hint={valueA === a ? hintA : null}
         onClear={() => { onClear('A'); }}
         onPlace={onPlace}
+        onCable={(id) => { setValueA(a); onCable(id); }}
       />
       <button type="button" className={styles.swap} onClick={swap} aria-label={t`Swap A and B`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -69,6 +73,7 @@ export function SearchBar({ a, b, hintA, hintB, onSubmit, onClear, onReset, onPl
         hint={valueB === b ? hintB : null}
         onClear={() => { onClear('B'); }}
         onPlace={onPlace}
+        onCable={(id) => { setValueB(b); onCable(id); }}
       />
       <button type="submit" className={styles.submit} disabled={!valueA.trim() || !valueB.trim()}>
         <Trans>Show route</Trans>

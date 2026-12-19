@@ -11,7 +11,8 @@ def search_results(
     result: SearchResult, withheld: frozenset[SourceId] = NO_WITHHELD
 ) -> tuple[SearchResults, set[SourceId]]:
     """Найденные объекты и источники их значений: AS — iptoasn, IP и префикс — RIB-вид,
-    город — GeoNames (атрибуция CC BY 4.0 обязательна рядом с результатом).
+    город — GeoNames (атрибуция CC BY 4.0 обязательна рядом с результатом), кабель — каталог
+    NetScope (без GeoNames его карточки нет, поэтому источники — те же, что у неё).
 
     Результаты отозванного набора не выдаются (``app/api/policy.py``).
     """
@@ -47,4 +48,6 @@ def _hit_sources(kind: str) -> frozenset[SourceId]:
         return ROUTING_SOURCES
     if kind == "city":
         return frozenset({SourceId.GEONAMES})
+    if kind == "cable":
+        return frozenset({SourceId.NETSCOPE_CABLES, SourceId.GEONAMES})
     return frozenset()

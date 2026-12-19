@@ -1,8 +1,9 @@
 """Омнипоиск (07 §11.1, 09 §12): классификация ввода и результаты по типам.
 
 Есть данные для типов ``asn`` (номер или имя AS — реестр iptoasn), ``ip`` и ``prefix``
-(покрывающий префикс и его origin — LPM по RIB-виду) и ``city`` (города GeoNames из
-каталога, латиницей и по-русски, D-23). Страны, IXP и организации появятся вместе с их
+(покрывающий префикс и его origin — LPM по RIB-виду), ``cable`` (подводные кабели каталога
+NetScope по названию) и ``city`` (города GeoNames из каталога, латиницей и по-русски,
+D-23). Страны, IXP и организации появятся вместе с их
 данными — до тех пор их типы принимаются, но результатов не дают. Hostname не резолвится:
 DNS только в ``endpoints/resolve``.
 """
@@ -11,7 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from netscope.catalog.public import CityMatch, search_cities
+from netscope.catalog.public import CableMatch, CityMatch, search_cables, search_cities
 from netscope.common.db import AsyncConn
 from netscope.common.net import parse_ip, parse_network
 from netscope.routing.public import (
@@ -23,7 +24,7 @@ from netscope.routing.public import (
 )
 
 SearchType = Literal["asn", "ip", "prefix", "city", "country", "ixp", "org", "facility", "cable"]
-SUPPORTED: frozenset[SearchType] = frozenset({"asn", "ip", "prefix", "city"})
+SUPPORTED: frozenset[SearchType] = frozenset({"asn", "ip", "prefix", "city", "cable"})
 MAX_ASN = 4_294_967_295
 _ASN = re.compile(r"^(?:as\s*)?(\d{1,10})$", re.IGNORECASE)
 
@@ -75,6 +76,13 @@ def _city_hit(city: CityMatch) -> SearchHit:
     )
 
 
+def _cable_hit(cable: CableMatch) -> SearchHit:
+    """Кабель: id — как в ``/v1/cables/{cable_id}``; уточнение — год и главные владельцы."""
+    year = str(cable.rfs_year) if cable.rfs_year else None
+    sublabel = " · ".join(x for x in (year, ", ".join(cable.owners[:3])) if x) or None
+    return SearchHit("cable", cable.cable_id, cable.name, sublabel, cable.score)
+
+
 def _as_hit(match: AsMatch) -> SearchHit:
     sublabel = " · ".join(x for x in (match.name, match.registration_cc) if x) or None
     return SearchHit("asn", str(match.asn), f"AS{match.asn}", sublabel, match.score)
@@ -100,11 +108,13 @@ async def search(
         hits_ip, release = await _network_hits(conn, value, kind, types)
         hits.extend(hits_ip)
     elif kind == "text":
-        # Сначала сети (их можно указать как A или B), затем города — каждая группа по
+        # Сначала сети (их можно указать как A или B), затем кабели и города — каждая группа по
         # близости. Оценки разных типов несравнимы (у AS — близость ко всему имени), поэтому
         # группы между собой не смешиваются.
         if "asn" in types:
             hits.extend(_as_hit(m) for m in await search_as_names(conn, value, limit))
+        if "cable" in types:
+            hits.extend(_cable_hit(c) for c in await search_cables(conn, value, limit))
         if "city" in types:
             hits.extend(_city_hit(c) for c in await search_cities(conn, value, limit))
     return SearchResult(hits=_limit(hits, limit), release_id=release)

@@ -66,6 +66,9 @@ export function RoutePanel({ state, selected, showAll, revealed, onSelect, onRev
             networks seen in BGP, with how much it can be trusted.
           </Trans>
         </p>
+        <p className={styles.muted}>
+          <Trans>The same fields find submarine cables and cities by name, for example MAREA.</Trans>
+        </p>
         <div className={styles.examples}>
           {EXAMPLES.map((e) => (
             <button key={e.label} type="button" className={styles.example} onClick={() => { onPick(e.a, e.b); }}>

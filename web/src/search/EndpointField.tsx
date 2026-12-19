@@ -19,6 +19,8 @@ interface Props {
   onClear: () => void;
   /** Выбран город: это не сеть — поле не меняется, карта перемещается к городу. */
   onPlace: (result: SearchResult) => void;
+  /** Выбран подводный кабель: открывается его карточка, точка остаётся прежней. */
+  onCable: (cableId: string) => void;
 }
 
 /** Что подставить в поле: номер AS как «AS6939», IP и префикс как есть. */
@@ -26,7 +28,7 @@ export function valueOf(result: SearchResult): string {
   return result.type === 'asn' ? `AS${result.id}` : result.id;
 }
 
-export function EndpointField({ tag, value, onChange, placeholder, label, hint, onClear, onPlace }: Props) {
+export function EndpointField({ tag, value, onChange, placeholder, label, hint, onClear, onPlace, onCable }: Props) {
   const { t } = useLingui();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +39,7 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint, 
 
   const pick = (result: SearchResult) => {
     if (result.type === 'city') onPlace(result);
+    else if (result.type === 'cable') onCable(result.id);
     else onChange(valueOf(result));
     setOpen(false);
     setActive(-1);
@@ -111,7 +114,10 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint, 
       </div>
       {expanded && (
         <ul id={listId} role="listbox" aria-label={t`Suggestions`} className={styles.listbox}>
-          {results.map((result, i) => (
+          {results.map((result, i) => {
+            // Не сеть: обычный шрифт и пометка, что это.
+            const kind = result.type === 'city' ? t`City` : result.type === 'cable' ? t`Cable` : null;
+            return (
             <li
               key={`${result.type}:${result.id}`}
               id={`${listId}-${String(i)}`}
@@ -123,13 +129,14 @@ export function EndpointField({ tag, value, onChange, placeholder, label, hint, 
                 pick(result);
               }}
             >
-              <span className={result.type === 'city' ? styles.optionPlace : styles.optionLabel}>
+              <span className={kind ? styles.optionPlace : styles.optionLabel}>
                 {result.label}
-                {result.type === 'city' && <span className={styles.kind}>{t`City`}</span>}
+                {kind && <span className={styles.kind}>{kind}</span>}
               </span>
               {result.sublabel && <span className={styles.optionSub}>{result.sublabel}</span>}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>

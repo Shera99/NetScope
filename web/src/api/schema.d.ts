@@ -12,9 +12,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Омнипоиск: AS, IP, префикс
+         * Омнипоиск: AS, IP, префикс, кабель, город
          * @description Ищет AS по номеру и имени (реестр iptoasn), IP-адрес и префикс — с покрывающим
-         *     префиксом RIB-вида и его origin. Hostname не резолвится. Фаза 1a.
+         *     префиксом RIB-вида и его origin, подводный кабель по названию (пробелы, дефисы и регистр
+         *     не важны, опечатка допустима) и город. Hostname не резолвится. Фаза 1a.
          */
         get: operations["search_search"];
         put?: never;
@@ -2586,7 +2587,7 @@ export interface components {
             label: string;
             /**
              * Sublabel
-             * @description Уточнение: имя AS и страна регистрации, origin префикса; у города — русское имя и страна.
+             * @description Уточнение: имя AS и страна регистрации, origin префикса; у города — русское имя и страна; у кабеля — год ввода и главные владельцы.
              * @example HURRICANE - Hurricane Electric LLC · US
              */
             sublabel: string | null;
@@ -3023,9 +3024,9 @@ export interface operations {
     search_search: {
         parameters: {
             query: {
-                /** @description Запрос: номер AS (AS6939, 6939), IP, префикс или часть имени AS. */
+                /** @description Запрос: номер AS (AS6939, 6939), IP, префикс, часть имени AS, название подводного кабеля или города. */
                 q: string;
-                /** @description Типы через запятую: asn, ip, prefix, city, country, ixp, org, facility, cable. По умолчанию — все; данные сейчас есть для asn, ip и prefix. */
+                /** @description Типы через запятую: asn, ip, prefix, city, country, ixp, org, facility, cable. По умолчанию — все; данные сейчас есть для asn, ip, prefix, cable и city. */
                 types?: string | null;
                 /** @description Не больше результатов на тип. */
                 limit?: number;

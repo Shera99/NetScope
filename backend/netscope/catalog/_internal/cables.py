@@ -6,8 +6,10 @@
 подменяет каталог целиком. Данные TeleGeography и производные от них не используются (03 §6.5).
 """
 
+import difflib
 import hashlib
 import json
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -171,6 +173,21 @@ class Cable:
     landings: tuple[CableLanding, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class CableMatch:
+    """Кабель, найденный по названию."""
+
+    cable_id: str
+    name: str
+    rfs_year: int | None
+    owners: tuple[str, ...]
+    score: float  # 0–1
+
+
+# Опечатка в названии: доля совпавших символов, с которой кабель ещё считается похожим.
+_FUZZY = 0.8
+
+
 def feature_id(key: str) -> int:
     """Целый id объекта в тайлах: 31 бит хеша — не меняется при правке каталога."""
     return int.from_bytes(hashlib.sha256(key.encode()).digest()[:4]) >> 1
@@ -297,3 +314,46 @@ async def cable_by_id(conn: AsyncConn, cable_id: str) -> Cable | None:
         tuple(urls),
         tuple(CableLanding(n, cc, float(x), float(y)) for n, cc, x, y in landings),
     )
+
+
+def name_key(text: str) -> str:
+    """Название для сравнения: без регистра, диакритики, пробелов и знаков («AC-1» → «ac1»)."""
+    plain = unicodedata.normalize("NFKD", text).casefold()
+    return "".join(ch for ch in plain if ch.isalnum())
+
+
+def name_score(query: str, name: str) -> float:
+    """Близость названия к запросу (оба — ``name_key``); 0 — не подходит.
+
+    Точное совпадение, начало, середина, затем опечатка (от трёх символов: у коротких
+    названий похоже всё).
+    """
+    if not query:
+        return 0.0
+    if name == query:
+        return 1.0
+    if name.startswith(query):
+        return 0.9
+    if query in name:
+        return 0.8
+    if len(query) < 3:
+        return 0.0
+    # Недописанное название с опечаткой сравнивается с началом такой же длины.
+    ratio = max(
+        difflib.SequenceMatcher(None, query, part).ratio() for part in (name, name[: len(query)])
+    )
+    return round(0.7 * ratio, 3) if ratio >= _FUZZY else 0.0
+
+
+async def search_cables(conn: AsyncConn, query: str, limit: int) -> list[CableMatch]:
+    """Кабели по названию, близкие — выше. Каталог — сотни строк: сравнение здесь, без индекса."""
+    key = name_key(query)
+    if not key:
+        return []
+    rows = await fetch_all(conn, "SELECT cable_id, name, rfs_year, owners FROM catalog.cable")
+    scored = [
+        CableMatch(cable_id, name, year, tuple(owners), score)
+        for cable_id, name, year, owners in rows
+        if (score := name_score(key, name_key(name))) > 0
+    ]
+    return sorted(scored, key=lambda c: (-c.score, c.name))[:limit]

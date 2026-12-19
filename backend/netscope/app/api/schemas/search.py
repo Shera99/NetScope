@@ -25,7 +25,7 @@ class SearchResultOut(BaseModel):
     sublabel: str | None = Field(
         description=(
             "Уточнение: имя AS и страна регистрации, origin префикса; у города — русское "
-            "имя и страна."
+            "имя и страна; у кабеля — год ввода и главные владельцы."
         ),
         examples=["HURRICANE - Hurricane Electric LLC · US"],
     )
