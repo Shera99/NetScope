@@ -45,6 +45,7 @@ from netscope.sources.public import (
     register_artifact,
     sync_registry,
 )
+from netscope.tiles._internal.cables_class import build_cables_class, cables_attribution
 from netscope.tiles._internal.classes import (
     CLASSES,
     MANIFEST_FILE,
@@ -71,13 +72,15 @@ _VECTOR_BUILDERS: dict[str, Callable[[Connection[Any], Path], Path]] = {
     "open": build_open_class,
     "ixf": build_ixf_class,
     "open-osm": build_osm_class,
+    "cables": build_cables_class,
 }
 # Классы, чья версия — отпечаток содержимого (снятие источника тоже меняет слой), их lineage
 # и атрибуция (несколько поставщиков в одном классе); остальным — версия и атрибуция набора.
 _CONTENT_VERSIONS: dict[str, Callable[[Connection[Any]], str | None]] = {"ixf": ixp_fingerprint}
 _LINEAGE: dict[str, Callable[[Connection[Any]], list[int]]] = {"ixf": ixp_dataset_versions}
 _ATTRIBUTION: dict[str, Callable[[Connection[Any]], list[dict[str, str]]]] = {
-    "ixf": ixf_attribution
+    "ixf": ixf_attribution,
+    "cables": cables_attribution,
 }
 
 

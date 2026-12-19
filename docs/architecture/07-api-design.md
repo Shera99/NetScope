@@ -1008,13 +1008,15 @@ Hostname в поиске **не резолвится** (DNS только в `res
 | | |
 |---|---|
 | Назначение | Карточки IXP, facility, кабеля |
-| Источник | IXP, facility — IX-F allowlist до `license_grant` PeeringDB (C-07′, G0-9); кабели — TeleGeography при G0-6 (C-04), иначе эндпоинт `cables` не публикуется |
+| Источник | IXP, facility — IX-F allowlist до `license_grant` PeeringDB (C-07′, G0-9); кабели — собственный каталог NetScope (решение владельца 2026-12-20) |
 | Кеш | `Cache-Control: private, max-age=60` + ETag; CDN не кеширует (S5-49) |
 | Лимиты | Потолок уникальных объектов B/C в сутки для анонима и детектор перебора `id` считаются на **origin** (слой L2, GCRA в PG); счёт на edge-Worker для MVP отклонён: это новый компонент; без контактов. Запросы карточек B/C учитываются на origin в профиле нагрузки ([16](16-performance-and-capacity.md)) |
 | Ошибки | `404` (нет объекта **или** скрыт лицензией, раздел 8.2) |
-| Фаза | 1a; кабели — по гейту G0-6 |
+| Фаза | 1a |
 
 В ответе: `completeness: "partial"` для IXP, если покрытие allowlist неполное («неполно», G0-9); `attribution` — в `meta`.
+
+**Реализация `GET /v1/cables/{cable_id}` (2026-12-20).** `cable_id` — латинский slug, свойство `id` в тайлах слоя `cables`. Поля: `name`, `status` (`active`, `planned`), `rfs_year`, `length_km`, `owners`, `landings[]` (`name`, `country`, `lon`, `lat`), `geometry_kind: "schematic"`, `references[]` (страницы, по которым проверены факты), `source_set`. Это свои данные, поэтому кеш — обычный публичный GET (CDN 300 с), ETag — по версии каталога. `404` — кабеля нет или отозван GeoNames.
 
 ### 11.6. `GET /v1/map/layers`
 

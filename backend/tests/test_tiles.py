@@ -140,6 +140,7 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
             ("open", "DATA_REBUILDING"),
             ("ixp", "DATA_REBUILDING"),
             ("osm", "DATA_REBUILDING"),
+            ("cables", "DATA_REBUILDING"),
         ),
     )
 

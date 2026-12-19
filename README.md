@@ -97,6 +97,7 @@ make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 
 - **Подсказки поиска** в полях A и B: AS по имени и номеру, IP и префикс с origin, затем города (GeoNames, латиницей и по-русски, с пометкой «City»). Город — не сеть: его выбор перемещает карту к городу, подсвечивает его и подсказывает, что указать как A или B. При наведении на карту видно название города под курсором. Управление с клавиатуры: стрелки, Enter, Escape.
 - **IXP:** точки IXP из экспортов IX-F allowlist с подписями (свои глифы Noto Sans, OFL — `web/public/fonts`), размер — по числу участников, при наведении — имя и число сетей; в карточке IP адреса из LAN IXP — IXP, LAN-префикс и сеть участника по IX-F.
 - **ЦОД и станции высадки (OSM):** необязательный слой, по умолчанию выключен — флажок в легенде (`?l=dc`). Точки `telecom=data_center` (~4,9 тыс.) и кольца `telecom=cable_landing_station` (62), при наведении — имя и оператор; подпись «OSM, неполно», атрибуция «© OpenStreetMap contributors» — пока слой включён.
+- **Подводные кабели:** слой включён сразу, выключатель — в обозначениях (`?l=nocables`). Линии и точки высадки — из собственного каталога главных систем, линии условные. Клик по кабелю открывает карточку `/cable/<id>`: год, длина, владельцы, точки высадки, ссылки на источники. Пока на карте маршрут, слой скрыт.
 - **Карточки (Inspector):** `/as/174`, `/ip/8.8.8.8`, `/prefix/8.8.8.0/24` открывают карточку в панели, маршрут остаётся на карте. Номера AS в пути — ссылки на карточки. Из карточки: «Use as A», «Route to here (B)».
 - **Ссылка на маршрут:** «Copy link» даёт `?r=<route_id>`, она открывает ровно этот вариант пути.
 - **Язык:** строки — через Lingui, каталоги `web/src/locales/{en,ru}`. Переключение — кнопками EN/RU в шапке или ссылкой `?lang=ru`; выбор хранится в браузере. Новые строки: `make web-i18n`, затем перевод в `ru/messages.po`.
@@ -165,6 +166,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `GET /v1/asns/{asn}` | Карточка AS: имя и страна регистрации, роль в путях, видимость, число соседей и префиксов | 1a |
 | `GET /v1/asns/{asn}/neighbors`, `/prefixes` | Соседи с `position_stats` и префиксы AS (курсор, `limit` ≤ 100) | 1a |
 | `GET /v1/prefixes/{network}/{length}`, `GET /v1/ips/{ip}` | Карточки префикса и IP: LPM, origin (MOAS), видимость, место по geo-IP | 1a |
+| `GET /v1/cables/{cable_id}` | Подводный кабель из каталога NetScope: год, длина, владельцы, точки высадки, источники фактов | 1a |
 | `GET /v1/sources` | Источники и атрибуция: лицензия, атрибуция, версия в работе, момент данных, частота обновления, статус свежести (курсор, `limit` ≤ 100) | 1a |
 | `GET /v1/sources/{source_id}` | Один источник из списка; неизвестный — `404` | 1a |
 | `GET /v1/map/layers` | Манифест слоёв карты — та же запись, что `/tiles/current.json`: файлы PMTiles по лицензионным классам, версии, zoom, атрибуция; недоступный слой — с `reason_code` | 1a |
@@ -241,7 +243,10 @@ docker compose run --rm backend uv run --frozen netscope ingest reference
 docker compose run --rm backend uv run --frozen netscope ingest geonames
 docker compose run --rm backend uv run --frozen netscope ingest ixf
 docker compose run --rm backend uv run --frozen netscope ingest osm-telecom
+docker compose run --rm backend uv run --frozen netscope ingest cables
 ```
+
+`ingest cables` — каталог подводных кабелей из файлов пакета, без сети (воркер делает это сам при старте). Факты правятся в `backend/netscope/catalog/data/cables.json`, затем линии пересобираются: `docker compose run --rm backend uv run --frozen python tools/build_cables.py --land <countries.geojson Natural Earth>`.
 
 `ingest ixf` грузит экспорты IX-F Member Export только у IXP из allowlist (`IXF_ALLOWLIST` в реестре источников): у каждой IXP свои условия, список утверждает владелец по [research/ixf-allowlist.md](docs/architecture/research/ixf-allowlist.md). IXP получает позицию по городам площадок (GeoNames), LAN-префиксы и адреса участников; ASN route server'ов идут в санитизацию путей при сборке RIB-вида и топологии.
 

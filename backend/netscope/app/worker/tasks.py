@@ -32,6 +32,7 @@ from procrastinate.exceptions import AlreadyEnqueued
 from procrastinate.tasks import Task
 
 from netscope.app.worker.app import HEAVY_LOCK, QUEUE_DEFAULT, QUEUE_INGEST, app
+from netscope.catalog.public import load_cables
 from netscope.common.config import get_settings
 from netscope.common.db import connect, psycopg_conninfo
 from netscope.edge.public import ensure_partitions
@@ -223,6 +224,35 @@ def refresh_geonames(timestamp: int | None = None) -> None:
             "countries": report.catalog.countries,
             "cities": report.catalog.cities,
             "seconds": round(report.seconds),
+            "manifest_version": manifest.manifest_version,
+        },
+    )
+
+
+@app.task(
+    name="refresh_cables",
+    queue=QUEUE_INGEST,
+    lock=HEAVY_LOCK,
+    queueing_lock="refresh_cables",
+)
+def refresh_cables(timestamp: int | None = None) -> None:
+    """Каталог подводных кабелей из файлов пакета, если после выкладки он изменился.
+
+    Расписания нет: данные едут вместе с кодом, поэтому проверка — при старте воркера.
+    """
+    settings = get_settings()
+    conninfo = psycopg_conninfo(settings)
+    report = load_cables(conninfo, if_new=True)
+    if not report.loaded:
+        return
+    manifest = publish_manifest(conninfo, settings.tiles_dir, settings.tiles_url_prefix)
+    logger.info(
+        "Каталог кабелей загружен",
+        extra={
+            "action": "cables_loaded",
+            "version": report.version,
+            "cables": report.cables,
+            "landings": report.landings,
             "manifest_version": manifest.manifest_version,
         },
     )

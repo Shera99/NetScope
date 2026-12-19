@@ -33,6 +33,7 @@ class SourceId(StrEnum):
     GEONAMES = "geonames"
     IXF = "ixf"
     OSM_TELECOM = "osm_telecom"
+    NETSCOPE_CABLES = "netscope_cables"
 
 
 SourceKind = Literal["external", "derived"]
@@ -320,6 +321,29 @@ SOURCES: dict[SourceId, DataSource] = {
         share_alike=True,
         update_cadence="1mo",
         stale_after=timedelta(days=120),
+    ),
+    SourceId.NETSCOPE_CABLES: DataSource(
+        id=SourceId.NETSCOPE_CABLES,
+        license_code="DERIVED",
+        home_url="https://github.com/Shera99/NetScope",
+        attribution_text="Submarine cables: NetScope",
+        kind="derived",
+        # Решение владельца 2026-12-20 (17 §4): свой каталог вместо данных TeleGeography.
+        title="NetScope: каталог главных подводных кабелей (факты из открытых источников)",
+        public_name="NetScope submarine cable catalogue",
+        license="Собственная подборка фактов; источники — у каждого кабеля; точки — GeoNames",
+        terms_url="https://github.com/Shera99/NetScope/blob/main/docs/architecture/03-data-sources.md",
+        attribution="NetScope и GeoNames (координаты точек высадки)",
+        allowed_use=(
+            "Слой кабелей (cables-*) и карточка кабеля. Линии условны: в расчёте маршрутов и "
+            "physical_inferred не участвуют"
+        ),
+        license_name="NetScope compilation of public facts; landing positions: GeoNames, CC BY 4.0",
+        used_for=(
+            "Submarine cables layer (major systems only): facts from operators' sites, press "
+            "releases and other public pages linked on each cable; lines are schematic"
+        ),
+        derived_from=(SourceId.GEONAMES, SourceId.NATURAL_EARTH),
     ),
     SourceId.PROTOMAPS_BASEMAP: DataSource(
         id=SourceId.PROTOMAPS_BASEMAP,

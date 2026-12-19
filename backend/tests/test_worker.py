@@ -75,7 +75,8 @@ def test_light_tasks_do_not_block_loads(name: str) -> None:
 
 def test_catch_up_rules_cover_every_load() -> None:
     """Каждая загрузка по расписанию догоняется при старте."""
-    assert {rule.task.name for rule in runner.CATCH_UP} == set(HEAVY)
+    # Каталог кабелей едет с кодом: расписания нет, только проверка при старте.
+    assert {rule.task.name for rule in runner.CATCH_UP} == {*HEAVY, "refresh_cables"}
     sources = {rule.task.name: rule.source for rule in runner.CATCH_UP}
     assert sources["refresh_rib"] is SourceId.NETSCOPE_RIB
     assert sources["refresh_as_registry"] is SourceId.IPTOASN

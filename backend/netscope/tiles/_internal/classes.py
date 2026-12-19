@@ -66,7 +66,17 @@ OPEN_OSM = TileClass(
 )
 """ЦОД и станции высадки из OSM (D-08 open-osm-*, ODbL): source-layer ``telecom``."""
 
-CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF, OPEN_OSM)
+CABLES = TileClass(
+    layer_id="cables",
+    class_name="cables",
+    source=SourceId.NETSCOPE_CABLES,
+    kind="vector",
+    revision="k2",
+    incomplete=True,
+)
+"""Подводные кабели каталога NetScope: source-layer ``cables`` и ``landings``."""
+
+CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF, OPEN_OSM, CABLES)
 
 MANIFEST_FILE = "current.json"
 RETAINED_DAYS = 7  # прежние версии файлов и манифеста живут ≥ 7 суток (D-08)

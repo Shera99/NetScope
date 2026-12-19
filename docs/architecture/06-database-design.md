@@ -807,6 +807,8 @@ CREATE INDEX ON catalog.osm_telecom_object USING gist (geom);
 
 **Collective database:** объекты OSM **не сливаются** с PeeringDB, TeleGeography и IX-F — ни в таблицах (`facility`, `landing_point`), ни в тайлах (отдельный класс `open-osm-*`), ни в `source_set` других значений. Share-alike действует только на выборку OSM; она или способ её получения публикуются на странице «Источники» `[S]`. Обязательства ODbL подтверждает юрист в SP-01 (11.2 №41, условие №43).
 
+**Подводные кабели (решение владельца 2026-12-20), миграция 0013:** вместо эскиза `cable` / `landing_point` под TeleGeography — `catalog.cable` (`cable_id` — латинский slug, `feature_id` — целый id в тайлах, `status`, `rfs_year`, `length_km`, `owners`, `source_urls`, `geom` MultiLineString) и `catalog.cable_landing` (точка по порядку, город GeoNames). Каталог подменяется целиком из файлов пакета (`netscope ingest cables`; воркер проверяет версию при старте).
+
 ### 7.2. Позиция IXP в MVP (до grant PeeringDB; T-06-09)
 
 *Реализация (шаг 1, 2026-12-17), миграция 0010:* `catalog.ixp` с ключом `ixf_id` (глобальный ключ IX-F; суррогатного `ixp_id` нет), `export_key` (запись allowlist), `member_count`, `unmatched_cities`, `dataset_version_id` (версия экспорта) вместо `source_id`/`source_set`; `city_id` — geonameid без FK (каталог городов подменяется `TRUNCATE`). `ixp_lan_prefix` и `ixp_lan_member` — снимок последней загрузки экспорта: ключи `(prefix, ixf_id)` и `(address, ixf_id)`, без интервалов `valid` — история членства появится вместе с потребностью в ней (шаг 3: hop'ы). Сопоставление города: точное имя или `asciiname`, затем «имя начинается с названия площадки и пробела» («Frankfurt» → «Frankfurt am Main»), крупнее — выше; страна — у площадки, иначе у IXP.

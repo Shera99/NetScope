@@ -28,6 +28,7 @@ from netscope.app.api.envelope import new_request_id
 from netscope.app.api.errors import install_problem_handlers, route_template
 from netscope.app.api.limits import route_limiter
 from netscope.app.api.policy_hits import collect_withheld
+from netscope.app.api.routers.cables import router as cables_router
 from netscope.app.api.routers.cards import router as cards_router
 from netscope.app.api.routers.compare import router as compare_router
 from netscope.app.api.routers.map import router as map_router
@@ -119,6 +120,17 @@ OPENAPI_TAGS: list[dict[str, Any]] = [
         ),
         "externalDocs": {
             "description": "Контракт API, раздел 11.14",
+            "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
+        },
+    },
+    {
+        "name": "cables",
+        "description": (
+            "Подводные кабели собственного каталога NetScope: главные системы, линии на карте "
+            "условны"
+        ),
+        "externalDocs": {
+            "description": "Контракт API, раздел 11.5",
             "url": "https://github.com/Shera99/NetScope/blob/main/docs/architecture/07-api-design.md",
         },
     },
@@ -258,6 +270,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_router)
     app.include_router(sources_router)
     app.include_router(map_router)
+    app.include_router(cables_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> ServiceStatus:

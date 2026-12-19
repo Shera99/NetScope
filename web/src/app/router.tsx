@@ -1,6 +1,7 @@
 // Маршруты SPA (09 §3.3): карта на всех путях; /as, /ip, /prefix открывают карточку в панели.
 // Состояние экрана — в search-параметрах (a, b, r, c, proj, l, lang), без JSON-кодирования значений.
-// l — включённые необязательные слои карты через запятую (09 §5.3): dc — ЦОД и станции высадки (OSM).
+// l — отличия слоёв карты от вида по умолчанию через запятую (09 §5.3): dc — включены ЦОД и
+// станции высадки (OSM), nocables — выключены подводные кабели.
 // c — набор сравнения: route_id через запятую (07 §11.9), /compare показывает сравнение.
 import {
   createRootRoute,
@@ -23,8 +24,8 @@ export interface AppSearch {
   lang?: string;
 }
 
-/** Необязательные слои карты, которые можно включить (l). */
-export const OPTIONAL_LAYERS = ['dc'];
+/** Слои карты в l: dc — включить ЦОД, nocables — выключить кабели (они видны по умолчанию). */
+export const OPTIONAL_LAYERS = ['dc', 'nocables'];
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -58,6 +59,8 @@ const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/' });
 export const asRoute = createRoute({ getParentRoute: () => rootRoute, path: '/as/$asn' });
 export const ipRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ip/$ip' });
 export const prefixRoute = createRoute({ getParentRoute: () => rootRoute, path: '/prefix/$ip/$len' });
+// Карточка подводного кабеля каталога NetScope.
+export const cableRoute = createRoute({ getParentRoute: () => rootRoute, path: '/cable/$cableId' });
 // «Источники и атрибуция» (09 §3.3): панель поверх той же карты.
 export const sourcesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sources' });
 // Политика приватности (11 §12): панель поверх той же карты.
@@ -70,6 +73,7 @@ const routeTree = rootRoute.addChildren([
   asRoute,
   ipRoute,
   prefixRoute,
+  cableRoute,
   sourcesRoute,
   privacyRoute,
   compareRoute,

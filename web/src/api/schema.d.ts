@@ -289,6 +289,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cables/{cable_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Карточка подводного кабеля
+         * @description Карточка кабеля из собственного каталога NetScope: главные системы, факты собраны из
+         *     открытых источников (``references``). Каталог неполный. Линии на карте условны, с
+         *     маршрутами A→B кабели не связываются: какой кабель несёт трафик, по BGP не видно.
+         *     ``404`` — такого кабеля в каталоге нет.
+         */
+        get: operations["cable_get_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -562,6 +585,148 @@ export interface components {
              * @enum {string}
              */
             effect: "info" | "cap" | "step_down" | "element_low" | "exclude_from_alignment";
+        };
+        /**
+         * CableCard
+         * @description Карточка подводного кабеля из каталога NetScope.
+         * @example {
+         *       "geometry_kind": "schematic",
+         *       "id": "marea",
+         *       "landings": [
+         *         {
+         *           "country": "US",
+         *           "lat": 36.85,
+         *           "lon": -75.98,
+         *           "name": "Virginia Beach"
+         *         },
+         *         {
+         *           "country": "ES",
+         *           "lat": 43.38,
+         *           "lon": -2.98,
+         *           "name": "Sopelana"
+         *         }
+         *       ],
+         *       "length_km": 6600,
+         *       "name": "MAREA",
+         *       "owners": [
+         *         "Meta",
+         *         "Microsoft",
+         *         "Telxius"
+         *       ],
+         *       "references": [
+         *         "https://example.org/marea"
+         *       ],
+         *       "rfs_year": 2018,
+         *       "source_set": [
+         *         "geonames",
+         *         "netscope_cables"
+         *       ],
+         *       "status": "active"
+         *     }
+         */
+        CableCard: {
+            /**
+             * Id
+             * @description Идентификатор кабеля (латиница).
+             * @example marea
+             */
+            id: string;
+            /**
+             * Name
+             * @description Название кабеля.
+             * @example MAREA
+             */
+            name: string;
+            /**
+             * Status
+             * @description `active` — в работе, `planned` — строится.
+             * @example active
+             * @enum {string}
+             */
+            status: "active" | "planned";
+            /**
+             * Rfs Year
+             * @description Год ввода в работу (у `planned` — объявленный); null — не подтверждён.
+             * @example 2018
+             */
+            rfs_year: number | null;
+            /**
+             * Length Km
+             * @description Длина системы по открытым источникам, км; null — не подтверждена.
+             * @example 6600
+             */
+            length_km: number | null;
+            /**
+             * Owners
+             * @description Владельцы; у больших консорциумов — главные.
+             * @example [
+             *       "Meta",
+             *       "Microsoft",
+             *       "Telxius"
+             *     ]
+             */
+            owners: string[];
+            /**
+             * Landings
+             * @description Точки высадки.
+             */
+            landings: components["schemas"]["CableLandingOut"][];
+            /**
+             * Geometry Kind
+             * @description Линия на карте условна: соединяет точки высадки по морю, это не трасса.
+             * @default schematic
+             * @example schematic
+             * @constant
+             */
+            geometry_kind: "schematic";
+            /**
+             * References
+             * @description Открытые страницы, по которым проверены факты.
+             * @example [
+             *       "https://example.org/marea"
+             *     ]
+             */
+            references: string[];
+            /**
+             * Source Set
+             * @description Внешние наборы данных, из которых получены значения этого объекта, по алфавиту; идентификаторы — как в `/v1/sources`. Отозванных наборов здесь не бывает: их значения не отдаются. Пусто — внешних значений в объекте нет.
+             * @example [
+             *       "iptoasn",
+             *       "ripe_ris",
+             *       "routeviews"
+             *     ]
+             */
+            source_set: string[];
+        };
+        /**
+         * CableLandingOut
+         * @description Точка высадки: населённый пункт, а не здание станции.
+         */
+        CableLandingOut: {
+            /**
+             * Name
+             * @description Населённый пункт.
+             * @example Sopelana
+             */
+            name: string;
+            /**
+             * Country
+             * @description Страна, ISO 3166-1 alpha-2.
+             * @example ES
+             */
+            country: string;
+            /**
+             * Lon
+             * @description Долгота города (GeoNames).
+             * @example -2.98
+             */
+            lon: number;
+            /**
+             * Lat
+             * @description Широта города (GeoNames).
+             * @example 43.38
+             */
+            lat: number;
         };
         /**
          * Candidate
@@ -1020,6 +1185,15 @@ export interface components {
         Envelope_AsCard_: {
             /** @description Полезная нагрузка. */
             data: components["schemas"]["AsCard"];
+            /** @description Метаданные ответа. */
+            meta: components["schemas"]["Meta"];
+            /** @description Ссылки. */
+            links: components["schemas"]["Links"];
+        };
+        /** Envelope[CableCard] */
+        Envelope_CableCard_: {
+            /** @description Полезная нагрузка. */
+            data: components["schemas"]["CableCard"];
             /** @description Метаданные ответа. */
             meta: components["schemas"]["Meta"];
             /** @description Ссылки. */
@@ -3500,6 +3674,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    cable_get_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Идентификатор кабеля — свойство `id` в тайлах слоя `cables`. */
+                cable_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Год ввода, длина, владельцы, точки высадки и страницы-источники. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CableCard_"];
+                };
+            };
+            /** @description Не изменилось (If-None-Match совпал с ETag). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Cable not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
             };
         };
     };

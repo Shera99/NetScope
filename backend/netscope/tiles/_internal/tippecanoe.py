@@ -37,11 +37,13 @@ def feature(
     properties: Mapping[str, Any],
     feature_id: int | None = None,
     minzoom: int | None = None,
+    layer: str | None = None,
 ) -> dict[str, Any]:
     """GeoJSON Feature для сборщика.
 
     ``id`` — целое: так его понимают MapLibre и Tippecanoe. ``minzoom`` — с какого zoom
-    объект в тайлах (расширение Tippecanoe ``"tippecanoe": {"minzoom": …}``).
+    объект в тайлах, ``layer`` — source-layer, если он не общий слой файла (расширения
+    Tippecanoe ``"tippecanoe": {"minzoom": …, "layer": …}``).
     """
     out: dict[str, Any] = {
         "type": "Feature",
@@ -50,8 +52,9 @@ def feature(
     }
     if feature_id is not None:
         out["id"] = feature_id
-    if minzoom is not None:
-        out["tippecanoe"] = {"minzoom": minzoom}
+    extra = {k: v for k, v in {"minzoom": minzoom, "layer": layer}.items() if v is not None}
+    if extra:
+        out["tippecanoe"] = extra
     return out
 
 

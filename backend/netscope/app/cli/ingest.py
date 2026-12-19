@@ -13,6 +13,7 @@ from pathlib import Path
 import typer
 from pydantic import TypeAdapter
 
+from netscope.catalog.public import load_cables
 from netscope.common.config import get_settings
 from netscope.common.db import psycopg_conninfo
 from netscope.ingest.public import (
@@ -241,6 +242,13 @@ def ixf_cmd() -> None:
         typer.echo(f"{key:12} не загружен: {reason}", err=True)
     if r.removed:
         typer.echo(f"Удалено IXP вне allowlist: {r.removed}")
+
+
+@ingest_app.command("cables")
+def cables_cmd() -> None:
+    """Каталог подводных кабелей NetScope из файлов пакета (без сети); затем tiles publish."""
+    r = load_cables(psycopg_conninfo(get_settings()))
+    typer.echo(f"{r.version}: кабелей {r.cables}, точек высадки {r.landings}")
 
 
 @ingest_app.command("osm-telecom")

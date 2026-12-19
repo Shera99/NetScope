@@ -11,6 +11,7 @@
 
 from netscope.tiles._internal.classes import (
     BASE,
+    CABLES,
     CLASSES,
     IXF,
     MANIFEST_FILE,
@@ -37,6 +38,7 @@ from netscope.tiles._internal.tippecanoe import (
 
 __all__ = [
     "BASE",
+    "CABLES",
     "CLASSES",
     "IXF",
     "MANIFEST_FILE",

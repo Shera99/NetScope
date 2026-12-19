@@ -4,16 +4,19 @@
 // Строки — через Lingui.
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link, useCanGoBack, useLocation, useParams } from '@tanstack/react-router';
+import { Link, useCanGoBack, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { LogicalObserved, RouteSetItem } from '../api/client';
 import { compareLimit, useCompare, useComparedRoutes } from '../compare/useCompare';
 import { LanguageSwitch } from '../i18n/LanguageSwitch';
+import { useCable } from '../cards/useCable';
 import { geonameId } from '../map/cities';
 import { availableLayer, layerAttribution, useLayerManifest } from '../map/manifest';
 import type { MapHandle } from '../map/MapView';
+import { EMPTY_DRAWING } from '../map/types';
 import { AddressCardPanel, AsCardPanel } from '../panels/CardPanels';
+import { CablePanel } from '../panels/CablePanel';
 import { ComparePanel } from '../panels/ComparePanel';
 import { PrivacyPanel } from '../panels/PrivacyPanel';
 import { RoutePanel, type PanelState } from '../panels/RoutePanel';
@@ -117,6 +120,26 @@ export function App() {
   // ЦОД и станции высадки (OSM) — необязательный слой, по умолчанию выключен (09 UI-1).
   const osm = availableLayer(manifest.data, 'osm');
   const showDc = url.layers.includes('dc');
+  // Подводные кабели видны при входе и скрыты, пока на карте маршрут (09 §7, фокус маршрута);
+  // карточка кабеля показывает слой всегда.
+  const cableId = params.cableId ?? null;
+  const cableQuery = useCable(cableId);
+  const cableLandings = cableQuery.data?.data.landings;
+  const cable = useMemo(
+    () => (cableId && cableLandings ? { id: cableId, points: cableLandings.map((x): [number, number] => [x.lon, x.lat]) } : null),
+    [cableId, cableLandings],
+  );
+  const cablesLayer = availableLayer(manifest.data, 'cables');
+  const cablesOn = !url.layers.includes('nocables');
+  const routeShown = visible.length > 0;
+  const showCables = cableId !== null || (cablesOn && !routeShown);
+  const toggleCables = () => {
+    setUrl({ layers: cablesOn ? [...url.layers, 'nocables'] : url.layers.filter((x) => x !== 'nocables'), replace: true });
+  };
+  const navigate = useNavigate();
+  const openCable = (id: string) => {
+    void navigate({ to: '/cable/$cableId', params: { cableId: id }, search: (prev) => prev });
+  };
   const toggleDc = () => {
     setUrl({ layers: showDc ? url.layers.filter((x) => x !== 'dc') : [...url.layers, 'dc'], replace: true });
   };
@@ -133,8 +156,8 @@ export function App() {
     mapRef.current?.markCity(null);
   };
   const attribution = useMemo(
-    () => uniqueAttribution(shownMeta?.attribution, layerAttribution(manifest.data, showDc ? [] : ['osm'])),
-    [shownMeta, manifest.data, showDc],
+    () => uniqueAttribution(shownMeta?.attribution, layerAttribution(manifest.data, [...(showDc ? [] : ['osm']), ...(showCables ? [] : ['cables'])])),
+    [shownMeta, manifest.data, showDc, showCables],
   );
   // «×» в поле: точка убирается из маршрута (и ссылка ?r=), вторая остаётся в своём поле.
   const clearEndpoint = (side: 'A' | 'B') => {
@@ -191,7 +214,18 @@ export function App() {
       <div className={styles.body}>
         <main className={styles.map}>
           <Suspense fallback={<div className={styles.mapLoading}><Trans>Loading map…</Trans></div>}>
-            <MapView ref={mapRef} drawing={drawing} projection={url.proj} basemap={basemap} cities={cities} ixp={ixp} osm={showDc ? osm : undefined} />
+            <MapView
+              ref={mapRef}
+              drawing={cableId ? EMPTY_DRAWING : drawing}
+              projection={url.proj}
+              basemap={basemap}
+              cities={cities}
+              ixp={ixp}
+              osm={showDc ? osm : undefined}
+              cables={showCables ? cablesLayer : undefined}
+              cable={cable}
+              onPickCable={openCable}
+            />
           </Suspense>
 
           {place && (
@@ -264,6 +298,22 @@ export function App() {
                 <span><Trans>Internet exchange (IXP) from IX-F exports — incomplete data</Trans></span>
               </div>
             )}
+            {cablesLayer && (
+              <label className={styles.legendToggle}>
+                <input type="checkbox" checked={cablesOn} onChange={toggleCables} />
+                <svg width="44" height="10" aria-hidden="true">
+                  <path d="M2 8 Q14 0 27 5" stroke="#4DB6CB" strokeWidth="1.5" fill="none" />
+                  <circle cx="27" cy="5" r="2.5" fill="#A9DCE6" />
+                </svg>
+                <span>
+                  {routeShown && !cableId ? (
+                    <Trans>Submarine cables and landing points — hidden while a route is shown</Trans>
+                  ) : (
+                    <Trans>Submarine cables and landing points: main systems, schematic lines</Trans>
+                  )}
+                </span>
+              </label>
+            )}
             {osm && (
               <label className={styles.legendToggle}>
                 <input type="checkbox" checked={showDc} onChange={toggleDc} />
@@ -298,7 +348,7 @@ export function App() {
         <section
           className={styles.panel}
           aria-label={
-            onSources ? t`Sources and attribution` : onPrivacy ? t`Privacy policy` : onCompare ? t`Comparison` : params.asn || params.ip ? t`Details` : t`Routes`
+            onSources ? t`Sources and attribution` : onPrivacy ? t`Privacy policy` : onCompare ? t`Comparison` : params.asn || params.ip || cableId ? t`Details` : t`Routes`
           }
         >
           {onSources ? (
@@ -314,6 +364,8 @@ export function App() {
               onRemove={(routeId) => { replaceCompare(url.c.filter((id) => id !== routeId)); }}
               onReplace={replaceCompare}
             />
+          ) : cableId ? (
+            <CablePanel query={cableQuery} hasRoute={Boolean(spec ?? url.r)} />
           ) : params.asn ? (
             <AsCardPanel
               key={params.asn}
