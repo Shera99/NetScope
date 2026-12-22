@@ -8,6 +8,7 @@
 | [peeringdb.md](peeringdb.md) | `support@peeringdb.com` | Слой IXP и площадок, подписи IXP-hop'ов (G0-9) | — | — |
 | [ixf.md](ixf.md) | IXP: первая очередь — INEX, BCIX, LONAP, Frys-IX, NL-ix, Netnod; ограничивающие условия — MSK-IX, NAPAfrica, Megaport | Allowlist IX-F: слой IXP, «адрес в LAN IXP», ASN route server'ов | — | — |
 | [ripe-ncc.md](ripe-ncc.md) | `comms@ripe.net` | Логотип RIPE NCC в атрибуции RIS (нужен до публичного адреса, шаг 2) | — | — |
+| [telegeography.md](telegeography.md) | `sales@telegeography.com` | Полный слой подводных кабелей вместо своего каталога (17 §4) | — | — |
 
 **Если ответа нет через 3 недели** — короткое напоминание в той же ветке переписки.
 
@@ -16,3 +17,4 @@
 - **PeeringDB.** Слой IXP строится только из IX-F, без площадок PeeringDB.
 - **IXP (IX-F).** IXP без разрешения в allowlist не попадает; без единого разрешения слой IXP выключен (код готов).
 - **RIPE NCC (логотип).** Атрибуция RIS остаётся ссылкой и описанием без логотипа. Требование логотипа — в условиях RIS, поэтому перед публичным адресом нужен либо ответ, либо решение владельца.
+- **TeleGeography.** Слой кабелей остаётся на собственном каталоге, он расширяется партиями по первоисточникам.

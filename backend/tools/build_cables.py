@@ -25,6 +25,7 @@ import math
 import random
 import sys
 from collections.abc import Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -260,6 +261,8 @@ def locate(conn: psycopg.Connection[Any], landing: dict[str, Any]) -> dict[str, 
     """Город GeoNames точки высадки: то же имя не дальше 60 км, иначе ближайший (30 км).
 
     Ближайший город другого имени — только позиция: подпись остаётся от точки высадки.
+    ``approximate`` — посёлка в выгрузке GeoNames нет: стоят его собственные координаты, а не
+    соседний город (иначе посёлок одного острова оказался бы на другом).
     """
     row = conn.execute(
         """
@@ -274,10 +277,10 @@ def locate(conn: psycopg.Connection[Any], landing: dict[str, Any]) -> dict[str, 
         """,
         {**landing, "match": MATCH_KM, "nearest": NEAREST_KM},
     ).fetchone()
-    if row is None:
-        if not landing.get("approximate"):
-            return None
+    if landing.get("approximate") and (row is None or not row[3]):
         row = (None, landing["lon"], landing["lat"], True, None)
+    elif row is None:
+        return None
     elif not row[3]:
         print(f"  {landing['place']}: позиция города {row[4]}", file=sys.stderr)
     return {
@@ -315,12 +318,40 @@ def length(lines: list[list[Point]]) -> float:
     return sum(km(a, b) for line in lines for a, b in itertools.pairwise(line))
 
 
+_costs: list[float] = []  # цены клеток в процессе-исполнителе
+
+
+def _set_costs(costs: list[float]) -> None:
+    global _costs
+    _costs = costs
+
+
+def _shape(cable: dict[str, Any], places: dict[str, dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    """Линии одного кабеля (в отдельном процессе): зависят только от его фактов."""
+    chains = [[(places[k]["lon"], places[k]["lat"]) for k in c] for c in cable["chains"]]
+    lines = cable_lines(_costs, cable["id"], chains, share=False)
+    known = cable["length_km"]
+    if known and len(chains) > 1 and length(lines) > BRANCH_RATIO * known:
+        lines = cable_lines(_costs, cable["id"], chains, share=True)
+    if known and not 0.5 < length(lines) / known < 1.35:
+        print(f"{cable['id']}: {length(lines):.0f} км при {known}", file=sys.stderr)
+    return cable["id"], {
+        "landings": [places[x["key"]] for x in cable["landings"]],
+        "lines": [
+            [[round(x, 3), round(y, 3)] for x, y in part]
+            for line in lines
+            for part in split_antimeridian(line)
+            if len(part) > 1
+        ],
+    }
+
+
 def build(
     conn: psycopg.Connection[Any], costs: list[float], cables: Iterable[dict[str, Any]]
 ) -> tuple[dict[str, Any], list[str]]:
     """Точки и линии всех кабелей; второе значение — точки, которых нет в GeoNames."""
-    out: dict[str, Any] = {}
     missing: list[str] = []
+    located: list[tuple[dict[str, Any], dict[str, dict[str, Any]]]] = []
     for cable in cables:
         places: dict[str, dict[str, Any]] = {}
         for landing in cable["landings"]:
@@ -329,25 +360,11 @@ def build(
                 missing.append(f"{cable['id']}: {landing['key']}")
             else:
                 places[landing["key"]] = place
-        if len(places) < len(cable["landings"]):
-            continue
-        chains = [[(places[k]["lon"], places[k]["lat"]) for k in c] for c in cable["chains"]]
-        lines = cable_lines(costs, cable["id"], chains, share=False)
-        known = cable["length_km"]
-        if known and len(chains) > 1 and length(lines) > BRANCH_RATIO * known:
-            lines = cable_lines(costs, cable["id"], chains, share=True)
-        if known and not 0.5 < length(lines) / known < 1.35:
-            print(f"{cable['id']}: {length(lines):.0f} км при {known}", file=sys.stderr)
-        out[cable["id"]] = {
-            "landings": [places[x["key"]] for x in cable["landings"]],
-            "lines": [
-                [[round(x, 3), round(y, 3)] for x, y in part]
-                for line in lines
-                for part in split_antimeridian(line)
-                if len(part) > 1
-            ],
-        }
-    return out, missing
+        if len(places) == len(cable["landings"]):
+            located.append((cable, places))
+    with ProcessPoolExecutor(initializer=_set_costs, initargs=(costs,)) as pool:
+        shapes = pool.map(_shape, *zip(*located, strict=True))
+        return dict(shapes), missing
 
 
 def main() -> None:
