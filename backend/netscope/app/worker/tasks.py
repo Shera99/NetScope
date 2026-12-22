@@ -243,9 +243,10 @@ def refresh_cables(timestamp: int | None = None) -> None:
     settings = get_settings()
     conninfo = psycopg_conninfo(settings)
     report = load_cables(conninfo, if_new=True)
+    # Публикация — и без новой версии: прошлая могла упасть на сборке слоя (повтор безопасен).
+    manifest = publish_manifest(conninfo, settings.tiles_dir, settings.tiles_url_prefix)
     if not report.loaded:
         return
-    manifest = publish_manifest(conninfo, settings.tiles_dir, settings.tiles_url_prefix)
     logger.info(
         "Каталог кабелей загружен",
         extra={

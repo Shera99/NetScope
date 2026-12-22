@@ -26,6 +26,7 @@ from netscope.catalog.public import (
     iter_landing_points,
     load_cables,
 )
+from netscope.sources.public import published_version_label
 from netscope.tiles.public import CABLES, public_dir, publish_manifest
 
 NOW = datetime(2026, 12, 20, tzinfo=UTC)
@@ -101,13 +102,23 @@ def test_package_files_are_consistent() -> None:
 
 
 def test_package_sources_are_allowed() -> None:
-    """Закрытые данные и копии карт TeleGeography источниками быть не могут (03 §6.5)."""
-    banned = ("telegeography", "submarinecablemap", "kmcd.dev", "infrapedia", "submarinenetworks")
+    """Закрытые данные и копии карт TeleGeography, а также Wikipedia источниками быть не могут."""
+    banned = (
+        "telegeography",
+        "submarinecablemap",
+        "kmcd.dev",
+        "infrapedia",
+        "submarinenetworks",
+        "fibrecities",
+        "commsupdate",
+        # Wikipedia — указатель на первоисточник, не источник (решение владельца 2026-12-22).
+        "wikipedia.org",
+    )
     facts, _, _ = read_cable_files()
     for cable in facts.cables:
         for url in cable.sources:
-            assert url.startswith(("https://", "http://")), cable.id
-            assert not any(b in url.lower() for b in banned), (cable.id, url)
+            assert url.scheme in ("https", "http"), cable.id
+            assert not any(b in str(url).lower() for b in banned), (cable.id, url)
 
 
 def test_chains_must_cover_landings() -> None:
@@ -193,6 +204,7 @@ def test_cable_card_errors(api: TestClient, migrated_db: str) -> None:
         ("tokyo", "Topaz", False),
         ("pi", "JUPITER", True),  # короткий запрос — только вхождение
         ("xx", "AC-1", False),
+        ("x" * 128, "JUPITER", False),  # длинный мусор отсекается быстро
         ("echo", "AEConnect-1 (AEC-1)", False),
         ("--", "AC-1", False),
     ],
@@ -230,3 +242,53 @@ def test_search_finds_cable(api: TestClient, migrated_db: str) -> None:
             "UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'netscope_cables'"
         )
     assert api.get("/v1/search", params=params).json()["data"]["results"] == []
+
+
+@pytest.mark.integration
+def test_geonames_withdrawn_hides_layer(migrated_db: str, files: Path, tmp_path: Path) -> None:
+    """Точки высадки — координаты GeoNames: его отзыв снимает слой, как и карточку (fail-closed)."""
+    load_cables(migrated_db, files)
+    with psycopg.connect(migrated_db, autocommit=True) as conn:
+        conn.execute("UPDATE sources.data_source SET status = 'withdrawn' WHERE code = 'geonames'")
+    report = publish_manifest(migrated_db, tmp_path, "/tiles", now=NOW)
+    assert ("cables", "SOURCE_NOT_DISPLAYABLE") in report.unavailable
+
+
+@pytest.mark.integration
+def test_rollback_restores_old_catalog_once(migrated_db: str, tmp_path: Path) -> None:
+    """Откат выкладки: прежний каталог снова в работе (версия, данные, ETag), второй старт — без
+    повторной загрузки."""
+    old = _write(tmp_path / "old", [_fact("marea", ["east", "west"])])
+    new = _write(
+        tmp_path / "new", [_fact("marea", ["east", "west"]), _fact("echo", ["east", "fiji"])]
+    )
+    first = load_cables(migrated_db, old)
+    load_cables(migrated_db, new)
+    back = load_cables(migrated_db, old, if_new=True)
+    assert (back.loaded, back.version) == (True, first.version)
+    assert load_cables(migrated_db, old, if_new=True).loaded is False
+    with psycopg.connect(migrated_db) as conn:
+        assert [c.cable_id for c in iter_cable_lines(conn)] == ["marea"]
+        assert published_version_label(conn, "netscope_cables") == first.version
+
+
+@pytest.mark.integration
+def test_approximate_landings_are_grouped_by_place(migrated_db: str, tmp_path: Path) -> None:
+    """Посёлок не из GeoNames (geonameid нет) — своя точка; у одной точки — все имена посёлков."""
+    files = _write(
+        tmp_path / "c", [_fact("marea", ["east", "west"]), _fact("echo", ["east", "west"])]
+    )
+    geo = json.loads((files / "cables_geo.json").read_text())
+    for landing in geo["cables"]["echo"]["landings"]:
+        if landing["name"] == "West":
+            landing["geonameid"] = None
+    geo["cables"]["echo"]["landings"][0]["name"] = "East Bay"
+    (files / "cables_geo.json").write_text(json.dumps(geo))
+    load_cables(migrated_db, files)
+    with psycopg.connect(migrated_db) as conn:
+        points = sorted((p.name, p.cables, p.feature_id) for p in iter_landing_points(conn))
+    east, west_gn, west_approx = points[0], *sorted(points[1:], key=lambda x: x[2] != 6)
+    assert east[:2] == ("East / East Bay", ("ECHO", "MAREA"))  # одна точка, оба названия
+    assert west_gn == ("West", ("MAREA",), 6)  # город GeoNames: id точки — geonameid
+    assert west_approx[:2] == ("West", ("ECHO",))  # без GeoNames — отдельная точка со своим id
+    assert west_approx[2] not in (5, 6)

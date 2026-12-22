@@ -102,6 +102,20 @@ def set_dataset_status(
         )
 
 
+def retire_other_versions(conn: Connection[Any], source_code: str, keep_id: int) -> None:
+    """Прочие опубликованные версии набора — ``retired``: в работе остаётся одна ``keep_id``.
+
+    Нужно наборам, которые едут вместе с кодом (каталог кабелей): после отката выкладки старая
+    версия снова в работе, хотя у новой момент данных позже.
+    """
+    conn.execute(
+        "UPDATE sources.dataset_version SET status = 'retired' "
+        "WHERE status = 'published' AND dataset_version_id <> %s "
+        "AND source_id = (SELECT source_id FROM sources.data_source WHERE code = %s)",
+        (keep_id, source_code),
+    )
+
+
 def insert_data_release(
     conn: Connection[Any],
     rib_version: int,
@@ -207,6 +221,13 @@ def artifact_id(conn: Connection[Any], artifact_type: str, ref: str) -> int | No
         (artifact_type, ref),
     ).fetchone()
     return int(row[0]) if row else None
+
+
+def registry_status(conn: Connection[Any], code: str) -> str | None:
+    """Статус разрешения набора в ``sources.data_source``; набора в таблице нет — None."""
+    row = conn.execute("SELECT status FROM sources.data_source WHERE code = %s", (code,))
+    found = row.fetchone()
+    return str(found[0]) if found else None
 
 
 def source_db_id(conn: Connection[Any], code: str) -> int:

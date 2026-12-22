@@ -43,6 +43,7 @@ from netscope.sources.public import (
     artifact_id,
     published_version,
     register_artifact,
+    registry_status,
     sync_registry,
 )
 from netscope.tiles._internal.cables_class import build_cables_class, cables_attribution
@@ -195,6 +196,13 @@ def _build_layer(
     version = published_version(conn, cls.source.value)
     if not source.displayed or (version is not None and version.source_status in _HIDDEN_STATUSES):
         return _unavailable(cls, "SOURCE_NOT_DISPLAYABLE"), None
+    # Прочие наборы, значения которых в файле класса: отозван любой — слоя нет.
+    for required in cls.requires:
+        if (
+            not SOURCES[required].displayed
+            or registry_status(conn, required.value) in _HIDDEN_STATUSES
+        ):
+            return _unavailable(cls, "SOURCE_NOT_DISPLAYABLE"), None
     if version is None:
         return _unavailable(cls, "DATA_REBUILDING"), None
     content = _CONTENT_VERSIONS.get(cls.class_name)
@@ -223,6 +231,9 @@ def _build_layer(
         raise
     lineage = _LINEAGE.get(cls.class_name)
     inputs = lineage(conn) if lineage is not None else [version.dataset_version_id]
+    for required in cls.requires:
+        if (used := published_version(conn, required.value)) is not None:
+            inputs.append(used.dataset_version_id)
     artifact = register_artifact(conn, "pmtiles", name, "bulk", now, inputs)
     attribution_of = _ATTRIBUTION.get(cls.class_name)
     layer: dict[str, Any] = {

@@ -18,12 +18,13 @@ from typing import Any, Literal
 
 import psycopg
 from psycopg import Connection
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 from netscope.common.db import AsyncConn, fetch_all, fetch_one
 from netscope.sources.public import (
     SourceId,
     published_version_label,
+    retire_other_versions,
     set_dataset_status,
     sync_registry,
     upsert_dataset_version,
@@ -67,7 +68,7 @@ class CableFact(_Strict):
     owners: list[str]
     landings: list[LandingFact] = Field(min_length=2)
     chains: list[list[str]] = Field(min_length=1)
-    sources: list[str] = Field(min_length=1)
+    sources: list[HttpUrl] = Field(min_length=1)
     note: str | None
 
     @model_validator(mode="after")
@@ -113,6 +114,8 @@ class CableGeo(_Strict):
     """Файл ``cables_geo.json``."""
 
     facts_sha256: str
+    # Из чего построены линии и точки: файл суши Natural Earth и версия GeoNames.
+    built_from: dict[str, str] = Field(default_factory=dict)
     cables: dict[str, CableGeometry]
 
 
@@ -186,6 +189,8 @@ class CableMatch:
 
 # Опечатка в названии: доля совпавших символов, с которой кабель ещё считается похожим.
 _FUZZY = 0.8
+# Длиннее названий в каталоге не бывает: остаток запроса не сравнивается.
+_MAX_KEY = 48
 
 
 def feature_id(key: str) -> int:
@@ -243,7 +248,7 @@ def load_cables(
                         c.rfs_year,
                         c.length_km,
                         c.owners,
-                        c.sources,
+                        [str(u) for u in c.sources],
                         json.dumps({"type": "MultiLineString", "coordinates": shape.lines}),
                         dv_id,
                     ),
@@ -259,6 +264,7 @@ def load_cables(
                 )
         counts = {"cables": len(facts.cables), "landings": total}
         set_dataset_status(conn, [dv_id], "published", counts)
+        retire_other_versions(conn, code, dv_id)
     return CableLoadReport(version, len(facts.cables), total)
 
 
@@ -275,7 +281,8 @@ def iter_cable_lines(conn: Connection[Any]) -> Iterator[CableLine]:
 def iter_landing_points(conn: Connection[Any]) -> Iterator[LandingPoint]:
     """Точки высадки для тайлов: один населённый пункт — одна точка на все его кабели."""
     rows = conn.execute(
-        "SELECT l.geonameid, min(l.name), min(l.country_code), array_agg(DISTINCT c.name), "
+        "SELECT l.geonameid, string_agg(DISTINCT l.name, ' / '), min(l.country_code), "
+        "array_agg(DISTINCT c.name), "
         "ST_X(min(l.geom::text)::geometry), ST_Y(min(l.geom::text)::geometry) "
         "FROM catalog.cable_landing l JOIN catalog.cable c USING (cable_id) "
         "GROUP BY l.geonameid, CASE WHEN l.geonameid IS NULL "
@@ -339,15 +346,19 @@ def name_score(query: str, name: str) -> float:
     if len(query) < 3:
         return 0.0
     # Недописанное название с опечаткой сравнивается с началом такой же длины.
-    ratio = max(
-        difflib.SequenceMatcher(None, query, part).ratio() for part in (name, name[: len(query)])
-    )
+    # Быстрые верхние оценки отсекают явно непохожее до полного сравнения (запрос — до 128
+    # символов, названий — сотни, а поиск идёт на каждый ввод).
+    ratio = 0.0
+    for part in (name, name[: len(query)]):
+        matcher = difflib.SequenceMatcher(None, query, part)
+        if matcher.real_quick_ratio() >= _FUZZY and matcher.quick_ratio() >= _FUZZY:
+            ratio = max(ratio, matcher.ratio())
     return round(0.7 * ratio, 3) if ratio >= _FUZZY else 0.0
 
 
 async def search_cables(conn: AsyncConn, query: str, limit: int) -> list[CableMatch]:
     """Кабели по названию, близкие — выше. Каталог — сотни строк: сравнение здесь, без индекса."""
-    key = name_key(query)
+    key = name_key(query)[:_MAX_KEY]
     if not key:
         return []
     rows = await fetch_all(conn, "SELECT cable_id, name, rfs_year, owners FROM catalog.cable")

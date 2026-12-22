@@ -63,7 +63,7 @@ async def get_cable_card(
     ``404`` — такого кабеля в каталоге нет.
     """
     etag = content_etag(
-        await data_version(conn, (SourceId.NETSCOPE_CABLES,)), policy_token(withheld), request
+        await data_version(conn, _SOURCES, release=False), policy_token(withheld), request
     )
     require_displayable(withheld, _SOURCES)
     if (hit := public_get(request, response, etag, CABLE_CDN_MAX_AGE)) is not None:

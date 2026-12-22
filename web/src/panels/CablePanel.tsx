@@ -14,7 +14,13 @@ interface Props {
   hasRoute: boolean;
 }
 
-const host = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
 
 export function CablePanel({ query, hasRoute }: Props) {
   const { t, i18n } = useLingui();
@@ -115,6 +121,7 @@ export function CablePanel({ query, hasRoute }: Props) {
           <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
             GeoNames
           </a>
+          <span className={styles.muted}> · {t`nearest town where the landing place is not in it`}</span>
         </dd>
       </dl>
     </article>

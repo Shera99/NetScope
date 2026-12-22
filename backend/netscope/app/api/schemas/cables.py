@@ -12,8 +12,14 @@ class CableLandingOut(BaseModel):
 
     name: str = Field(description="Населённый пункт.", examples=["Sopelana"])
     country: str = Field(description="Страна, ISO 3166-1 alpha-2.", examples=["ES"])
-    lon: float = Field(description="Долгота города (GeoNames).", examples=[-2.98])
-    lat: float = Field(description="Широта города (GeoNames).", examples=[43.38])
+    lon: float = Field(
+        description=(
+            "Долгота: город GeoNames с этим именем или ближайший к нему (до 30 км); посёлка "
+            "нет в GeoNames — приблизительная, по открытым источникам."
+        ),
+        examples=[-2.98],
+    )
+    lat: float = Field(description="Широта (как у `lon`).", examples=[43.38])
 
 
 class CableCard(BaseModel):

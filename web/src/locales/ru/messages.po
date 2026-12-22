@@ -357,7 +357,7 @@ msgstr "Точки обмена и города сравниваются тол�
 msgid "External datasets"
 msgstr "Внешние наборы данных"
 
-#: src/panels/CablePanel.tsx:99
+#: src/panels/CablePanel.tsx:105
 msgid "Facts checked at"
 msgstr "Факты проверены по"
 
@@ -418,7 +418,7 @@ msgstr "Во всех маршрутах ({0})"
 msgid "In comparison ✓ (remove)"
 msgstr "В сравнении ✓ (убрать)"
 
-#: src/panels/CablePanel.tsx:59
+#: src/panels/CablePanel.tsx:65
 msgid "In service since"
 msgstr "В работе с"
 
@@ -447,7 +447,7 @@ msgid "IP, prefix or AS"
 msgstr "IP, префикс или AS"
 
 #. placeholder {0}: c.landings.length
-#: src/panels/CablePanel.tsx:78
+#: src/panels/CablePanel.tsx:84
 msgid "Landing points ({0})"
 msgstr "Точки высадки ({0})"
 
@@ -463,7 +463,7 @@ msgstr "Обновлено: {POLICY_UPDATED}"
 msgid "Legend"
 msgstr "Обозначения"
 
-#: src/panels/CablePanel.tsx:64
+#: src/panels/CablePanel.tsx:70
 msgid "Length"
 msgstr "Длина"
 
@@ -479,7 +479,7 @@ msgstr "Ссылки на источники данных ведут на дру
 msgid "Loading map…"
 msgstr "Загружаем карту…"
 
-#: src/panels/CablePanel.tsx:26
+#: src/panels/CablePanel.tsx:32
 #: src/panels/CardPanels.tsx:62
 #: src/panels/CardPanels.tsx:219
 #: src/panels/SourcesPanel.tsx:120
@@ -529,6 +529,10 @@ msgstr "Метрики"
 #: src/sources/format.ts:13
 msgid "Monthly"
 msgstr "Раз в месяц"
+
+#: src/panels/CablePanel.tsx:124
+msgid "nearest town where the landing place is not in it"
+msgstr "где посёлка нет — ближайший город"
 
 #: src/panels/CardPanels.tsx:141
 msgid "Neighbors"
@@ -662,7 +666,7 @@ msgstr "Наш собственный сервер не записывает в�
 msgid "Out of date"
 msgstr "Устарел"
 
-#: src/panels/CablePanel.tsx:70
+#: src/panels/CablePanel.tsx:76
 msgid "Owners"
 msgstr "Владельцы"
 
@@ -697,11 +701,11 @@ msgstr "Пути расходятся после AS{div}. "
 msgid "Place"
 msgstr "Место"
 
-#: src/panels/CablePanel.tsx:59
+#: src/panels/CablePanel.tsx:65
 msgid "Planned for"
 msgstr "Запуск планируется"
 
-#: src/panels/CablePanel.tsx:112
+#: src/panels/CablePanel.tsx:118
 msgid "Positions"
 msgstr "Координаты"
 
@@ -902,7 +906,7 @@ msgstr "Не обновляется"
 msgid "Stub: never seen as transit"
 msgstr "Тупиковая: транзитом не наблюдалась"
 
-#: src/panels/CablePanel.tsx:50
+#: src/panels/CablePanel.tsx:56
 msgid "Submarine cable"
 msgstr "Подводный кабель"
 
@@ -942,7 +946,7 @@ msgstr "Введённые вами IP-адреса, префиксы, сети 
 msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 msgstr "Правовое основание — наш законный интерес в том, чтобы сайт работал и был защищён (статья 6(1)(f) GDPR). Без обработки вашего IP-адреса сайт нельзя вам доставить."
 
-#: src/panels/CablePanel.tsx:91
+#: src/panels/CablePanel.tsx:97
 msgid "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 msgstr "Линия на карте условная: она соединяет точки высадки по морю и не повторяет настоящую трассу. По какому кабелю идёт трафик маршрута, неизвестно."
 
@@ -987,7 +991,7 @@ msgstr "Сервис временно недоступен. Повторите �
 msgid "They join again at AS{conv}."
 msgstr "Снова сходятся в AS{conv}."
 
-#: src/panels/CablePanel.tsx:37
+#: src/panels/CablePanel.tsx:43
 msgid "This cable is not in our catalogue."
 msgstr "Этого кабеля нет в нашем каталоге."
 
@@ -1011,7 +1015,7 @@ msgstr "Степень транзита"
 msgid "Transit network"
 msgstr "Транзитная сеть"
 
-#: src/panels/CablePanel.tsx:52
+#: src/panels/CablePanel.tsx:58
 msgid "under construction"
 msgstr "строится"
 

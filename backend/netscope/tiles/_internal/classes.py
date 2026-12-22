@@ -32,6 +32,8 @@ class TileClass:
     # Ревизия содержимого файла: меняются слои или свойства — новая ревизия, новый файл.
     revision: str = ""
     incomplete: bool = False  # пометка «неполные данные» (IX-F, OSM telecom)
+    # Прочие наборы, без которых класс не показывается (fail-closed, D-08): их значения в файле.
+    requires: tuple[SourceId, ...] = ()
 
 
 BASE = TileClass(layer_id="base", class_name="base", source=SourceId.PROTOMAPS_BASEMAP)
@@ -71,8 +73,9 @@ CABLES = TileClass(
     class_name="cables",
     source=SourceId.NETSCOPE_CABLES,
     kind="vector",
-    revision="k2",
+    revision="k3",
     incomplete=True,
+    requires=(SourceId.GEONAMES,),  # координаты точек высадки
 )
 """Подводные кабели каталога NetScope: source-layer ``cables`` и ``landings``."""
 

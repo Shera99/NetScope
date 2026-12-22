@@ -9,6 +9,7 @@ import pytest
 
 from netscope.app.worker import runner, tasks
 from netscope.app.worker.app import QUEUE_DEFAULT, app, make_connector
+from netscope.catalog.public import CableLoadReport
 from netscope.common.config import get_settings
 from netscope.routing.public import RibReconcileReport
 from netscope.sources.public import SourceId, sync_registry, upsert_dataset_version
@@ -137,3 +138,14 @@ async def test_catch_up_refetches_lost_basemap_file(worker_db: str) -> None:
         assert "refresh_basemap" not in await runner.catch_up(settings)
         source_file.unlink()
         assert await runner.catch_up(settings) == ["refresh_basemap"]
+
+
+def test_refresh_cables_publishes_even_without_new_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Каталог уже загружен, а слой мог не собраться: публикация повторяется всегда."""
+    published: list[str] = []
+    monkeypatch.setattr(
+        tasks, "load_cables", lambda *_a, **_k: CableLoadReport("cables@x", 1, 2, loaded=False)
+    )
+    monkeypatch.setattr(tasks, "publish_manifest", lambda *a, **k: published.append("yes"))
+    tasks.refresh_cables()
+    assert published == ["yes"]

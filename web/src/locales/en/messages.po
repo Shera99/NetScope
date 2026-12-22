@@ -357,7 +357,7 @@ msgstr "Exchange points and cities are compared only between measured routes."
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/panels/CablePanel.tsx:99
+#: src/panels/CablePanel.tsx:105
 msgid "Facts checked at"
 msgstr "Facts checked at"
 
@@ -418,7 +418,7 @@ msgstr "In all routes ({0})"
 msgid "In comparison ✓ (remove)"
 msgstr "In comparison ✓ (remove)"
 
-#: src/panels/CablePanel.tsx:59
+#: src/panels/CablePanel.tsx:65
 msgid "In service since"
 msgstr "In service since"
 
@@ -447,7 +447,7 @@ msgid "IP, prefix or AS"
 msgstr "IP, prefix or AS"
 
 #. placeholder {0}: c.landings.length
-#: src/panels/CablePanel.tsx:78
+#: src/panels/CablePanel.tsx:84
 msgid "Landing points ({0})"
 msgstr "Landing points ({0})"
 
@@ -463,7 +463,7 @@ msgstr "Last updated: {POLICY_UPDATED}"
 msgid "Legend"
 msgstr "Legend"
 
-#: src/panels/CablePanel.tsx:64
+#: src/panels/CablePanel.tsx:70
 msgid "Length"
 msgstr "Length"
 
@@ -479,7 +479,7 @@ msgstr "Links to data sources lead to other sites with their own privacy policie
 msgid "Loading map…"
 msgstr "Loading map…"
 
-#: src/panels/CablePanel.tsx:26
+#: src/panels/CablePanel.tsx:32
 #: src/panels/CardPanels.tsx:62
 #: src/panels/CardPanels.tsx:219
 #: src/panels/SourcesPanel.tsx:120
@@ -529,6 +529,10 @@ msgstr "Metrics"
 #: src/sources/format.ts:13
 msgid "Monthly"
 msgstr "Monthly"
+
+#: src/panels/CablePanel.tsx:124
+msgid "nearest town where the landing place is not in it"
+msgstr "nearest town where the landing place is not in it"
 
 #: src/panels/CardPanels.tsx:141
 msgid "Neighbors"
@@ -662,7 +666,7 @@ msgstr "Our own server does not record your IP address or browser details in its
 msgid "Out of date"
 msgstr "Out of date"
 
-#: src/panels/CablePanel.tsx:70
+#: src/panels/CablePanel.tsx:76
 msgid "Owners"
 msgstr "Owners"
 
@@ -697,11 +701,11 @@ msgstr "Paths split after AS{div}. "
 msgid "Place"
 msgstr "Place"
 
-#: src/panels/CablePanel.tsx:59
+#: src/panels/CablePanel.tsx:65
 msgid "Planned for"
 msgstr "Planned for"
 
-#: src/panels/CablePanel.tsx:112
+#: src/panels/CablePanel.tsx:118
 msgid "Positions"
 msgstr "Positions"
 
@@ -902,7 +906,7 @@ msgstr "Static"
 msgid "Stub: never seen as transit"
 msgstr "Stub: never seen as transit"
 
-#: src/panels/CablePanel.tsx:50
+#: src/panels/CablePanel.tsx:56
 msgid "Submarine cable"
 msgstr "Submarine cable"
 
@@ -942,7 +946,7 @@ msgstr "The IP addresses, prefixes, networks and cities you enter are sent to ou
 msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 msgstr "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 
-#: src/panels/CablePanel.tsx:91
+#: src/panels/CablePanel.tsx:97
 msgid "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 msgstr "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 
@@ -987,7 +991,7 @@ msgstr "The service is temporarily unavailable. Try again in a minute."
 msgid "They join again at AS{conv}."
 msgstr "They join again at AS{conv}."
 
-#: src/panels/CablePanel.tsx:37
+#: src/panels/CablePanel.tsx:43
 msgid "This cable is not in our catalogue."
 msgstr "This cable is not in our catalogue."
 
@@ -1011,7 +1015,7 @@ msgstr "Transit degree"
 msgid "Transit network"
 msgstr "Transit network"
 
-#: src/panels/CablePanel.tsx:52
+#: src/panels/CablePanel.tsx:58
 msgid "under construction"
 msgstr "under construction"
 

@@ -1,9 +1,9 @@
 """Класс ``cables``: подводные кабели каталога NetScope (17 §4, D-13/D-14).
 
 Два source-layer в одном файле: ``cables`` — условные линии (свойства ``id``, ``name``,
-``status``) и ``landings`` — точки высадки (``name``, ``cc``, ``n`` — сколько кабелей каталога
-здесь выходит на берег, ``cables`` — их названия). Остальное — карточка
-``GET /v1/cables/{cable_id}``.
+``status``) и ``landings`` — точки высадки: ``name`` (через « / », если в точке несколько
+посёлков), ``cc``, ``n`` — сколько кабелей каталога здесь выходит на берег, ``cables`` — их
+названия. Остальное — карточка ``GET /v1/cables/{cable_id}``.
 """
 
 from collections.abc import Iterator
@@ -19,8 +19,14 @@ from netscope.tiles._internal.tippecanoe import VectorLayer, build_vector_tiles,
 CABLES_LAYER = VectorLayer(name="cables", min_zoom=0, max_zoom=6)
 LANDINGS_LAYER = "landings"
 _NAMES_IN_TIP = 6
-# Объектов мало: ничего не отбрасывать и не сливать; линии упрощаются только ниже max_zoom.
-_TIPPECANOE_ARGS = ("-r1", "--no-feature-limit", "--no-tile-size-limit", "-ps")
+# Объектов мало: ничего не отбрасывать и не сливать. Линии на малых zoom упрощаются (это
+# первая загрузка карты), на max_zoom — нет: там их точность и так условна.
+_TIPPECANOE_ARGS = (
+    "-r1",
+    "--no-feature-limit",
+    "--no-tile-size-limit",
+    "--simplify-only-low-zooms",
+)
 
 
 def _names(point: LandingPoint) -> str:
@@ -50,11 +56,13 @@ def build_cables_class(conn: Connection[Any], out: Path) -> Path:
 
 def cables_attribution(_conn: Connection[Any]) -> list[dict[str, str]]:
     """Атрибуция: каталог NetScope и GeoNames (координаты точек высадки, CC BY)."""
+    cables, geonames = SOURCES[SourceId.NETSCOPE_CABLES], SOURCES[SourceId.GEONAMES]
     return [
+        {"source_id": cables.id.value, "text": cables.attribution_text, "url": cables.home_url},
+        # Тот же набор, но в этом слое из GeoNames — точки высадки, а не города.
         {
-            "source_id": s.value,
-            "text": SOURCES[s].attribution_text,
-            "url": SOURCES[s].home_url,
-        }
-        for s in (SourceId.NETSCOPE_CABLES, SourceId.GEONAMES)
+            "source_id": geonames.id.value,
+            "text": "Landing points: GeoNames",
+            "url": geonames.home_url,
+        },
     ]

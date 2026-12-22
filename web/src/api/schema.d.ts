@@ -718,13 +718,13 @@ export interface components {
             country: string;
             /**
              * Lon
-             * @description Долгота города (GeoNames).
+             * @description Долгота: город GeoNames с этим именем или ближайший к нему (до 30 км); посёлка нет в GeoNames — приблизительная, по открытым источникам.
              * @example -2.98
              */
             lon: number;
             /**
              * Lat
-             * @description Широта города (GeoNames).
+             * @description Широта (как у `lon`).
              * @example 43.38
              */
             lat: number;

@@ -570,7 +570,8 @@ flowchart LR
 **Собственный каталог NetScope (решение владельца 2026-12-20, 17 §4).** Главные системы, факты собраны вручную: название, год, длина, владельцы, точки высадки. Файл — `backend/netscope/catalog/data/cables.json`.
 - Источники фактов — сайты операторов и поставщиков, пресс-релизы, регуляторы, новости, Wikipedia; у каждого кабеля ссылки, они же в карточке. TeleGeography, submarinecablemap.com, Infrapedia, submarinenetworks.com, map.kmcd.dev и их копии запрещены (тест `test_package_sources_are_allowed`).
 - Координаты точек высадки — города GeoNames (CC BY 4.0). Линии считает `tools/build_cables.py`: путь по сетке моря 0,25° в обход суши Natural Earth. Это схема, а не трасса.
-- Источник в реестре — `netscope_cables`; класс тайлов `cables`, «неполные данные».
+- Источник в реестре — `netscope_cables`; класс тайлов `cables`, «неполные данные». Слой и карточка держатся на двух наборах — `netscope_cables` и `geonames`: отзыв любого снимает их (fail-closed). Natural Earth (общественное достояние) — только маска суши для построения линий: в `derived_from` указан, атрибуция не требуется.
+- Ревью 2026-12-22: длины из Wikipedia, сосланные там на TeleGeography (FASTER, Curie), убраны, MAREA — по Telxius. **Решение владельца 2026-12-22:** Wikipedia — не источник фактов каталога, только указатель на первоисточник; кабели, державшиеся на ней, перепроверены, неподтверждённое убрано (research/step2-review.md, «Кабели»). Тест `test_package_sources_are_allowed` запрещает ссылки на Wikipedia в `sources`.
 
 **Открытые альтернативы** (на 2026-12-14):
 

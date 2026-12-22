@@ -11,6 +11,9 @@
 
 Запуск (в контейнере backend, нужен загруженный GeoNames):
     uv run --frozen python tools/build_cables.py --land /app/data/ref/land.geojson
+
+Суша — Natural Earth 1:50m Admin 0 Countries (тот же файл, что был подложкой шага 1:
+``web/public/basemap/countries.geojson``); его хеш и версия GeoNames пишутся в ``built_from``.
 """
 
 import argparse
@@ -29,6 +32,7 @@ import psycopg
 
 from netscope.common.config import get_settings
 from netscope.common.db import psycopg_conninfo
+from netscope.sources.public import SourceId, published_version_label
 
 DATA = Path(__file__).resolve().parent.parent / "netscope" / "catalog" / "data"
 CELL = 0.25
@@ -253,11 +257,14 @@ def split_antimeridian(points: list[Point]) -> Iterator[list[Point]]:
 
 
 def locate(conn: psycopg.Connection[Any], landing: dict[str, Any]) -> dict[str, Any] | None:
-    """Город GeoNames точки высадки: то же имя не дальше 60 км, иначе ближайший (30 км)."""
+    """Город GeoNames точки высадки: то же имя не дальше 60 км, иначе ближайший (30 км).
+
+    Ближайший город другого имени — только позиция: подпись остаётся от точки высадки.
+    """
     row = conn.execute(
         """
-        SELECT geonameid, ST_X(geom), ST_Y(geom) FROM (
-          SELECT geonameid, geom, ST_DistanceSphere(geom,
+        SELECT geonameid, ST_X(geom), ST_Y(geom), same, name FROM (
+          SELECT geonameid, geom, name, ST_DistanceSphere(geom,
             ST_SetSRID(ST_MakePoint(%(lon)s, %(lat)s), 4326)) / 1000 AS away,
             lower(%(place)s) IN (lower(name), lower(asciiname)) AS same
           FROM catalog.city WHERE country_code = %(country)s
@@ -270,7 +277,9 @@ def locate(conn: psycopg.Connection[Any], landing: dict[str, Any]) -> dict[str, 
     if row is None:
         if not landing.get("approximate"):
             return None
-        row = (None, landing["lon"], landing["lat"])
+        row = (None, landing["lon"], landing["lat"], True, None)
+    elif not row[3]:
+        print(f"  {landing['place']}: позиция города {row[4]}", file=sys.stderr)
     return {
         "name": landing["place"],
         "country": landing["country"],
@@ -350,9 +359,18 @@ def main() -> None:
     costs = coast_costs(land_mask(args.land))
     with psycopg.connect(psycopg_conninfo(get_settings())) as conn:
         cables, missing = build(conn, costs, json.loads(raw)["cables"])
+        geonames = published_version_label(conn, SourceId.GEONAMES.value)
     if missing:
         raise SystemExit("Нет города GeoNames рядом: " + "; ".join(missing))
-    doc = {"facts_sha256": hashlib.sha256(raw).hexdigest(), "cables": cables}
+    built_from = {
+        "land": f"{args.land.name} sha256:{hashlib.sha256(args.land.read_bytes()).hexdigest()}",
+        "geonames": geonames or "",
+    }
+    doc = {
+        "facts_sha256": hashlib.sha256(raw).hexdigest(),
+        "built_from": built_from,
+        "cables": cables,
+    }
     (DATA / "cables_geo.json").write_text(
         json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
     )

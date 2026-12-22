@@ -189,15 +189,20 @@ async def published_labels(conn: AsyncConn, sources: Iterable[SourceId]) -> dict
     return {wanted[code]: str(label) for code, label in rows}
 
 
-async def data_version(conn: AsyncConn, sources: Iterable[SourceId] = ()) -> str:
+async def data_version(
+    conn: AsyncConn, sources: Iterable[SourceId] = (), *, release: bool = True
+) -> str:
     """Отпечаток данных ответа для ETag: последний выпуск и версии справочников в работе.
 
     Выпуск меняется с каждой сборкой RIB-вида и топологии; справочники (iptoasn, DB-IP,
     GeoNames) подменяются на месте без нового выпуска, поэтому их версии входят отдельно.
-    Запрос дешёвый: им проверяется ``If-None-Match`` до расчёта ответа.
+    Запрос дешёвый: им проверяется ``If-None-Match`` до расчёта ответа. ``release=False`` —
+    ответ от выпуска не зависит (каталог кабелей): пересборка RIB-вида ETag не меняет.
     """
-    row = await fetch_one(conn, "SELECT max(release_id) FROM sources.data_release")
     labels = await published_labels(conn, sources)
-    parts = [f"r{row[0] if row else None}"]
+    parts: list[str] = []
+    if release:
+        row = await fetch_one(conn, "SELECT max(release_id) FROM sources.data_release")
+        parts.append(f"r{row[0] if row else None}")
     parts += [f"{s.value}={labels.get(s)}" for s in sorted(set(sources))]
     return "|".join(parts)
