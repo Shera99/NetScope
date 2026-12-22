@@ -89,3 +89,12 @@
 - `landings_confirmed: false` — у 18 новых кабелей.
 - Закрытые страницы (вход, «вы не робот», 401/403) не обходились. Открыть вручную: datacenterdynamics.com — FLAG (FEA); fcc.report SCL-LIC-20110329-00009 (год GOKI); snrtnews.com (статус Atlas Offshore).
 - Посёлки, которых нет в GeoNames (острова Аляски, Британской Колумбии, Андаманские, Туамоту и др.), стоят по приблизительным координатам.
+
+**Перепроверка записей с убранными ссылками на Wikipedia (2026-12-22).** Проверены построчно все 50 (раньше ошибочно указано 49 — не была посчитана MAREA). Ни один кабель не выведен из каталога; у 24 значения подтвердились, у 26 исправлены или убраны.
+- Годы: 2Africa 2024 (первый участок), Yellow 2000, Polar Express 2028 (сайт проекта), Raman 2026 (объявлен), SEA-ME-WE 6 2026 (последний объявленный, ввода нет); Grace Hopper — убран: статья о запуске закрыта (403).
+- Длины исправлены у 10 кабелей, у EE-S1 убрана.
+- Точки: Humboldt — Santo Domingo вместо Valparaíso; убраны Haifa (MedNautilus), Songkhla (SJC), Salalah (2Africa Pearls).
+- Владельцы: Farice → Korda Networks (IRIS, DANICE, FARICE-1); состав ACE, SEA-ME-WE 6, PCCS — по страницам консорциумов. У PCCS это исходный состав, преемники долей не подтверждены.
+- `landings_confirmed: false` добавлен у 11 кабелей, всего таких 54 из 220.
+- Не подтверждено, что EE-S1 работает: о повреждении сообщалось в декабре 2025, о ремонте сведений нет.
+- Открыть вручную (403): pib.gov.in PRID=2241783 (SEA-ME-WE 6, Raman, IEX), datacenterdynamics.com (запуск Grace Hopper), fcc.gov/submarine-cable-landing-licenses-granted (продление FLAG Atlantic-1).

@@ -5,7 +5,7 @@
    "id": "2africa",
    "name": "2Africa",
    "status": "active",
-   "rfs_year": 2025,
+   "rfs_year": 2024,
    "length_km": 45000,
    "owners": [
     "Meta",
@@ -321,9 +321,15 @@
    "sources": [
     "https://www.2africacable.net/updates",
     "https://www.2africacable.net/about",
+    "https://ir.te.eg/en/CorporateNews/PressRelease/232/The-Completion-of-2Africa-A-Consortium-Milestone-for-Global-Connectivity",
+    "https://www.thisdaylive.com/2024/06/20/airtel-africa-announces-activation-of-2africa-submarine-cable/",
+    "https://www.vodafone.co.uk/newscentre/news/gargantuan-2africa-deep-sea-cable-will-connect-african-nations-to-the-internet-faster-than-ever/",
+    "https://www.telecomrevieweurope.com/articles/telecom-operators/vodafone-lands-2africa-cable-in-crete/",
+    "https://www.investinspain.org/content/icex-invest/en/noticias-main/2022/meta-barcelona.html",
+    "https://techafricanews.com/2023/09/22/2africa-consortium-lays-cable-in-democratic-republic-of-congo-for-worlds-largest-submarine-project/",
     "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/19951-2africa-pearls-deployment-on-hold-as-asn-cites-force-majeure-report.html"
    ],
-   "note": "Основная система объявлена завершённой в ноябре 2025, но участок в Красном море тогда был приостановлен; окончание этих работ не подтверждено. Поэтому Jeddah — Djibouti — отдельная цепочка (место разрыва — наша оценка). 45 000 км — вместе с Pearls (он отдельным объектом). Duynefontein записан как Melkbosstrand, высадка в штате Akwa Ibom — как Eket (город не назван). Ответвление на Коморы заявлено, город не подтверждён — пропущено.",
+   "note": "Год ввода исправлен 2025 → 2024: в июне 2024 объявлен запуск участка ЮАР — Танзания — Кения; в ноябре 2025 — завершение основной системы. Города подтверждены только для части точек (Барселона, Генуя, Тимпаки, Порт-Саид, Рас-Гареб, Джидда, Муанда, Пуэнт-Нуар), для остальных — страна. 45 000 км — вместе с Pearls. Работы в Красном море в ноябре 2025 были приостановлены, об их завершении не найдено; разрыв между Джиддой и Джибути — наша оценка.",
    "landings_confirmed": false
   },
   {
@@ -343,13 +349,6 @@
     "WIOCC"
    ],
    "landings": [
-    {
-     "key": "salalah",
-     "place": "Salalah",
-     "country": "OM",
-     "lat": 17.02,
-     "lon": 54.09
-    },
     {
      "key": "barka",
      "place": "Barkā’",
@@ -423,7 +422,6 @@
    ],
    "chains": [
     [
-     "salalah",
      "barka",
      "kalba",
      "abudhabi",
@@ -441,10 +439,10 @@
    ],
    "sources": [
     "https://www.2africacable.net/updates",
-    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/19951-2africa-pearls-deployment-on-hold-as-asn-cites-force-majeure-report.html",
-    "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2241783"
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/19951-2africa-pearls-deployment-on-hold-as-asn-cites-force-majeure-report.html"
    ],
-   "note": "Часть 2Africa. Ввод ждали в 2026; в 2026 ASN объявила форс-мажор, срок не назван. Соединение с основной системой у Африканского Рога не показано: место не подтверждено."
+   "note": "Часть 2Africa. Salalah убрана: в перечне высадок Pearls у консорциума из Омана только Barka. Кувейт назван без города. Ввод ждали в 2026; из-за форс-мажора ASN работы приостановлены, новый срок не назван. Соединение с основной системой не показано. Вручную: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2241783 (отвечает 403, из источников убрана).",
+   "landings_confirmed": false
   },
   {
    "id": "aae-1",
@@ -754,9 +752,12 @@
    ],
    "sources": [
     "https://docs.fcc.gov/public/attachments/DOC-277237A1.txt",
-    "https://conference.apnic.net/29/pdf/International-Fibre-Developments-Panel-Session_AAG.pdf"
+    "https://conference.apnic.net/29/pdf/International-Fibre-Developments-Panel-Session_AAG.pdf",
+    "https://corporate.starhub.com/about-us/newsroom/2009/december/08122009_singaporesnewestunderseacablesystemasiaamericagatewaylaunches.html",
+    "https://subtelforum.com/pldts-cable-landing-stations-awarded-international-certification/",
+    "https://www.digitalnewsasia.com/business/nt-develops-international-telecom-networks-aiming-drive-thailand-become-asean-digital-hub"
    ],
-   "note": "Консорциум — 19 участников, указаны главные. Станция Keawaula привязана к Waianae, гуамская (Tanguisson) — к Tamuning, станции на материке FCC называет San Luis Obispo. Вьетнам, Бруней, Сингапур и Таиланд — ответвления на участке Гонконг – Малайзия."
+   "note": "Консорциум — 19 участников, указаны главные. Длина 20 000 км (FCC называет около 19 000). Станция на Филиппинах — Bauang, La Union (в одной презентации консорциума — Currimao). Станция Keawaula привязана к Waianae, гуамская (Tanguisson) — к Tamuning. Вьетнам, Бруней, Сингапур и Таиланд — ответвления."
   },
   {
    "id": "ac-1",
@@ -807,10 +808,11 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-23-945A1.pdf",
-    "https://www.colt.net/resources/insights/colt-technology-services-builds-new-future-ready-us-infrastructure-to-support-customers-global-growth-plans"
+    "https://docs.fcc.gov/public/attachments/DA-23-945A1.txt",
+    "https://www.bsx.com/article/881180596",
+    "https://newscast.jp/news/3468700"
    ],
-   "note": "Кольцо. В работе с 1 мая 1998 года (FCC); новая лицензия на 25 лет выдана в октябре 2023. Владелец — Colt: купил европейские активы Lumen (страница Colt). Высадка в Англии — Whitesand Bay (ближайший пункт Sennen)."
+   "note": "Кольцо. В работе с 1 мая 1998 года; лицензия FCC продлена в октябре 2023. Владелец Colt — по его пресс-релизу (на японском); в тексте FCC, до закрытия сделки, ещё Lumen, часть международного участка записана за Fibernet UK. Длина — «более 14 000 км» по объявлению 1997 года. Высадка в Англии — Whitesand Bay (ближайший пункт Sennen). Вручную: страница Colt об инфраструктуре в США (текст обрезается) убрана из источников."
   },
   {
    "id": "ace",
@@ -821,21 +823,26 @@
    "owners": [
     "Orange",
     "Sonatel",
-    "MTN Global Connect",
+    "Bayobab",
     "Canalink",
     "Dolphin Telecom",
     "International Mauritania Telecom",
     "Gambia Submarine Cable",
     "GUILAB",
     "Cable Consortium of Liberia",
-    "Bénin ACE GIE",
+    "SBIN",
     "ACE Gabon",
-    "STP Cabo"
+    "STP Cabo",
+    "GITGE",
+    "Meo",
+    "Salcab",
+    "SCGB",
+    "Zamani Telecom"
    ],
    "landings": [
     {
      "key": "penmarch",
-     "place": "Guilvinec",
+     "place": "Penmarch",
      "country": "FR",
      "lat": 47.8,
      "lon": -4.28
@@ -979,9 +986,12 @@
    ],
    "sources": [
     "https://ace-submarinecable.com/le-cable-sous-marin/",
-    "https://ace-submarinecable.com/"
+    "https://ace-submarinecable.com/",
+    "https://ace-submarinecable.com/historique/",
+    "https://ace-submarinecable.com/membres/",
+    "https://i0.wp.com/ace-submarinecable.com/wp-content/uploads/2026/03/ACE-Carte-2026-2.jpg"
    ],
-   "note": "Консорциум около 20 участников. Penmarch записан как Guilvinec, Duynefontein — как Melkbosstrand; на Тенерифе город не назван (записан Santa Cruz). ЮАР подключена с июня 2021. Гвинея-Бисау на карте владельца 2026 года действует, но станция Suro не сопоставлена с городом — пропущена. Kribi (Камерун) есть в Wikipedia, но нет на карте владельца — пропущен.",
+   "note": "Список участников приведён по странице консорциума (MTN записан как Bayobab; вместо «Bénin ACE GIE» — SBIN). На Тенерифе город не назван (записан Santa Cruz). Duynefontein записан как Melkbosstrand. Kribi (Камерун) есть в тексте владельца, но отсутствует на его карте 2026 года — не добавлен; Suro (Гвинея-Бисау) не сопоставлен с населённым пунктом — не добавлен.",
    "landings_confirmed": false
   },
   {
@@ -1109,9 +1119,11 @@
     ]
    ],
    "sources": [
-    "https://www.exainfra.net/subsea-systems"
+    "https://www.exainfra.net/subsea-systems",
+    "https://subtelforum.com/80aqua-comms-america-europe-connect-goes-live/",
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt"
    ],
-   "note": "Владелец по странице EXA; в Wikipedia указана прежняя Aqua Comms."
+   "note": "Все факты подтверждены. Введён в январе 2016 компанией Aqua Comms; нынешний владелец — EXA."
   },
   {
    "id": "africa-1",
@@ -1447,17 +1459,18 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-21-428A1.pdf",
+    "https://docs.fcc.gov/public/attachments/DA-21-428A1.txt",
+    "https://newsroom.orange.com/orange-announces-the-launch-of-the-amitie-subsea-cable-offering-a-unique-and-robust-transatlantic-solution-with-ultra-low-latency?lang=eng",
     "https://www.exainfra.net/subsea-systems"
    ],
-   "note": "Длина — сумма сегментов FCC (5276 + 645 + 871 км), ветви расходятся от узла в океане. Доля Aqua Comms перешла к EXA Infrastructure вместе с покупкой компании."
+   "note": "Длина — сумма сегментов FCC (5276 + 645 + 871 км); Orange округляет до 6800, EXA даёт 6783. Ветви расходятся от узла в океане. Доля Aqua Comms — у EXA Infrastructure после покупки компании."
   },
   {
    "id": "amx-1",
    "name": "AMX-1",
    "status": "active",
    "rfs_year": 2014,
-   "length_km": 17800,
+   "length_km": 17500,
    "owners": [
     "América Móvil"
    ],
@@ -1578,9 +1591,9 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-25-525A1.pdf"
+    "https://docs.fcc.gov/public/attachments/DA-25-525A1.txt"
    ],
-   "note": "Порядок соединений приблизительный: источники дают только список точек. Длина: 17 800 и 17 500 км в одном источнике. San Andrés — с 2021, Puerto Limón — с 2022. Сегмент Ponce — Santo Domingo разрешён в 2025, ввод не подтверждён и не включён."
+   "note": "Длина исправлена на 17 500 км. Коммерческий запуск 23.06.2014. Порядок соединений приблизительный: источник даёт список точек и отдельные сегменты. San Andrés — с 2021, Puerto Limón — с 2022. Сегмент Ponce — Santo Domingo разрешён в 2025, ввод не подтверждён и не включён. Владельцы лицензии — дочерние компании América Móvil."
   },
   {
    "id": "anjana",
@@ -2004,7 +2017,7 @@
    "name": "ARCOS-1",
    "status": "active",
    "rfs_year": 2001,
-   "length_km": 8400,
+   "length_km": 8600,
    "owners": [
     "Liberty Networks"
    ],
@@ -2208,9 +2221,14 @@
     ]
    ],
    "sources": [
-    "https://www.libertynetworks.com/news-and-events/cables-submarinos-el-potencial-de-colombia-para-convertirse-en-el-hub-de-conexion"
+    "https://www.libertynetworks.com/news-and-events/cables-submarinos-el-potencial-de-colombia-para-convertirse-en-el-hub-de-conexion",
+    "https://docs.fcc.gov/public/attachments/DA-18-422A1.txt",
+    "https://www.lightwaveonline.com/business/companies/article/16647122/arcos-undersea-cable-targets-latin-american-carriers",
+    "https://www.lightwaveonline.com/network-design/article/16652890/arcos-optical-marine-cable-network-now-interconnecting-the-caribbean",
+    "https://www.lightreading.com/corning-cable-goes-caribbean/d/d-id/577740"
    ],
-   "note": "Кольцо; вторая очередь — март 2002. Есть и другие совладельцы, состав не подтверждён. Crooked Island — Colonel Hill, Cat Island — Arthur’s Town."
+   "note": "Кольцо. Длина исправлена на 8 600 км (Lightwave 2001 и 2002; Light Reading называет 9 000 км). Коммерческая работа — с 25 декабря 2001. Страны высадки подтверждены, большинство конкретных пунктов — нет. У Liberty совместно с A.SurNet 94,87 % (FCC, 2018), остальные совладельцы не указаны.",
+   "landings_confirmed": false
   },
   {
    "id": "arctic-way",
@@ -2604,8 +2622,11 @@
    "chains": [
     [
      "whittier",
-     "juneau",
      "norma"
+    ],
+    [
+     "whittier",
+     "juneau"
     ],
     [
      "whittier",
@@ -2613,9 +2634,10 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-25-175A1.pdf"
+    "https://docs.fcc.gov/public/attachments/DA-25-175A1.txt",
+    "https://www.fiberopticsonline.com/doc/alaska-communications-buys-gci-fiber-optic-ca-0001"
    ],
-   "note": "Whittier (около 200 жителей) может отсутствовать в выгрузке GeoNames cities500. Длина — сумма сегментов FCC (2601 + 156 + 462 км); Wikipedia даёт 3751 км. Juneau — ответвление, показан на пути. Norma Beach — ближайший пункт Picnic Point."
+   "note": "Коммерческий трафик — с 4 февраля 1999; в документе FCC указано 1 февраля 1997, что расходится с этим. Длина — сумма сегментов FCC (2601 + 156 + 462 км). Juneau показан отдельной ветвью. Станция Norma Beach привязана к Picnic Point. Whittier может отсутствовать в выгрузке GeoNames cities500."
   },
   {
    "id": "au-west",
@@ -2830,7 +2852,7 @@
     "https://www.bayofbengalgateway.com/",
     "https://www.fomsn.com/2016/04/bbg-submarine-fiber-cable-system-starts.html"
    ],
-   "note": "Начало работы — отраслевая новость, апрель 2016. Penang записан как George Town. Сингапур подключён по суше."
+   "note": "Все факты подтверждены. Начало работы и длины сегментов — отраслевая новость, апрель 2016. Penang записан как George Town. Сингапур подключён по суше."
   },
   {
    "id": "bcs-east-west-interlink",
@@ -3226,7 +3248,7 @@
     "https://www.mobileeurope.co.uk/sparkle-lands-bluemed-cable-in-crete/",
     "https://www.tisparkle.com/media/press-release/sparkle-bluemed-submarine-cable-lands-cyprus"
    ],
-   "note": "2023 — запуск первого участка Genoa — Palermo; весь участок до Израиля в Wikipedia назван завершённым, даты полного ввода нет. От Tel Aviv до Aqaba — по суше, там стык с Raman. Точки ответвления приблизительны. BlueMed — название средиземноморской части Blue у Sparkle; на Кипре кабель высажен в октябре 2025, ввод этой ветви не подтверждён."
+   "note": "2023 — запуск первого участка Palermo — Genoa; даты полного ввода до Израиля нет. От Tel Aviv до Aqaba — по суше, там стык с Raman (Tel Aviv — по новости Middle East Eye). Точки ответвления приблизительны. На Кипре кабель высажен в октябре 2025, ввод этой ветви не подтверждён."
   },
   {
    "id": "brusa",
@@ -4089,7 +4111,7 @@
    "name": "CrossChannel Fibre",
    "status": "active",
    "rfs_year": 2021,
-   "length_km": 149,
+   "length_km": 147,
    "owners": [
     "Crosslake Fibre"
    ],
@@ -4116,9 +4138,11 @@
     ]
    ],
    "sources": [
+    "https://www.pioneerconsulting.com/case_studies/crosschannel-fibre/",
+    "https://www.exainfra.net/press-releases/exa-infrastructure-boosts-network-capacity-with-first-new-fibre-link-between-uk-and-france-in-20-years",
     "https://www.hexatronic.com/en/news/crosstalk-final-episode-of-a-historic-submarine-cable-system-project"
    ],
-   "note": "149 км — морская часть, вся система с наземными участками — около 550 км."
+   "note": "147 км — морская часть, вся система с наземными участками — 550 км. Готов в декабре 2021."
   },
   {
    "id": "csn-1",
@@ -4233,9 +4257,9 @@
    "name": "DANICE",
    "status": "active",
    "rfs_year": 2009,
-   "length_km": 2304,
+   "length_km": 2250,
    "owners": [
-    "Farice"
+    "Korda Networks"
    ],
    "landings": [
     {
@@ -4260,9 +4284,11 @@
     ]
    ],
    "sources": [
-    "https://www.korda.is/is"
+    "https://www.korda.is/is/um-korda",
+    "https://www.korda.is/is/saestrengir",
+    "https://assets.publishing.service.gov.uk/media/61c42ff48fa8f54c1509d23b/Thistle_Topsides_Final_DP.pdf"
    ],
-   "note": "Высадка — Ландейярсандур и Блобьерг; указаны ближайшие посёлки. Длина в источниках: 2250 или 2304 км."
+   "note": "Владелец — Korda (образована объединением Farice с двумя службами). Год (ноябрь 2009), длина 2250 км и места высадки — по программе вывода платформы Thistle A, опубликованной на gov.uk; прежние 2304 км не подтверждены. Указаны ближайшие к Ландейярсандуру и Блобьергу посёлки."
   },
   {
    "id": "dare1",
@@ -4508,7 +4534,8 @@
    ],
    "sources": [
     "https://docs.fcc.gov/public/attachments/DA-20-347A1.pdf",
-    "https://cloud.google.com/blog/products/infrastructure/googles-dunant-subsea-cable-is-now-ready-for-service/"
+    "https://cloud.google.com/blog/products/infrastructure/googles-dunant-subsea-cable-is-now-ready-for-service/",
+    "https://www.exainfra.net/subsea-systems"
    ],
    "note": "Во Франции кабель принимает Orange. Длина: 6600 км (FCC), 6500 км (EXA)."
   },
@@ -5038,7 +5065,7 @@
    "name": "EE-S1",
    "status": "active",
    "rfs_year": 1995,
-   "length_km": 240,
+   "length_km": null,
    "owners": [
     "Arelion"
    ],
@@ -5073,9 +5100,11 @@
     ]
    ],
    "sources": [
+    "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/0EB3AE7457630C821D923CDEED2FB4F8/9781009651127AR.pdf/submarine-cables.pdf",
+    "https://news.err.ee/1609137785/sabotage-investigated-as-one-possible-estonia-sweden-cable-breakage-cause",
     "https://news.err.ee/1609898537/finland-detains-vessel-after-cable-damaged-between-tallinn-and-helsinki"
    ],
-   "note": "Повреждён в октябре 2023 года; в конце декабря 2025 года снова сообщалось о повреждении кабеля Arelion на участке Хийумаа — Швеция. Завершение последнего ремонта не подтверждено. Города высадки — только по Wikipedia."
+   "note": "Год и города высадки подтверждены книгой Cambridge University Press; длина 240 км не подтверждена и убрана. Там же совладельцами названы GN Great Nordic и Telia Eesti, ERR называет владельцем Arelion. Повреждён в октябре 2023; в конце декабря 2025 сообщалось о повреждении кабеля Arelion между Хийумаа и Швецией, завершение ремонта не подтверждено."
   },
   {
    "id": "eig",
@@ -5182,6 +5211,7 @@
      "bude",
      "sesimbra",
      "gibraltar",
+     "monaco",
      "tripoli_ly",
      "alexandria",
      "zafarana",
@@ -5192,22 +5222,25 @@
      "mumbai"
     ],
     [
-     "gibraltar",
-     "marseille",
-     "monaco"
+     "monaco",
+     "marseille"
     ]
    ],
    "sources": [
+    "https://subtelforum.com/44verizon-ready-to-activate-capacity-on-europe-india-gateway-submarine-cable-system/",
+    "https://techcentral.co.za/new-700m-submarine-cable-goes-live/21359/",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/9225-ciena-upgrades-europe-india-gateway-submarine-cable-system.html",
     "https://www.worldbank.org/content/dam/Worldbank/document/MNA/Broadband_report/Broadband_MENA_annexes.pdf"
    ],
-   "note": "Консорциум из 18 компаний, список не подтверждён. Египет: у World Bank станции Abu Talat (записана как Alexandria) и Zafarana, в Wikipedia — Alexandria и Suez; взят World Bank. Разветвление Marseille — Monaco приблизительно."
+   "note": "Порядок точек исправлен по описанию Verizon: Gibraltar — Monaco — Libya, Marseille ответвляется от Monaco. Города в Португалии, Ливии, Саудовской Аравии, Джибути, Омане, ОАЭ и Индии в новостях не названы; станции в Египте — по приложению World Bank (Abu Talat записана как Alexandria). Консорциум из 16 компаний (по Verizon), полный список не найден — владельцы не указаны.",
+   "landings_confirmed": false
   },
   {
    "id": "ellalink",
    "name": "EllaLink",
    "status": "active",
    "rfs_year": 2021,
-   "length_km": 5900,
+   "length_km": 6000,
    "owners": [
     "EllaLink"
    ],
@@ -5250,9 +5283,13 @@
     ]
    ],
    "sources": [
-    "https://ella.link/"
+    "https://ella.link/",
+    "https://www.eeas.europa.eu/eeas/eu-and-lac-come-together-6000-km-high-capacity-submarine-cable-bridges-digital-gap-between-two_en",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14199315/ellalink-begins-lighting-europe-to-brazil-submarine-cable-with-infinera",
+    "https://ella.link/story/going-live-in-cape-verde/",
+    "https://www.madeira.gov.pt//Portals/40/documentos/3.%20Ellalink_Madeira_Instala%C3%A7%C3%A3o_Aperfei%C3%A7oamento.pdf"
    ],
-   "note": "Длина — магистраль Sines — Fortaleza. Funchal и Praia — ответвления, показаны на пути."
+   "note": "Длина исправлена 5900 → 6000 км (внешнеполитическая служба ЕС). Фуншал и Прая — ответвления, показаны на пути; участок на Праю запущен в июне 2022."
   },
   {
    "id": "emcs",
@@ -5431,9 +5468,10 @@
     ]
    ],
    "sources": [
-    "https://www.exainfra.net/subsea-systems"
+    "https://www.exainfra.net/subsea-systems",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/16651312/hibernia-express-transatlantic-submarine-cable-network-ready-for-service"
    ],
-   "note": "Прежнее имя — Hibernia Express. В Англии — Brean / Burnham-on-Sea. Корк может быть ответвлением от магистрали Галифакс — Brean, показан на пути."
+   "note": "Прежнее имя — Hibernia Express, готов 15.09.2015. В Англии — Brean / Burnham-on-Sea. Корк может быть ответвлением от магистрали Галифакс — Brean, показан на пути."
   },
   {
    "id": "exa-north-south",
@@ -5700,9 +5738,9 @@
    "name": "FARICE-1",
    "status": "active",
    "rfs_year": 2004,
-   "length_km": 1205,
+   "length_km": 1400,
    "owners": [
-    "Farice"
+    "Korda Networks"
    ],
    "landings": [
     {
@@ -5735,9 +5773,13 @@
     ]
    ],
    "sources": [
-    "https://www.korda.is/is"
+    "https://press.pirelli.com/pirelli-completes-farice-system/",
+    "https://www.icelandreview.com/news/repeated-breakdown-farice-communications-cable/",
+    "https://www.korda.is/is",
+    "https://www.korda.is/is/um-korda"
    ],
-   "note": "Длина 1205 км — прямая трасса Исландия — Шотландия; Фареры подключены ответвлением, на схеме показаны точкой трассы. Высадка в Шотландии — залив Данет. Сайт farice.is теперь ведёт на korda.is."
+   "note": "Длина исправлена 1205 → 1400 км (поставщик Pirelli: свыше 1400 км, вся система с ответвлением). Владелец: Farice → Korda (Farice вошла в Korda, 100 % государства Исландия). Из городов подтверждён только Сейдисфьордюр; для Фарер и Шотландии — только страна. Проверить вручную: farice.is/company-history (перенаправляет на korda.is).",
+   "landings_confirmed": false
   },
   {
    "id": "faster",
@@ -5907,10 +5949,9 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-26-200A1.pdf",
-    "https://www.fcc.gov/submarine-cable-landing-licenses-granted"
+    "https://docs.fcc.gov/public/attachments/DA-26-200A1.txt"
    ],
-   "note": "Кольцо из трёх подводных сегментов. Станция Skewjack (Корнуолл) — ближайший пункт Sennen. Заявка на новую лицензию FCC принята к рассмотрению 27.02.2026; продление не подтверждено. Длина не подтверждена."
+   "note": "Кольцо из трёх подводных сегментов, запуск 22.06.2001. Станция Skewjack (Корнуолл) — ближайший пункт Sennen. Лицензия FCC истекала 22.06.2026, заявка на продление принята к упрощённому рассмотрению; решение о продлении не подтверждено. Длина не подтверждена."
   },
   {
    "id": "foa",
@@ -6332,9 +6373,9 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-26-117A1.pdf"
+    "https://docs.fcc.gov/public/attachments/DA-26-117A1.txt"
    ],
-   "note": "Лицензия FCC продлена на 25 лет 4 февраля 2026. Международная часть — с 30 сентября 2000, участки США — с 28 марта 2001. Длина — около 14 000 миль по FCC. Barranquilla — ответвление, показана на пути."
+   "note": "Лицензия FCC продлена на 25 лет в феврале 2026. Международная часть — с 30 сентября 2000, участки США — с 28 марта 2001. Длина — около 14 000 миль. Barranquilla — ответвление, показана на пути. Высадка на Бермудах — St. David's (округ Saint George)."
   },
   {
    "id": "goki",
@@ -6428,7 +6469,7 @@
    "id": "grace-hopper",
    "name": "Grace Hopper",
    "status": "active",
-   "rfs_year": 2022,
+   "rfs_year": null,
    "length_km": 7191,
    "owners": [
     "Google"
@@ -6467,9 +6508,14 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-22-44A1.pdf"
+    "https://docs.fcc.gov/public/attachments/DA-22-44A1.txt",
+    "https://blog.google/company-news/inside-google/around-the-globe/google-europe/united-kingdom/our-grace-hopper-subsea-cable-has-landed-uk/",
+    "https://telxius.com/en/grace-hopper-lands-near-bilbao-thanks-to-telxius/",
+    "https://www.colt.net/resources/insights/colt-technology-services-builds-new-future-ready-us-infrastructure-to-support-customers-global-growth-plans",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14283326/lumen-takes-fiber-pair-on-transatlantic-grace-hopper-submarine-cable-system",
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt"
    ],
-   "note": "По документу FCC: магистраль Беллпорт — Бьюд 6354 км и ответвление к Бильбао 837 км от узла в океане; длина — их сумма. Wikipedia даёт 6250 и 6300 км как отдельные маршруты. Испанская ветвь показана отдельной линией от США."
+   "note": "Год ввода убран: найден только ожидавшийся срок (октябрь 2022), подтверждения запуска нет. Длина — сумма магистрали 6354 км и испанской ветви 837 км по FCC. Испанская ветвь показана отдельной линией от США. Высадки: Bellport (FCC), Bude (Google), Sopelana у Бильбао (Telxius). Открыть вручную: https://www.datacenterdynamics.com/en/news/googles-grace-hopper-cable-now-live-between-new-york-and-cornwall/ (403) — по заголовку, кабель работает."
   },
   {
    "id": "greenland-connect",
@@ -6724,9 +6770,11 @@
    ],
    "sources": [
     "https://www.exainfra.net/subsea-systems",
-    "https://www.fcc.gov/submarine-cable-landing-licenses-granted"
+    "https://bulkinfrastructure.com/fiber-networks/our-systems/havfrue",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14188208/transatlantic-aec2-submarine-cable-system-is-now-live",
+    "https://subtelforum.com/havfrue-cable-system-announced-cif/"
    ],
-   "note": "Длина — магистраль Нью-Джерси — Блобьерг (EXA). В США — Wall Township (ближайший пункт West Belmar), в Ирландии — Old Head Beach, Lecanvey (ближайший — Westport), в Дании — Blaabjerg (ближайший — Nørre Nebel). Ветвь в Кристиансанн на деле отходит от узла на магистрали, здесь показана от Дании. Доля Aqua Comms — у EXA Infrastructure."
+   "note": "Длина — магистраль Нью-Джерси — Блобьерг (EXA; в обзорном списке той же страницы 7622). Уолл-Тауншип (ближайший пункт West Belmar), в Ирландии Lecanvey, графство Мейо (ближайший — Westport; в анонсе 2018 — Old Head), в Дании Blaabjerg (ближайший — Nørre Nebel; Bulk называет Эсбьерг). Ветвь в Кристиансанн отходит от узла на магистрали, показана от Дании. Доля Aqua Comms — у EXA."
   },
   {
    "id": "havhingsten",
@@ -6866,16 +6914,27 @@
     [
      "sydney",
      "mangawhai",
-     "neiafu",
-     "tafuna",
      "kapolei",
      "pacificcity"
+    ],
+    [
+     "mangawhai",
+     "tafuna"
+    ],
+    [
+     "mangawhai",
+     "neiafu"
     ]
    ],
    "sources": [
+    "https://www.bw-digital.com/projects/",
+    "https://oceannews.com/news/subsea-cable/te-subcom-announces-final-splice-of-hawaiki-cable-complete/",
+    "https://matangitonga.to/2026/05/27/tui-vavau-international-undersea-cable-commissioned-prince-regent",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/19998-bw-digital-lands-tongas-second-international-subsea-cable.html",
     "https://www.rnz.co.nz/news/pacific/355828/hawaiki-cable-lands-in-american-samoa"
    ],
-   "note": "Тонга (Вавау) и Американское Самоа — ответвления; ветвь на Вавау введена в мае 2026. Ветвь Tomoo в Новую Каледонию (Гранд-Тер, остров Пен) не включена: города не подтверждены. Станция Fogagogo привязана к Tafuna, Вавау — к Neiafu."
+   "note": "Ветви в Американское Самоа и Тонгу показаны отдельными линиями (точки ответвления приблизительны). Ветвь на Вавау введена в мае 2026; она принадлежит Tonga Cable Limited. Для Вавау источники называют остров, а в Neiafu прошла церемония ввода — станция высадки прямо не названа. Ветвь в Новую Каледонию не включена: города не подтверждены. Станция Fagogago привязана к Tafuna.",
+   "landings_confirmed": false
   },
   {
    "id": "hawk",
@@ -7045,10 +7104,10 @@
    ],
    "landings": [
     {
-     "key": "valparaiso",
-     "place": "Valparaíso",
+     "key": "santodomingo",
+     "place": "Santo Domingo",
      "country": "CL",
-     "lat": -33.04,
+     "lat": -33.64,
      "lon": -71.63
     },
     {
@@ -7061,14 +7120,15 @@
    ],
    "chains": [
     [
-     "valparaiso",
+     "santodomingo",
      "sydney"
     ]
    ],
    "sources": [
-    "https://thenextweb.com/news/google-humboldt-cable-chile-approval-china-cable-frozen"
+    "https://thenextweb.com/news/google-humboldt-cable-chile-approval-china-cable-frozen",
+    "https://mobiletime.la/noticias/18/12/2026/google-y-chile-cable-submarino-humboldt/"
    ],
-   "note": "Срок — декабрь 2027. Промежуточная высадка во Французской Полинезии есть, но посёлок не подтверждён — не включена. Доли: по новости декабря 2026 Google 99 %, Desarrollo Pais 1 %; Wikipedia даёт 50/50."
+   "note": "Высадка в Чили — пляж Las Brisas в Santo Domingo (область Valparaíso), а не город Valparaíso; точка заменена, её координаты приблизительны и заданы без источника. Срок — не позже декабря 2027. Доля Google — 99 %. Высадка во Французской Полинезии названа без посёлка — не включена."
   },
   {
    "id": "i2i",
@@ -7646,9 +7706,9 @@
    "name": "IRIS",
    "status": "active",
    "rfs_year": 2023,
-   "length_km": 1770,
+   "length_km": 1700,
    "owners": [
-    "Farice"
+    "Korda Networks"
    ],
    "landings": [
     {
@@ -7674,9 +7734,11 @@
    ],
    "sources": [
     "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14294269/icelands-farice-puts-iris-submarine-cable-in-service",
-    "https://subtelforum.com/the-durable-begins-installation-of-the-iris-cable-system/"
+    "https://subtelforum.com/the-durable-begins-installation-of-the-iris-cable-system/",
+    "https://www.korda.is/en/news/merger-completed-as-korda-networks-celebrates-milestone",
+    "https://www.korda.is/is"
    ],
-   "note": "В новостях длина округлена до 1700 км."
+   "note": "В эксплуатации с 1 марта 2023. Длина «около 1700 км». Farice в 2026 году объединена с другими компаниями в Korda Networks, она управляет кабелем. В источниках есть и прежнее имя владельца — Farice."
   },
   {
    "id": "jakabare",
@@ -8844,9 +8906,11 @@
    ],
    "sources": [
     "https://telxius.com/en/our-network/marea/",
+    "https://telxius.com/en/telxius-operates-the-two-highest-capacity-submarine-cables-in-the-world/",
+    "https://news.microsoft.com/apac/2017/09/23/microsoft-facebook-telxius-complete-advanced-cable-cross-atlantic/",
     "https://www.exainfra.net/subsea-systems"
    ],
-   "note": "Высадка — Сопелана (Sopela) близ Бильбао."
+   "note": "Высадка — Сопелана (Sopela) близ Бильбао. Facebook — ныне Meta."
   },
   {
    "id": "maroc-telecom-west-africa",
@@ -9031,7 +9095,7 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-26-858A1.pdf",
+    "https://docs.fcc.gov/public/attachments/DA-26-858A1.txt",
     "https://libertynetworks.com/news-and-events/liberty-networks-delivers-next-gen-subsea-connectivity-future-proof-region"
    ],
    "note": "Исходный MAYA-1 (2000, 4323 км) сокращён: южная часть и высадки в Мексике, Коста-Рике, Панаме и Колумбии выведены. Год — исходной системы; ввод MAYA-1.2 ожидался в 2026. Каймановы острова — ответвление, показаны на пути. Временное разрешение FCC на работу MAYA-1.2 выдано 13.05.2026 на 180 дней; его продление не проверено."
@@ -9128,13 +9192,6 @@
      "lon": 34.78
     },
     {
-     "key": "haifa",
-     "place": "Haifa",
-     "country": "IL",
-     "lat": 32.82,
-     "lon": 34.99
-    },
-    {
      "key": "pentaskhinos",
      "place": "Zygi",
      "country": "CY",
@@ -9147,7 +9204,6 @@
      "catania",
      "chania",
      "tel-aviv",
-     "haifa",
      "pentaskhinos"
     ],
     [
@@ -9157,9 +9213,14 @@
     ]
    ],
    "sources": [
+    "https://www.tisparkle.com/sites/en/files/2026-09/Sparkle%20Corporate%20Presentation%20September%202026%20.pdf",
+    "https://www.tisparkle.com/media/press-release/mednautilus-tisparkle-group-mediterranean-backbone-deploys-infinera-dtn-x-for-the-delivery-of-100-services-across-its-subsea-network",
+    "https://www.nature.com/articles/s43247-026-03434-x",
+    "https://www.tisparkle.com/greece",
+    "https://www.tisparkle.com/media/press-release/telecom-italia-sparkle-through-its-mednautilus-operations-in-the-mediterranean-and-cyta-announce-the-agreement-for-the-new-kimonas-subsea-optical-fibre-cable-subsystem-connecting-cyprus-to-greece",
     "https://www.mobileeurope.co.uk/sparkle-lands-bluemed-cable-in-crete/"
    ],
-   "note": "Система кольцевая, кроме Турции и Кипра; на схеме кольцо упрощено до линии. Кипрская станция — Pentaskhinos, указан ближайший посёлок. Города — только по Wikipedia.",
+   "note": "Система кольцевая, на схеме упрощена до линии. Убрана Хайфа: отдельной высадки MedNautilus там источники не называют. Для Стамбула подтверждены соединение с Турцией и дата-центр Sparkle, но не станция высадки. Длина 5729 км — по научной статье 2026 года; в пресс-релизе Sparkle названа магистраль 7500 км. Кипрская станция — Pentaskhinos, указан ближайший посёлок.",
    "landings_confirmed": false
   },
   {
@@ -9341,7 +9402,7 @@
    "name": "Middle East North Africa (MENA)",
    "status": "active",
    "rfs_year": 2014,
-   "length_km": 9100,
+   "length_km": 8800,
    "owners": [
     "Telecom Egypt"
    ],
@@ -9400,9 +9461,12 @@
     ]
    ],
    "sources": [
+    "https://subtelforum.com/10orascom-telecom-media-and-technology-holding-announces-the-launch-of-service-of-its-submarine-cable-mena/",
+    "https://ir.te.eg/IRMedia/Corporate_News/2018/Corporate_Newsc859f496-5bbf-43e4-b1b4-82265f294e3e.pdf",
     "https://www.worldbank.org/content/dam/Worldbank/document/MNA/Broadband_report/Broadband_MENA_annexes.pdf"
    ],
-   "note": "Станция в Египте на Средиземном море — Abu Talat (World Bank), записана как Alexandria. Высадка на Крите заявлена, но город не назван — точка пропущена. Длина в источнике — 9000 и 9100 км."
+   "note": "Длина исправлена 9100 → 8800 км (релиз владельца о вводе, ноябрь 2014, первая фаза). Подтверждены страны Италия, Египет, Саудовская Аравия, Оман, Индия; конкретные города высадки по открытым источникам не подтверждены. Приложение World Bank перечисляет египетские станции, но привязать их к кабелю из текста нельзя.",
+   "landings_confirmed": false
   },
   {
    "id": "metiss",
@@ -9459,9 +9523,10 @@
    "sources": [
     "https://environment.govmu.org/Documents/eia/eiareports/2019/1903-metiss/chap5.pdf",
     "https://www.malagasynews.com/economie/internet-madagascar-connecte-au-puissant-cable-metiss/",
-    "https://www.telecomreviewafrica.com/articles/general-news/2260-submarine-fiber-optic-cable-connects-mauritius-with-south-africa-and-the-world/"
+    "https://www.telecomreviewafrica.com/articles/general-news/2260-submarine-fiber-optic-cable-connects-mauritius-with-south-africa-and-the-world/",
+    "https://itweb.africa/content/dgp45qa6KlVvX9l8"
    ],
-   "note": "Магистраль — ЮАР — Маврикий; Мадагаскар и Реюньон — ответвления, здесь упрощены до одной цепочки. Fort-Dauphin в GeoNames — Tôlanaro. Берег на Маврикии — Le Goulet (Baie du Tombeau), станция — Arsenal."
+   "note": "Магистраль — ЮАР — Маврикий; Мадагаскар и Реюньон — ответвления, здесь упрощены до одной цепочки. Fort-Dauphin в GeoNames — Tôlanaro. Берег на Маврикии — Le Goulet, станция — Arsenal. SRR (SFR) — по составу соглашения 2017; названные позже присоединившиеся операторы не добавлены."
   },
   {
    "id": "mist",
@@ -9626,9 +9691,11 @@
     ]
    ],
    "sources": [
-    "https://www.lightwaveonline.com/network-design/article/16676199/monet-submarine-cable-system-connecting-brazil-to-florida-is-operational"
+    "https://www.subcom.com/documents/2017/Monet_RFS_PR_SubCom_4DEC2017.pdf",
+    "https://www.lightwaveonline.com/network-design/article/16676199/monet-submarine-cable-system-connecting-brazil-to-florida-is-operational",
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt"
    ],
-   "note": "Первый трафик — декабрь 2017, часть источников даёт 2018. Бразильская точка названа и Praia Grande, и Santos (соседние города)."
+   "note": "Все факты подтверждены. Готовность объявлена в декабре 2017. Бразильскую точку поставщик называет Praia Grande, отраслевая пресса — Santos (соседние города)."
   },
   {
    "id": "msc",
@@ -9871,9 +9938,10 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-17-55A1.txt"
+    "https://docs.fcc.gov/public/attachments/DA-17-55A1.txt",
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt"
    ],
-   "note": "Год ввода не подтверждён (по FCC план — IV кв. 2017). Станции Lingang и Nanhui объединены в одну точку."
+   "note": "Участники консорциума и точки высадки — по лицензии FCC; доля SoftBank 0,0196 %. Год ввода не подтверждён (по FCC план — IV кв. 2017). Станции Lingang и Nanhui объединены в одну точку; схема линий условная."
   },
   {
    "id": "ncscs",
@@ -10815,8 +10883,11 @@
    "rfs_year": 2015,
    "length_km": 6000,
    "owners": [
-    "Liberty Networks",
-    "Telxius"
+    "Cable & Wireless Communications",
+    "Setar",
+    "Telconet",
+    "Telefónica Global Solutions",
+    "United Telecommunication Services (UTS)"
    ],
    "landings": [
     {
@@ -10899,9 +10970,13 @@
     ]
    ],
    "sources": [
-    "https://telxius.com/en/other-cables/"
+    "https://lightwaveonline.com/network-design/high-speed-networks/article/16665189/pccs-submarine-system-consortium-announced",
+    "https://www.cwc.com/live/news-and-media/press-releases/cw-networks-launching-new-submarine-cable-system.html",
+    "https://telxius.com/en/other-cables/",
+    "https://docs.fcc.gov/public/attachments/DA-17-298A1.txt"
    ],
-   "note": "Консорциум; полный состав владельцев не подтверждён. Порядок точек — географический. Через Панаму — наземный участок. Hudishibana (Аруба) — ближайший пункт Noord."
+   "note": "Владельцы заменены на исходный консорциум из пяти участников; нынешние преемники долей (Liberty Networks, Telxius) как владельцы не подтверждены, хотя по FCC долю C&W передали внутри группы Liberty, а Telxius использует кабель. Для Пуэрто-Рико, Арубы и Кюрасао названа только страна или остров. Порядок точек географический; через Панаму — наземный участок.",
+   "landings_confirmed": false
   },
   {
    "id": "pdscn",
@@ -11302,9 +11377,13 @@
     ]
    ],
    "sources": [
-    "http://www.peacecable.com/network/index.html"
+    "http://www.peacecable.com/network/index.html",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/17257-peace-subsea-cable-activated-from-singapore-to-france-says-cmi.html",
+    "https://www.sdxcentral.com/news/peace-subsea-cable-lands-in-bizerte-tunisia/",
+    "https://www.plus.mv/english/ooredoos-peace-cable-connecting-kulhudhuffushi-to-singapore-and-france-goes-live/"
    ],
-   "note": "2022 — первый запуск; сегмент до Сингапура — сентябрь 2024. Abu Talat записан как Alexandria (пригород). Джибути: в Wikipedia — точка высадки, на сайте владельца — «возможная», поэтому пропущена. Ветви в Тунис, на Кипр, Мальту и в Джидду принадлежат местным операторам; точки ответвления приблизительны."
+   "note": "2022 — первый запуск; сегмент до Сингапура — 2024. Abu Talat записан как Alexandria. Подтверждены города: Марсель, Abu Talat, Zafarana, Момбаса, Кулхудхуффуши, Бизерта, Джидда, Сингапур; для Мальты, Кипра, Пакистана, Сомали и Сейшел названы только страны. Ветви в Тунис, на Кипр, Мальту и в Джидду принадлежат местным операторам; точки ответвления приблизительны.",
+   "landings_confirmed": false
   },
   {
    "id": "pencan-8",
@@ -11509,7 +11588,7 @@
    "id": "polar-express",
    "name": "Polar Express",
    "status": "planned",
-   "rfs_year": 2026,
+   "rfs_year": 2028,
    "length_km": 12650,
    "owners": [
     "Morsvyazsputnik"
@@ -11593,9 +11672,11 @@
     ]
    ],
    "sources": [
-    "https://www.comnews.ru/content/244420/2026-03-26/2026-w13/1008/tempy-stroitelstva-optovolokna-arktike-uskorilis"
+    "https://xn--e1ahdckegffejda6k5a1a.xn--p1ai/",
+    "https://www.ruscable.ru/news/2025/10/07/Nazemnyj_i_podvodnyj_segmenty_VOLS_obyedinyat_Arkt/",
+    "https://mk-f.ru/info/articles/proekt-polyarnyy-ekspress-prokladka-optovolokna-v-arktike-po-dnu-morya/"
    ],
-   "note": "2026 — исходно объявленный год, проект отстаёт. К началу 2026 года построен участок Териберка — Диксон, Тикси ожидался в 2026–2027. Промежуточные пункты подключаются ответвлениями, на схеме — точки трассы."
+   "note": "Сайт проекта называет срок 2028 год, более ранние публикации — 2026. В сентябре 2025 участок Териберка — Амдерма запущен в тестовую эксплуатацию. Морсвязьспутник — оператор; по данным производителя кабеля, линию передадут ему после ввода. Промежуточные пункты подключаются ответвлениями, на схеме — точки трассы."
   },
   {
    "id": "ppc-1",
@@ -11826,7 +11907,7 @@
    "id": "raman",
    "name": "Raman",
    "status": "planned",
-   "rfs_year": null,
+   "rfs_year": 2026,
    "length_km": null,
    "owners": [
     "Google",
@@ -11874,9 +11955,10 @@
    "sources": [
     "https://cloud.google.com/blog/products/infrastructure/announcing-the-blue-and-raman-subsea-cable-systems",
     "https://www.middleeasteye.net/news/saudi-arabia-fibre-optic-cables-internet-future-map-redrawing",
-    "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2241783"
+    "https://www.tisparkle.com/sites/en/files/2026-08/Sparkle%20Corporate%20Presentation%20August%202026.pdf"
    ],
-   "note": "Объявленный 2024 год прошёл; в марте 2026 — «under commissioning» в Мумбаи. Одна отраслевая статья говорит о вводе в 2026, но её данные — из запрещённого источника, не использованы. Высадка в Омане заявлена, город не подтверждён — пропущена."
+   "note": "Первоначально объявлен 2024 год; в презентации Sparkle за август 2026 — целевой ввод 2026. Официального сообщения о запуске не найдено. Город в Джибути не назван. Высадка в Омане заявлена, город не подтверждён — пропущена. Длина 10 000 км относится ко всей системе Blue-Raman, поэтому не указана.",
+   "landings_confirmed": false
   },
   {
    "id": "rjcn",
@@ -11911,9 +11993,10 @@
     ]
    ],
    "sources": [
-    "https://www.kddi.com/corporate/news_release/2008/0905/sanko.html"
+    "https://www.kddi.com/corporate/news_release/2008/0905/sanko.html",
+    "https://retn.net/de/news-events/retn-added-tokyo-khabarovsk-route-to-its-network"
    ],
-   "note": "Две линии примерно по 900 км между одними и теми же станциями. Naoetsu — район города Joetsu."
+   "note": "Две линии примерно по 900 км между одними и теми же станциями. Naoetsu — район города Joetsu. Последнее найденное подтверждение работы — новость RETN от мая 2019 года."
   },
   {
    "id": "sac",
@@ -12426,9 +12509,9 @@
     ]
    ],
    "sources": [
-    "https://docs.fcc.gov/public/attachments/DA-25-895A1.pdf"
+    "https://docs.fcc.gov/public/attachments/DA-25-895A1.txt"
    ],
-   "note": "Кольцо с наземными участками через Анды и Гватемалу (не показаны). Salvador, Rio, Máncora и Punta Carnero — ответвления, показаны на пути; Punta Cana — ответвление сегмента Сан-Хуан — Барранкилья. Lurín — ближайший пункт Punta Hermosa; Punta Carnero — La Libertad."
+   "note": "Кольцо с наземными участками через Анды и Гватемалу (не показаны). Salvador, Rio, Máncora и Punta Carnero — ответвления, показаны на пути; Punta Cana — ответвление сегмента Сан-Хуан — Барранкилья. Станция в Пуэрто-Рико — Isla Verde (у Сан-Хуана). Lurín — ближайший пункт Punta Hermosa; Punta Carnero — La Libertad. Коммерческий запуск 26.03.2001."
   },
   {
    "id": "sat-3",
@@ -13022,8 +13105,8 @@
    "id": "sea-me-we-6",
    "name": "SEA-ME-WE 6",
    "status": "planned",
-   "rfs_year": 2027,
-   "length_km": 19200,
+   "rfs_year": 2026,
+   "length_km": 21700,
    "owners": [
     "Orange",
     "Telecom Egypt",
@@ -13036,7 +13119,11 @@
     "Bangladesh Submarine Cable Company",
     "Telekom Malaysia",
     "Singtel",
-    "Batelco"
+    "Batelco",
+    "Telin",
+    "China Unicom",
+    "Microsoft",
+    "PCCW Global"
    ],
    "landings": [
     {
@@ -13193,10 +13280,13 @@
     ]
    ],
    "sources": [
-    "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2241783",
-    "https://www.capacityeurope.com/news-capacity-europe/european-submarine-cables"
+    "https://www.subcom.com/documents/2022/SEA-ME-WE_6_SubCom_CIF_21FEB2022.pdf",
+    "https://www.airtel.in/press-release/02-2022/airtel-joins-sea-me-we-6-undersea-cable-consortium-to-scale-up-high-speed-network-for-indias-emerging-digital-economy",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/18721-telecom-egypt-completes-its-two-landing-points-for-sea-me-we-6.html",
+    "https://subcom.com/documents/2023/Batelco_SubCom_Regional_Cable_Announcement_SMW6-18SEPT2023.pdf"
    ],
-   "note": "Ввод перенесён на конец 2027. В марте 2026 высадки в Индии — «under commissioning» (правительство Индии). Цепочка Barka — Abu Dhabi — Doha — Manama — ветвь Al Khaleej; точка её подключения к магистрали не подтверждена. Длина в источниках расходится: 19 200 км (Wikipedia, Capacity) и 21 700 км (Lightwave)."
+   "note": "Длина исправлена 19 200 → 21 700 км (июль 2025 и релиз SubCom 2023; 19 200 — контракт 2022). Год 2027 не подтверждён, стоит последний объявленный 2026 (I–II кв.); сообщений о вводе не найдено, статус оставлен planned. Добавлены участники Telin, China Unicom, Microsoft, PCCW Global. Для ветви Al Khaleej названы страны; на схеме SubCom в Омане — Маскат, а не Барка; ветвь отходит от магистрали в Индийском океане, начало в Джибути условное. Релиз правительства Индии за март 2026 закрыт (403), проверить вручную: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2241783",
+   "landings_confirmed": false
   },
   {
    "id": "sea-us",
@@ -13298,10 +13388,11 @@
     ]
    ],
    "sources": [
+    "https://prnewswire.com/news-releases/seaborn-networks-seabras-1-subsea-cable-system-between-the-usa-and-brazil-is-ready-for-operations-300515158.html",
     "https://www.telesintese.com.br/seaborn-termina-instalacao-de-cabo-submarino-que-liga-brasil-estados-unidos/",
-    "https://www.telecomramblings.com/2016/01/seabras-1-ready-to-roll-as-seaborn-completes-funding-sparkle-signs-on/"
+    "https://njfx.net/subsea-cables/"
    ],
-   "note": "Высадка в США — Wall Township, Нью-Джерси (ближайший пункт West Belmar)."
+   "note": "Готовность объявлена 8 сентября 2017. Высадка в США — Wall Township, Нью-Джерси (ближайший пункт West Belmar)."
   },
   {
    "id": "seacom",
@@ -13421,9 +13512,10 @@
    ],
    "sources": [
     "https://www.wiocc.net/seas",
-    "https://www.eib.org/en/projects/all/20080549"
+    "https://www.eib.org/en/projects/all/20080549",
+    "https://cwc.com/assets/uploads/files/Press%20Releases/2012/Seychelles%20completes%20major%20broadband%20upgrade%2021812.pdf"
    ],
-   "note": "Год — по укладке и высадке (май 2012), дата ввода отдельно не подтверждена. Берег на Маэ — Beau Vallon, станция — Victoria. Wikipedia даёт 1930 км."
+   "note": "Ввод в 2012 подтверждён релизом Cable & Wireless (август 2012). Длина в источниках: 1917 (WIOCC), 1930 (EIB), 2000 км (Cable & Wireless). Берег на Маэ — Beau Vallon, станция — Victoria."
   },
   {
    "id": "sg-scs",
@@ -13535,9 +13627,12 @@
    ],
    "sources": [
     "https://www.shefa.fo/elbowroom/",
-    "https://www.shefa.fo/"
+    "https://www.shefa.fo/",
+    "https://iistl.wpcomstaging.com/2022/11/15/protecting-submarine-cables-two-submarine-telecommunication-cables-break-off-the-shetland-coast/",
+    "https://shetlandtimes.co.uk/2025/07/27/subsea-cable-repairs-likely-to-take-days",
+    "https://www.shetnews.co.uk/2026/02/23/subsea-telecoms-cable-expand-rosebank/"
    ],
-   "note": "Владелец — дочерняя компания Faroese Telecom. На Оркни высадки Ayre of Cara и Manse Bay, указан ближайший посёлок. Участок Maywick — Sandwick наземный. Длина приблизительная («около 1000 км»). Ввод: проложен в 2007, готов в марте 2008."
+   "note": "Владелец — дочерняя компания Faroese Telecom. На Оркни высадки Ayre of Cara и Manse Bay, указан ближайший посёлок. Участок Maywick — Sandwick не морской. Длина приблизительная («около 1000 км»). Проложен в 2007, готов в марте 2008."
   },
   {
    "id": "shv-hk",
@@ -13678,13 +13773,6 @@
      "country": "SG",
      "lat": 1.32,
      "lon": 103.65
-    },
-    {
-     "key": "songkhla",
-     "place": "Songkhla",
-     "country": "TH",
-     "lat": 7.2,
-     "lon": 100.6
     }
    ],
    "chains": [
@@ -13695,16 +13783,14 @@
      "nasugbu",
      "telisai",
      "tuas"
-    ],
-    [
-     "tuas",
-     "songkhla"
     ]
    ],
    "sources": [
-    "https://www.prnewswire.com/news-releases/southeast-asia-japan-cable-system-strengthens-globe-regional-connectivity-214365921.html"
+    "https://www.prnewswire.com/news-releases/southeast-asia-japan-cable-system-strengthens-globe-regional-connectivity-214365921.html",
+    "https://www.digitalnewsasia.com/business/nt-develops-international-telecom-networks-aiming-drive-thailand-become-asean-digital-hub"
    ],
-   "note": "Wikipedia упоминает ещё Вьетнам без города и Индонезию — не включены. Таиланд в 2013 был опцией (длина с ним до 9 700 км)."
+   "note": "Songkhla убрана: в релизе 2013 года Таиланд — лишь возможное подключение (с ним до 9 700 км), ввод ветви не подтверждён. Названы только страны и территории, конкретные пункты высадки не подтверждены. TOT в 2021 году объединён в National Telecom.",
+   "landings_confirmed": false
   },
   {
    "id": "sjc2",
@@ -14542,16 +14628,17 @@
    "sources": [
     "https://docs.fcc.gov/public/attachments/DA-20-744A1.txt",
     "https://www.telstra.com.au/aboutus/media/media-releases/NEXT-subsea-cable",
-    "https://datacenternews.asia/story/southern-cross-cable-network-gains-fcc-approval-for-new-system"
+    "https://datacenternews.asia/story/southern-cross-cable-network-gains-fcc-approval-for-new-system",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14279404/southern-cross-next-ready-for-service-demonstrates-400gbe-readiness"
    ],
-   "note": "Магистраль по FCC 13 483 км. Ветвь на Апиа (Самоа) была в лицензии, но в сообщениях о вводе её нет — не включена. В Сиднее: Coogee по одному источнику, Clovelly по другому (соседние пляжи). Ветви подключены к магистрали через морские разветвители; начало ветви в точке магистрали условное."
+   "note": "Длина 15 857 км по Telstra; в сообщении о вводе — 15 840 км; магистраль по FCC 13 483 км. Ветвь на Апиа (Самоа) есть в лицензии, но в сообщениях о вводе её нет — не включена. Подключение ветвей в точке магистрали условное."
   },
   {
    "id": "svalbard-undersea-cable-system",
    "name": "Svalbard Undersea Cable System",
    "status": "active",
    "rfs_year": 2004,
-   "length_km": 1449,
+   "length_km": 1400,
    "owners": [
     "Space Norway"
    ],
@@ -14586,10 +14673,12 @@
     ]
    ],
    "sources": [
+    "https://spacenorway.com/satellite-connectivity-services/subsea/fibre-broadband/",
     "https://spacenorway.com/satellite-connectivity-solutions/fibre-connectivity/svalbard-fibre/",
-    "https://www.satellitetoday.com/uncategorized/2004/02/02/norway-replaces-satellite-link-with-fiber-for-northern-most-territory/"
+    "https://www.satellitetoday.com/uncategorized/2004/02/02/norway-replaces-satellite-link-with-fiber-for-northern-most-territory/",
+    "https://www.esa.int/Space_in_Member_States/Norway/Fiberoptiske_kabler_mellom_Svalbard_og_fastlandet"
    ],
-   "note": "Два параллельных кабеля: 74 + 1375 км и 61 + 1339 км; указана длина первого, на схеме одна линия. Промежуточная высадка — Breivika на Аннёйе, взят ближайший посёлок. Проложен в 2003, открыт в начале 2004."
+   "note": "Два параллельных кабеля, около 1400 км (по ЕКА — около 1300 км каждый), на схеме одна линия. Высадки: Harstad, Breivika у Анденеса (взят Andenes), Hotellneset у Лонгйира. Проложен в 2003, открыт в начале 2004."
   },
   {
    "id": "t3",
@@ -15335,7 +15424,7 @@
      "rockaway"
     ],
     [
-     "toyohashi",
+     "rockaway",
      "hermosa"
     ],
     [
@@ -15345,9 +15434,13 @@
    ],
    "sources": [
     "https://www.tatacommunications.com/press-release/tata-communications-brings-100g-connectivity-carrier-enterprise-customers-us-asia-cienas-geomesh",
-    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.pdf"
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt",
+    "https://www.ofcc.com/tyco_description.htm",
+    "https://transition.fcc.gov/pshs/advisory/csric4/CSRIC_IV_WG8_Report1_3Dec2014.pdf",
+    "https://transition.fcc.gov/Bureaus/International/Orders/2000/da002762.doc",
+    "https://www.telecompaper.com/news/tyco-completes-tyco-global-network-pacific-ring--376159"
    ],
-   "note": "В списке действующих лицензий FCC (ноябрь 2024); сведений о выводе из эксплуатации в первоисточниках не найдено, работа в 2026 году отдельно не подтверждена. Куплен Tata у Tyco в 2005; год ввода не подтверждён. Nedonna Beach привязан к Rockaway Beach."
+   "note": "Исправлена ветвь на Калифорнию: сегмент идёт из Rockaway Beach в Hermosa Beach, а не из Toyohashi. Высадка на Гуаме подтверждена отчётом FCC 2014 года. Год ввода не подтверждён: кабели в Орегоне проложены в 2002, о завершении кольца сообщено в феврале 2003. Работа в 2026 году отдельно не подтверждена (лицензия действует по списку FCC на ноябрь 2024). Станция Nedonna Beach привязана к Rockaway Beach."
   },
   {
    "id": "tgn-tata-indicom",
@@ -16152,7 +16245,7 @@
    "id": "yellow-ac2",
    "name": "Yellow / AC-2",
    "status": "active",
-   "rfs_year": null,
+   "rfs_year": 2000,
    "length_km": null,
    "owners": [
     "Colt"
@@ -16181,10 +16274,12 @@
    ],
    "sources": [
     "https://docs.fcc.gov/public/attachments/DA-26-692A1.txt",
-    "https://docs.fcc.gov/public/attachments/DA-23-847A1.pdf",
+    "https://docs.fcc.gov/public/attachments/DA-23-847A1.txt",
+    "https://docs.fcc.gov/public/attachments/DA-11-1643A1.txt",
+    "https://www.lightwaveonline.com/business/market-research/article/16654962/viatel-pangea-complete-undersea-links",
     "https://www.colt.net/resources/insights/colt-technology-services-builds-new-future-ready-us-infrastructure-to-support-customers-global-growth-plans"
    ],
-   "note": "Работает по временному разрешению FCC до 4 января 2027, заявка на новую лицензию на рассмотрении (DA-26-692). Лицензиат — Camelot Landing, перешла от Lumen к Colt. Год ввода и длина были только в Wikipedia — убраны."
+   "note": "Добавлен год ввода 2000: об активации системы сообщено в ноябре 2000. Высадки Brookhaven (станция в Bellport) и Bude подтверждены FCC. Работает по временному разрешению FCC до 4 января 2027, заявка на новую лицензию на рассмотрении. Лицензиат — Camelot Landing, перешла от Lumen к Colt. Длина не подтверждена."
   },
   {
    "id": "zeus",
