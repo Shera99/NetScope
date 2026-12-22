@@ -115,6 +115,7 @@ export function App() {
   // Манифест слоёв (09 §5.3): подложка и её атрибуция — пока слой на карте, всегда (09 §14).
   const manifest = useLayerManifest();
   const basemap = availableLayer(manifest.data, 'base');
+  const imagery = availableLayer(manifest.data, 'imagery');
   const cities = availableLayer(manifest.data, 'open');
   const ixp = availableLayer(manifest.data, 'ixp');
   // ЦОД и станции высадки (OSM) — необязательный слой, по умолчанию выключен (09 UI-1).
@@ -223,6 +224,7 @@ export function App() {
               drawing={cableId ? EMPTY_DRAWING : drawing}
               projection={url.proj}
               basemap={basemap}
+              imagery={imagery}
               cities={cities}
               ixp={ixp}
               osm={showDc ? osm : undefined}

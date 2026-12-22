@@ -30,6 +30,7 @@ class SourceId(StrEnum):
     DBIP_LITE = "dbip_lite"
     NATURAL_EARTH = "natural_earth"
     PROTOMAPS_BASEMAP = "protomaps_basemap"
+    NASA_BLUE_MARBLE = "nasa_blue_marble"
     GEONAMES = "geonames"
     IXF = "ixf"
     OSM_TELECOM = "osm_telecom"
@@ -364,6 +365,24 @@ SOURCES: dict[SourceId, DataSource] = {
         license_name="ODbL 1.0 (Produced Work)",
         used_for="Basemap tiles: land, water and borders",
         share_alike=True,
+    ),
+    SourceId.NASA_BLUE_MARBLE: DataSource(
+        id=SourceId.NASA_BLUE_MARBLE,
+        license_code="NASA-MEDIA",
+        home_url="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
+        attribution_text="Imagery: NASA Blue Marble",
+        kind="external",
+        # Решение владельца 2026-12-22 (17 §4): реалистичный глобус.
+        title="NASA Blue Marble: Next Generation — снимок Земли, июль 2004, с рельефом дна",
+        public_name="NASA Blue Marble: Next Generation (July 2004)",
+        # Материалы NASA в США обычно не защищены авторским правом; источник указывается,
+        # одобрение NASA не подразумевается (проверено 2026-12-22).
+        license="Правила использования материалов NASA: авторским правом в США обычно не защищены",
+        terms_url="https://www.nasa.gov/nasa-brand-center/images-and-media/",
+        attribution="«Imagery: NASA Blue Marble» в углу карты, пока снимок на карте",
+        allowed_use="Фон карты (класс imagery-*); логотип NASA и намёк на одобрение — нельзя",
+        license_name="NASA images and media usage guidelines",
+        used_for="Satellite image of the Earth behind the map layers (2004 composite)",
     ),
 }
 

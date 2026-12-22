@@ -54,6 +54,7 @@ from netscope.tiles._internal.classes import (
     TileClass,
     basemap_source_path,
     class_file_name,
+    imagery_source_path,
     layer_version,
     public_dir,
 )
@@ -68,6 +69,11 @@ logger = logging.getLogger(__name__)
 # pg_advisory_lock публикации манифеста: публикация короткая, вторая ждёт первую.
 _PUBLISH_LOCK = 0x4E53_0003
 _HIDDEN_STATUSES = frozenset({"planned", "suspended", "withdrawn"})
+# Готовые файлы классов вида extract: где их оставил ingest.
+_EXTRACT_PATHS: dict[str, Callable[[Path, str], Path]] = {
+    "base": basemap_source_path,
+    "imagery": imagery_source_path,
+}
 # Сборщики векторных классов: читают БД в транзакции публикации, пишут файл Tippecanoe.
 _VECTOR_BUILDERS: dict[str, Callable[[Connection[Any], Path], Path]] = {
     "open": build_open_class,
@@ -219,7 +225,7 @@ def _build_layer(
         if cls.kind == "vector":
             _VECTOR_BUILDERS[cls.class_name](conn, target)
         else:
-            origin = basemap_source_path(tiles_dir, version.version_label)
+            origin = _EXTRACT_PATHS[cls.class_name](tiles_dir, version.version_label)
             if not origin.exists():
                 # Том данных потерян, а БД восстановлена: файл может быть цел в R2 (tiles-sync).
                 raise _SourceFileMissingError(f"нет файла входа {origin.name}")

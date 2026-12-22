@@ -1571,7 +1571,7 @@ export interface components {
             id: string;
             /**
              * Class
-             * @description Лицензионный класс PMTiles (D-08): `base`, `open`, `open-osm`, `ixf` …
+             * @description Лицензионный класс PMTiles (D-08): `base`, `imagery` (растровый снимок Земли), `open`, `open-osm`, `ixf`, `cables`.
              * @example base
              */
             class: string;

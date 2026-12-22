@@ -18,14 +18,16 @@ import { plural, t } from '@lingui/core/macro';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 import type { LngLat } from '../routes/geometry';
-import { pmtilesUrl, syncBasemap } from './basemap';
-import { aroundLongitude, globeZoom, sphericalCenter } from './camera';
+import { IMAGERY_END, pmtilesUrl, syncBasemap } from './basemap';
+import { aroundLongitude, globeZoom, sphericalCenter, startZoom } from './camera';
 import { cableLabel, CABLES_HIT, CABLES_SOURCE_LAYER, cableSource, landingLabel, LANDINGS_HIT, LANDINGS_SOURCE_LAYER, syncCables } from './cables';
 import { CITIES_HIT, CITIES_SOURCE_LAYER, cityLabel, citySource, syncCities } from './cities';
+import { syncImagery } from './imagery';
 import { IXP_POINTS, IXP_SOURCE_LAYER, ixpLabel, ixpSource, syncIxp } from './ixp';
 import { OSM_HIT, OSM_POINTS, OSM_SOURCE_LAYER, osmLabel, osmSource, syncOsm } from './osm';
 import type { MapLayer } from './manifest';
 import styles from './MapView.module.css';
+import { drawStarfield } from './starfield';
 import { baseStyle, ROUTE_LAYERS_START } from './style';
 import type { DrawnMarker, MapDrawing, Projection } from './types';
 
@@ -98,6 +100,8 @@ interface Props {
   projection: Projection;
   /** Слой base из манифеста; нет — подложка не рисуется (только цвет моря). */
   basemap?: MapLayer;
+  /** Слой imagery (снимок Земли); нет — видна векторная подложка. */
+  imagery?: MapLayer;
   /** Слой open (города) из манифеста; нет — наведения на города нет. */
   cities?: MapLayer;
   /** Слой ixp (IXP из IX-F allowlist); нет — точек IXP нет. */
@@ -155,12 +159,14 @@ function boundsOf(points: readonly LngLat[]): LngLatBounds | null {
   return bounds;
 }
 
-export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, cities, ixp, osm, cables, cable, onPickCable }, ref) {
+export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, projection, basemap, imagery, cities, ixp, osm, cables, cable, onPickCable }, ref) {
   const container = useRef<HTMLDivElement>(null);
+  const starsRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const drawingRef = useRef(drawing);
   const basemapRef = useRef(basemap);
+  const imageryRef = useRef(imagery);
   const citiesRef = useRef(cities);
   const ixpRef = useRef(ixp);
   const osmRef = useRef(osm);
@@ -222,14 +228,15 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
       container: container.current,
       style: baseStyle(projection),
       center: [40, 35],
-      zoom: 1.4,
+      zoom: startZoom(container.current.clientWidth, container.current.clientHeight),
       attributionControl: false,
       renderWorldCopies: true,
     });
     mapRef.current = map;
     map.on('load', () => {
       readyRef.current = true;
-      syncBasemap(map, basemapRef.current, ROUTE_LAYERS_START);
+      syncBasemap(map, basemapRef.current);
+      syncImagery(map, imageryRef.current, IMAGERY_END, absoluteTiles);
       syncCities(map, citiesRef.current, ROUTE_LAYERS_START, absoluteTiles);
       syncIxp(map, ixpRef.current, ROUTE_LAYERS_START, absoluteTiles);
       syncOsm(map, osmRef.current, map.getLayer(IXP_POINTS) ? IXP_POINTS : ROUTE_LAYERS_START, absoluteTiles);
@@ -293,9 +300,29 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
   useEffect(() => {
     basemapRef.current = basemap;
     const map = mapRef.current;
-    if (map && readyRef.current) syncBasemap(map, basemap, ROUTE_LAYERS_START);
+    if (map && readyRef.current) syncBasemap(map, basemap);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
   }, [basemap?.version, basemap?.url]);
+
+  useEffect(() => {
+    imageryRef.current = imagery;
+    const map = mapRef.current;
+    if (map && readyRef.current) syncImagery(map, imagery, IMAGERY_END, absoluteTiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- source меняется только с версией слоя
+  }, [imagery?.version, imagery?.url]);
+
+  // Небо за глобусом: перерисовывается только при смене размера карты.
+  useEffect(() => {
+    const canvas = starsRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) drawStarfield(canvas, entry.contentRect.width, entry.contentRect.height, window.devicePixelRatio);
+    });
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     citiesRef.current = cities;
@@ -355,5 +382,10 @@ export const MapView = forwardRef<MapHandle, Props>(function MapView({ drawing, 
     if (current.lines.length > 0 || current.markers.length > 0) fit();
   }
 
-  return <div ref={container} className={styles.map} />;
+  return (
+    <div className={styles.space}>
+      <canvas ref={starsRef} className={styles.stars} aria-hidden="true" />
+      <div ref={container} className={styles.map} />
+    </div>
+  );
 });

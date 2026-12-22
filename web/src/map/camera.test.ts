@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { angularDistance, aroundLongitude, globeZoom, sphericalCenter } from './camera';
+import { angularDistance, aroundLongitude, globeZoom, sphericalCenter, startZoom } from './camera';
 
 describe('sphericalCenter', () => {
   it('returns the point itself for one point', () => {
@@ -62,5 +62,20 @@ describe('aroundLongitude', () => {
     const [first, second] = aroundLongitude([[237.9, 40], [-122, 37]], -150);
     expect(first?.[0]).toBeCloseTo(-122.1, 6);
     expect(second).toEqual([-122, 37]);
+  });
+});
+
+describe('startZoom', () => {
+  const diameter = (zoom: number) => (512 * 2 ** zoom) / Math.PI;
+
+  it('fits the whole globe with sky around it on desktop and phone', () => {
+    for (const [w, h] of [[1040, 836], [390, 420], [390, 650]] as const) {
+      expect(diameter(startZoom(w, h)) / Math.min(w, h)).toBeCloseTo(0.78);
+    }
+  });
+
+  it('stays sane for an empty or huge container', () => {
+    expect(startZoom(0, 0)).toBe(0.6);
+    expect(startZoom(8000, 8000)).toBe(2.6);
   });
 });

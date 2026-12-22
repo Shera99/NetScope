@@ -18,6 +18,7 @@ from netscope.ingest._internal import download as _download
 from netscope.ingest._internal.basemap import BasemapReport, extract_basemap
 from netscope.ingest._internal.download import DownloadError, RibFile
 from netscope.ingest._internal.geonames import GeonamesReport, load_geonames
+from netscope.ingest._internal.imagery import ImageryReport, load_imagery
 from netscope.ingest._internal.ixf import IxfReport, load_allowlist
 from netscope.ingest._internal.models import AfiSelection, PeerStats, SessionSelection
 from netscope.ingest._internal.osm_telecom import OsmTelecomReport, load_osm_telecom
@@ -41,6 +42,7 @@ __all__ = [
     "BuildInProgressError",
     "DownloadError",
     "GeonamesReport",
+    "ImageryReport",
     "IxfReport",
     "OsmTelecomReport",
     "PeerStats",
@@ -54,6 +56,7 @@ __all__ = [
     "build_topology",
     "collector_peer_stats",
     "fetch_basemap",
+    "fetch_imagery",
     "fetch_latest_ribs",
     "latest_ribs",
     "load_geonames_data",
@@ -184,6 +187,19 @@ def fetch_basemap(conninfo: str, tiles_dir: Path, max_zoom: int) -> BasemapRepor
     """
     with _client() as client:
         return extract_basemap(conninfo, tiles_dir, client, max_zoom)
+
+
+def fetch_imagery(conninfo: str, cache_dir: Path, tiles_dir: Path) -> ImageryReport:
+    """Снимок Земли NASA Blue Marble: скачать (один раз) и собрать тайлы; повтор безопасен.
+
+    Публикует снимок на карте ``tiles.public.publish_manifest``.
+
+    Raises:
+        DownloadError: файл не скачан или не совпал с закреплённой контрольной суммой.
+        TileBuildError: тайлы не собрались.
+    """
+    with _client() as client:
+        return load_imagery(conninfo, cache_dir, tiles_dir, client)
 
 
 def load_geonames_data(conninfo: str, cache_dir: Path, refresh: bool = False) -> GeonamesReport:

@@ -66,6 +66,7 @@ P="docker compose -f compose.prod.yaml --env-file .env.prod"
 
    ```bash
    $P run --rm worker ingest basemap
+   $P run --rm worker ingest imagery
    $P run --rm worker tiles publish
    ```
 

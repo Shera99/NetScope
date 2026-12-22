@@ -1,14 +1,22 @@
 // Подложка из класса base-* (D-08): выборка Protomaps, схема v4, в PMTiles.
-// Утверждённый вид (09 §7): тёмная тема, только суша, вода и границы стран; подписей из
-// подложки нет — подписываются лишь точки маршрута. Шаблон слоёв живёт здесь, URL файла —
+// Вид (09 §7): только суша, вода и границы стран; подписей из подложки нет — подписываются
+// лишь точки маршрута. Поверх заливки лежит снимок Земли (imagery.ts), границы — над ним;
+// цвета заливки близки к снимку: она видна, пока он грузится, и вместо него вблизи. Шаблон слоёв живёт здесь, URL файла —
 // в манифесте (09 §5.3): новая версия — новый source «base@версия», старый удаляется.
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 
 import type { MapLayer } from './manifest';
 
-export const SEA = '#060F1C';
-const LAND = '#16293F';
-const BORDER = '#36608A';
+export const SEA = '#0A1F3F';
+const LAND = '#232E22';
+const BORDER = 'rgba(206, 222, 240, 0.42)';
+/**
+ * Закладки порядка в стиле (style.ts), снизу вверх: заливка, снимок, границы, затем слои
+ * данных и маршрутов. Слой встаёт перед своей закладкой, в каком бы порядке ни пришли данные.
+ */
+export const FILL_END = 'slot-fill-end';
+export const IMAGERY_END = 'slot-imagery-end';
+export const BORDERS_END = 'slot-borders-end';
 const SOURCE_PREFIX = 'base@';
 
 const borderWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1.2];
@@ -58,10 +66,10 @@ export function pmtilesUrl(path: string, origin: string): string {
 }
 
 /**
- * Приводит подложку на карте к слою манифеста: добавляет source новой версии под слои
- * маршрутов (beforeId) и удаляет прежние версии; слоя нет — подложка убирается.
+ * Приводит подложку на карте к слою манифеста: добавляет source новой версии (заливка — под
+ * снимок, границы — над ним) и удаляет прежние; слоя нет — подложка убирается.
  */
-export function syncBasemap(map: MapLibreMap, layer: MapLayer | undefined, beforeId: string): void {
+export function syncBasemap(map: MapLibreMap, layer: MapLayer | undefined): void {
   const wanted = layer?.url && layer.version ? `${SOURCE_PREFIX}${layer.version}` : null;
   if (wanted && layer?.url && !map.getSource(wanted)) {
     map.addSource(wanted, {
@@ -69,7 +77,7 @@ export function syncBasemap(map: MapLibreMap, layer: MapLayer | undefined, befor
       url: pmtilesUrl(layer.url, window.location.origin),
       maxzoom: layer.max_zoom ?? undefined,
     });
-    for (const spec of basemapLayers(wanted)) map.addLayer(spec, map.getLayer(beforeId) ? beforeId : undefined);
+    for (const spec of basemapLayers(wanted)) map.addLayer(spec, spec.type === 'fill' ? FILL_END : BORDERS_END);
   }
   const stale = Object.keys(map.getStyle().sources).filter((id) => id.startsWith(SOURCE_PREFIX) && id !== wanted);
   for (const id of stale) {

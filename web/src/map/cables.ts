@@ -64,8 +64,12 @@ export function cableLayers(source: string, picked: string | null): LayerSpecifi
       type: 'circle',
       ...point,
       paint: {
-        // Размер — по числу кабелей в точке.
-        'circle-radius': ['interpolate', ['linear'], ['to-number', ['get', 'n'], 1], 1, 1.8, 10, 4.5],
+        // Размер — по числу кабелей в точке; на маленьком глобусе (телефон) точки мельче.
+        'circle-radius': [
+          'interpolate', ['linear'], ['zoom'],
+          0.8, ['interpolate', ['linear'], ['to-number', ['get', 'n'], 1], 1, 1, 10, 2.4],
+          2.2, ['interpolate', ['linear'], ['to-number', ['get', 'n'], 1], 1, 1.8, 10, 4.5],
+        ],
         'circle-color': ['case', hover, '#FFFFFF', '#A9DCE6'],
         'circle-stroke-color': HALO,
         'circle-stroke-width': 0.75,

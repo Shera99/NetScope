@@ -16317,6 +16317,3080 @@
     "https://www.lightwaveonline.com/network-design/high-speed-networks/article/14279409/zayo-opens-zeus-uk-to-netherlands-undersea-cable-route"
    ],
    "note": "Длина не подтверждена."
+  },
+  {
+   "id": "chi",
+   "name": "California-Hawaii S1 (CHI)",
+   "status": "active",
+   "rfs_year": 2001,
+   "length_km": 3932,
+   "owners": [
+    "Verizon",
+    "Hawaiian Telcom"
+   ],
+   "landings": [
+    {
+     "key": "morro_bay",
+     "place": "Morro Bay",
+     "country": "US",
+     "lat": 35.37,
+     "lon": -120.85
+    },
+    {
+     "key": "makaha",
+     "place": "Makaha",
+     "country": "US",
+     "lat": 21.47,
+     "lon": -158.21
+    }
+   ],
+   "chains": [
+    [
+     "morro_bay",
+     "makaha"
+    ]
+   ],
+   "sources": [
+    "https://docs.fcc.gov/public/attachments/DA-26-859A1.txt",
+    "https://docs.fcc.gov/public/attachments/DA-25-522A1.txt",
+    "https://www.lightwaveonline.com/business/market-research/article/16659053/japan-us-undersea-cable-network-enters-commercial-service"
+   ],
+   "note": "Сегмент 1 бывшей Japan-US Cable Network: международные сегменты JUS выведены 31.07.2023, участок Morro Bay — Manchester — 30.10.2023, S1 оставлен в работе под именем CHI. Год 2001 — ввод JUS (сообщение о коммерческом запуске от 29.08.2001), отдельного ввода у CHI нет. Лицензия FCC на CHI выдана 06.08.2026. В тексте FCC опечатка «Morrow Bay». Длина — от колодца до колодца."
+  },
+  {
+   "id": "ewc",
+   "name": "East-West Cable (EWC)",
+   "status": "active",
+   "rfs_year": 2011,
+   "length_km": 1700,
+   "owners": [
+    "Liberty Networks"
+   ],
+   "landings": [
+    {
+     "key": "jamaica",
+     "place": "Kingston",
+     "country": "JM",
+     "lat": 18.0,
+     "lon": -76.79
+    },
+    {
+     "key": "santo_domingo",
+     "place": "Santo Domingo",
+     "country": "DO",
+     "lat": 18.47,
+     "lon": -69.89
+    },
+    {
+     "key": "tortola",
+     "place": "Road Town",
+     "country": "VG",
+     "lat": 18.43,
+     "lon": -64.62
+    }
+   ],
+   "chains": [
+    [
+     "jamaica",
+     "santo_domingo",
+     "tortola"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.lightwaveonline.com/fttx/article/16661546/limes-eastwest-cable-enters-service",
+    "https://lightwaveonline.com/network-design/article/16661363/lime-and-xtera-communications-deploy-caribbean-east-west-cable-network",
+    "https://www.sknvibes.com/news/newsdetails.cfm/15254",
+    "https://subtelforum.com/cw-upgrades-cfx-1-ewc-cables-with-ciena/",
+    "https://libertynetworks.com/news-and-events/connecting-nations-empowering-communities"
+   ],
+   "note": "Владелец при запуске — LIME (Cable & Wireless), сейчас C&W Networks / Liberty Networks; Liberty называет EWC консорциумной системой, остальные участники не названы. Источники называют Ямайку, Тортолу и Доминиканскую Республику (соединение — в Santo Domingo); города на Ямайке и Тортоле не названы, стоят ближайшие крупные. Каймановы острова есть только в анонсах 2010 года, в сообщениях о запуске и в описании 2022 года их нет — точка не включена. При строительстве использован и ранее существовавший кабель (Xtera)."
+  },
+  {
+   "id": "cbus",
+   "name": "Caribbean-Bermuda U.S. (CBUS)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 1600,
+   "owners": [
+    "Liberty Networks"
+   ],
+   "landings": [
+    {
+     "key": "bermuda",
+     "place": "Hamilton",
+     "country": "BM",
+     "lat": 32.29,
+     "lon": -64.78
+    },
+    {
+     "key": "tortola",
+     "place": "Road Town",
+     "country": "VG",
+     "lat": 18.43,
+     "lon": -64.62
+    }
+   ],
+   "chains": [
+    [
+     "bermuda",
+     "tortola"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://royalgazette.com/?p=362383",
+    "https://www.lightwaveonline.com/fttx/article/16661546/limes-eastwest-cable-enters-service",
+    "https://libertynetworks.com/news-and-events/connecting-nations-empowering-communities"
+   ],
+   "note": "Соединяет Бермуды и Тортолу; на Нью-Джерси идёт отдельный кабель Gemini Bermuda. Места выхода на обоих островах не названы, стоят главные города. Длина — «около 1000 миль» (июль 2009, до запуска). Год не подтверждён: в июле 2009 ввод ожидался в III квартале 2009, сообщения о самом вводе нет. Royal Gazette 26.09.2023 относит кабель на BVI к 2009, но статья опирается на карту TeleGeography и как источник не взята — проверить вручную: https://www.royalgazette.com/?p=468573. Проект Cable & Wireless с партнёрами (не названы); Liberty Networks (преемник) числит CBUS среди консорциумных систем на II квартал 2025."
+  },
+  {
+   "id": "guantanamo-dania-beach",
+   "name": "Guantanamo Bay–Dania Beach Cable",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 1530,
+   "owners": [
+    "U.S. Defense Information Systems Agency (DISA)"
+   ],
+   "landings": [
+    {
+     "key": "dania_beach",
+     "place": "Dania Beach",
+     "country": "US",
+     "lat": 26.05,
+     "lon": -80.14
+    },
+    {
+     "key": "guantanamo",
+     "place": "Naval Station Guantanamo Bay",
+     "country": "CU",
+     "lat": 19.92,
+     "lon": -75.14
+    }
+   ],
+   "chains": [
+    [
+     "dania_beach",
+     "guantanamo"
+    ]
+   ],
+   "sources": [
+    "https://www.federalregister.gov/documents/full_text/text/2017/12/22/2017-27584.txt",
+    "https://www.govinfo.gov/content/pkg/FR-2015-03-12/html/2015-05638.htm",
+    "https://www.dvidshub.net/news/186633/uct-1-unit-choice-gtmo-cable-landing",
+    "https://www.heraldnet.com/news/fiber-optic-cable-to-guantanamo-to-go-live-early-next-year/"
+   ],
+   "note": "Военная система, коммерческой ёмкости нет. Работа подтверждена косвенно: DISA в декабре 2017 пишет о фазе 1 как о выполненной и соединившей узлы сети в Гуантанамо и Майами. Год не подтверждён: берег в Гуантанамо закончен в ноябре 2015, запуск планировался на февраль 2016. По выдаче поиска страница NAVFAC говорит о вводе в марте 2016, но она отвечает 403 — открыть вручную: https://www.navfac.navy.mil/Home/News-Detail/Article/3004533/. Длина — около 950 миль (плановая, 2015). Второй кабель GTMO — Пуэрто-Рико (GTMO-PR) — отдельная система."
+  },
+  {
+   "id": "gulf-of-mexico-fiber",
+   "name": "Gulf of Mexico Fiber Optic Network",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 1200,
+   "owners": [
+    "Tampnet"
+   ],
+   "landings": [
+    {
+     "key": "freeport",
+     "place": "Freeport",
+     "country": "US",
+     "lat": 28.95,
+     "lon": -95.36
+    },
+    {
+     "key": "pascagoula",
+     "place": "Pascagoula",
+     "country": "US",
+     "lat": 30.37,
+     "lon": -88.56
+    }
+   ],
+   "chains": [
+    [
+     "freeport",
+     "pascagoula"
+    ]
+   ],
+   "sources": [
+    "https://oceannews.com/news/subsea-cable/tampnet-to-provide-fiber-based-4g-lte-services-in-the-gulf-of-mexico/",
+    "https://www.lightwaveonline.com/business/mergers-acquisitions/article/14201145/tampnet-buys-gulf-of-mexico-fiber-network-from-bp",
+    "https://worldoil.com/news/2025/10/23/tampnet-to-deliver-digital-connectivity-for-llog-s-salamanca-deepwater-project-in-u-s-gulf",
+    "https://docs.fcc.gov/public/attachments/FCC-24-119A1.txt"
+   ],
+   "note": "Построен BP, куплен Tampnet (сделка закрыта 30.03.2021). Обслуживает нефтегазовые платформы, ответвления к ним в море не показаны. Длина 1200 км — исходная система (по Lightwave, с наземной частью); в октябре 2025 вся сеть Tampnet в заливе — более 1700 км. Год ввода не подтверждён. Лицензия FCC SCL-LIC-20061115-00010 есть в списке действующих (ноябрь 2024). Вручную: https://fcc.report/IBFS/SCL-ASG-20200805-00035/2651320.pdf (403)."
+  },
+  {
+   "id": "cjfs",
+   "name": "Cayman-Jamaica Fiber System (CJFS)",
+   "status": "active",
+   "rfs_year": 1997,
+   "length_km": 870,
+   "owners": [
+    "Liberty Networks"
+   ],
+   "landings": [
+    {
+     "key": "jamaica",
+     "place": "Kingston",
+     "country": "JM",
+     "lat": 18.0,
+     "lon": -76.79
+    },
+    {
+     "key": "cayman_brac",
+     "place": "Tibbetts Turn",
+     "country": "KY",
+     "lat": 19.73,
+     "lon": -79.78
+    },
+    {
+     "key": "george_town",
+     "place": "George Town",
+     "country": "KY",
+     "lat": 19.29,
+     "lon": -81.37
+    }
+   ],
+   "chains": [
+    [
+     "jamaica",
+     "cayman_brac",
+     "george_town"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://cnslibrary.com/wp-content/uploads/CIG-Submarine-Cable-OBC-completed-Oct-2022-released-to-public-March-2024.pdf",
+    "https://www.radiocayman.gov.ky/news/c3-pure-fibre-ehnances-network-diversity",
+    "https://dredgewire.com/cable-relocation-signals-start-of-marriott-beach-restoration-works/",
+    "https://libertynetworks.com/news-and-events/connecting-nations-empowering-communities"
+   ],
+   "note": "Порядок точек, год и длина — по обоснованию правительства Каймановых островов (октябрь 2022): Ямайка — Cayman Brac (около 340 км) — Grand Cayman; владелец назван C&W Networks (сейчас Liberty Networks). Сумма участков в том же документе с 870 км не сходится (для межостровного указано 48 км — похоже на ошибку), взята общая длина. George Town назван государственным радио; признак работы — перенос берегового участка у Marriott на Seven Mile Beach весной 2026. Город на Cayman Brac не назван. На Ямайке в выдаче поиска назван Bull Bay (статья Capacity), сама статья не открылась — стоит Kingston."
+  },
+  {
+   "id": "fibra-optica-al-pacifico",
+   "name": "Fibra Óptica al Pacífico",
+   "status": "active",
+   "rfs_year": 2020,
+   "length_km": 1180,
+   "owners": [
+    "Entel Bolivia"
+   ],
+   "landings": [
+    {
+     "key": "ilo",
+     "place": "Ilo",
+     "country": "PE",
+     "lat": -17.63,
+     "lon": -71.34
+    },
+    {
+     "key": "lurin",
+     "place": "Punta Hermosa",
+     "country": "PE",
+     "lat": -12.33,
+     "lon": -76.82
+    }
+   ],
+   "chains": [
+    [
+     "ilo",
+     "lurin"
+    ]
+   ],
+   "sources": [
+    "https://dplnews.com/?p=68506",
+    "https://eju.tv/?p=4115057",
+    "https://dplnews.com/?p=40963",
+    "https://dplnews.com/?p=19426"
+   ],
+   "note": "Выход боливийской Entel к Тихому океану: морской участок Ilo — Lurín целиком вдоль Перу, далее наземное кольцо Ilo — Desaguadero (1020 км, не показано). Открыт 04.09.2020. Длина — только морская часть; в более ранних статьях 1000 и 1200 км. Lurín в GeoNames проекта не нашёлся — стоит Punta Hermosa, как у SAm-1, SAC и Mistral. Подтверждения работы после 2020 из открытых страниц нет (DCD отвечает 403)."
+  },
+  {
+   "id": "fibralink",
+   "name": "Fibralink",
+   "status": "active",
+   "rfs_year": 2006,
+   "length_km": null,
+   "owners": [
+    "Liberty Networks"
+   ],
+   "landings": [
+    {
+     "key": "puerto_plata",
+     "place": "Puerto Plata",
+     "country": "DO",
+     "lat": 19.79,
+     "lon": -70.69
+    },
+    {
+     "key": "kingston",
+     "place": "Kingston",
+     "country": "JM",
+     "lat": 18.0,
+     "lon": -76.79
+    },
+    {
+     "key": "ocho_rios",
+     "place": "Ocho Rios",
+     "country": "JM",
+     "lat": 18.41,
+     "lon": -77.1
+    },
+    {
+     "key": "montego_bay",
+     "place": "Montego Bay",
+     "country": "JM",
+     "lat": 18.47,
+     "lon": -77.92
+    }
+   ],
+   "chains": [
+    [
+     "puerto_plata",
+     "ocho_rios",
+     "montego_bay"
+    ],
+    [
+     "puerto_plata",
+     "kingston"
+    ]
+   ],
+   "sources": [
+    "https://www.lightwaveonline.com/network-design/article/16670375/alcatel-columbus-communications-inaugurate-jamaicas-fibralink-submarine-network",
+    "https://libertynetworks.com/news-and-events/connecting-nations-empowering-communities",
+    "https://old.jamaica-gleaner.com/gleaner/20060818/business/business8.html"
+   ],
+   "note": "Все четыре города названы в сообщении об открытии (апрель 2006). Порядок точек — условный: статья говорит о «фестонных и наземных» связях Kingston — Ocho Rios — Montego Bay, не разделяя их. В выдаче поиска экологическая оценка NEPA называет выходы Bull Bay (восточнее Kingston), Tower Isle (у Ocho Rios) и Great River (у Montego Bay); файл не открылся (ошибка сертификата сайта nepa.gov.jm) — проверить вручную: https://www.nepa.gov.jm/sites/default/files/2019-12/FibraLink%20EIA%20f%20%281%29.pdf. Длина не найдена. Построен FibraLink Jamaica / Columbus Communications; Liberty Networks числит систему среди консорциумных (II квартал 2025)."
+  },
+  {
+   "id": "bics",
+   "name": "Bahamas Internet Cable System (BICS)",
+   "status": "active",
+   "rfs_year": 2001,
+   "length_km": null,
+   "owners": [
+    "Caribbean Crossings"
+   ],
+   "landings": [
+    {
+     "key": "boca_raton",
+     "place": "Boca Raton",
+     "country": "US",
+     "lat": 26.36,
+     "lon": -80.08
+    },
+    {
+     "key": "freeport",
+     "place": "Freeport",
+     "country": "BS",
+     "lat": 26.53,
+     "lon": -78.7
+    }
+   ],
+   "chains": [
+    [
+     "boca_raton",
+     "freeport"
+    ]
+   ],
+   "sources": [
+    "https://docs.fcc.gov/public/attachments/DA-26-661A1.txt"
+   ],
+   "note": "Коммерческая работа с 01.08.2001. Два сегмента между теми же городами: Boca Raton — Freeport Hub и Boca Raton — Freeport Harbour (Hawksbill, Grand Bahama), на карте одна линия. Caribbean Crossings — дочерняя компания Cable Bahamas. Лицензия FCC истекала 31.07.2026, заявка на новую на 25 лет подана в марте 2026; решение по ней не найдено. Межостровные участки на Багамах в документе FCC не описаны и не включены. Длина в первоисточниках не найдена."
+  },
+  {
+   "id": "gcn",
+   "name": "Global Caribbean Network (GCN)",
+   "status": "active",
+   "rfs_year": 2006,
+   "length_km": null,
+   "owners": [
+    "Global Caribbean Network"
+   ],
+   "landings": [
+    {
+     "key": "baie_mahault",
+     "place": "Baie-Mahault",
+     "country": "GP",
+     "lat": 16.27,
+     "lon": -61.59
+    },
+    {
+     "key": "baillif",
+     "place": "Baillif",
+     "country": "GP",
+     "lat": 16.02,
+     "lon": -61.75
+    },
+    {
+     "key": "saint_martin",
+     "place": "Marigot",
+     "country": "MF",
+     "lat": 18.07,
+     "lon": -63.08
+    },
+    {
+     "key": "saint_barthelemy",
+     "place": "Gustavia",
+     "country": "BL",
+     "lat": 17.9,
+     "lon": -62.85
+    },
+    {
+     "key": "frederiksted",
+     "place": "Frederiksted",
+     "country": "VI",
+     "lat": 17.71,
+     "lon": -64.88
+    },
+    {
+     "key": "san_juan",
+     "place": "San Juan",
+     "country": "PR",
+     "lat": 18.47,
+     "lon": -66.11
+    }
+   ],
+   "chains": [
+    [
+     "baie_mahault",
+     "baillif",
+     "saint_martin",
+     "san_juan"
+    ],
+    [
+     "saint_martin",
+     "saint_barthelemy"
+    ],
+    [
+     "saint_martin",
+     "frederiksted",
+     "san_juan"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://docs.fcc.gov/public/attachments/DA-05-2443A1.pdf",
+    "https://www.lightwaveonline.com/home/article/16673218/global-crossing-boosts-caribbean-presence",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/18640-ekinops-upgrades-submarine-cable-in-guadeloupe-region-for-gcn.html",
+    "https://en.arcep.fr/uploads/tx_gspublication/consult-serv-cap-st-martin-st-barth-030311.pdf",
+    "https://lightwaveonline.com/home/article/16674456/alcatel-awarded-submarine-and-terrestrial-optical-network-project-in-guadeloupe"
+   ],
+   "note": "Точки и участки — по лицензии FCC 2005 года; на Saint-Martin и Saint-Barthélemy назван только остров, стоят Marigot и Gustavia. Порядок Baie-Mahault — Baillif — Saint-Martin в лицензии прямо не указан. Год: коммерческие услуги первой фазы с октября 2006 (Lightwave); ARCEP пишет «введён в 2007». Концессия региона Гваделупа, построена группой Loret. Длина: около 800 км по контракту 2004 года (до добавления St. Croix), 890 км в выдаче поиска (страница 403) — оставлено null. Работа: модернизация Ekinops, июнь 2025. Пересекается с Southern Caribbean Fiber, который уже есть в каталоге (общие Baillif и Frederiksted): по ARCEP, GCN — часть системы GCN-MCN-SCF."
+  },
+  {
+   "id": "sait",
+   "name": "San Andrés Isla — Tolú (SAIT)",
+   "status": "active",
+   "rfs_year": 2010,
+   "length_km": 824,
+   "owners": [
+    "Energía Integral Andina"
+   ],
+   "landings": [
+    {
+     "key": "tolu",
+     "place": "Santiago de Tolú",
+     "country": "CO",
+     "lat": 9.52,
+     "lon": -75.58
+    },
+    {
+     "key": "san_andres",
+     "place": "San Andrés",
+     "country": "CO",
+     "lat": 12.58,
+     "lon": -81.7
+    }
+   ],
+   "chains": [
+    [
+     "tolu",
+     "san_andres"
+    ]
+   ],
+   "sources": [
+    "https://www.mintic.gov.co/portal/715/w3-article-125122.html",
+    "https://www.mintic.gov.co/portal/715/w3-article-1023.html",
+    "https://www.mintic.gov.co/portal/715/articles-125154_recurso_1.pdf",
+    "https://radionacional.co/actualidad/mintic-denuncio-operador-de-cable-submarino-ante-la-superintendencia",
+    "https://www.portafolio.co/innovacion/cables-submarinos-este-es-el-panorama-en-colombia-579498"
+   ],
+   "note": "Оператор — Energía Integral Andina по контракту 331 от 2009 года с фондом министерства ИКТ; кому принадлежит кабель, источники прямо не говорят. Работает с декабря 2010. Важно: срок эксплуатации по контракту — до декабря 2025, что было дальше, не нашлось; последнее подтверждение работы — страница MinTIC от 23.10.2023. Длина 824 км — по MinTIC (в других местах 800 и 826)."
+  },
+  {
+   "id": "kkfl",
+   "name": "Kodiak Kenai Fiber Link (KKFL)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 900,
+   "owners": [
+    "GCI"
+   ],
+   "landings": [
+    {
+     "key": "anchorage",
+     "place": "Anchorage",
+     "country": "US",
+     "lat": 61.22,
+     "lon": -149.9
+    },
+    {
+     "key": "kenai",
+     "place": "Kenai",
+     "country": "US",
+     "lat": 60.55,
+     "lon": -151.26
+    },
+    {
+     "key": "homer",
+     "place": "Homer",
+     "country": "US",
+     "lat": 59.64,
+     "lon": -151.55
+    },
+    {
+     "key": "kodiak",
+     "place": "Kodiak",
+     "country": "US",
+     "lat": 57.79,
+     "lon": -152.41
+    },
+    {
+     "key": "narrow_cape",
+     "place": "Narrow Cape",
+     "country": "US",
+     "lat": 57.43,
+     "lon": -152.34,
+     "approximate": true
+    },
+    {
+     "key": "seward",
+     "place": "Seward",
+     "country": "US",
+     "lat": 60.1,
+     "lon": -149.44
+    }
+   ],
+   "chains": [
+    [
+     "anchorage",
+     "kenai",
+     "homer",
+     "kodiak"
+    ],
+    [
+     "narrow_cape",
+     "seward"
+    ]
+   ],
+   "sources": [
+    "https://www.lightwaveonline.com/network-design/article/16670301/alcatel-and-kodiak-kenai-cable-co-install-submarine-network-in-alaska",
+    "https://subtelforum.com/65kodiak-kenai-cable-company-deploys-infinera-for-alaskan-subsea-network-upgrade/",
+    "https://sec.gov/Archives/edgar/data/808461/000080846107000058/gci10kform123106.htm",
+    "https://docs.fcc.gov/public/attachments/DA-26-632A1.txt",
+    "https://docs.fcc.gov/public/attachments/DA-26-296A1.txt"
+   ],
+   "note": "Построен Kodiak Kenai Cable Company (Old Harbor Native Corporation), сейчас лицензиат — дочерняя компания GCI (FCC, 2026). Год не поставлен из-за расхождения: GCI приняла часть ёмкости в декабре 2006 (отчёт 10-K за 2006), а заявка в FCC, судя по выдаче поиска, называет коммерческий запуск в январе 2007 — открыть вручную: https://fcc.report/IBFS/SCL-T-C-20160906-00016/1148300 (403). Длина — «более 900 км». Kodiak (Mill Bay) и Narrow Cape соединены по острову, на карте два отдельных участка; их разбиение — по описанию GCI в выдаче поиска (страница 404). Narrow Cape — космодром, посёлка нет."
+  },
+  {
+   "id": "airraq",
+   "name": "Airraq",
+   "status": "active",
+   "rfs_year": 2025,
+   "length_km": 536,
+   "owners": [
+    "GCI",
+    "Bethel Native Corporation"
+   ],
+   "landings": [
+    {
+     "key": "dillingham",
+     "place": "Dillingham",
+     "country": "US",
+     "lat": 59.04,
+     "lon": -158.46
+    },
+    {
+     "key": "platinum",
+     "place": "Platinum",
+     "country": "US",
+     "lat": 59.01,
+     "lon": -161.82,
+     "approximate": true
+    },
+    {
+     "key": "eek",
+     "place": "Eek",
+     "country": "US",
+     "lat": 60.22,
+     "lon": -162.02,
+     "approximate": true
+    }
+   ],
+   "chains": [
+    [
+     "dillingham",
+     "platinum",
+     "eek"
+    ]
+   ],
+   "sources": [
+    "https://docs.fcc.gov/public/attachments/DA-24-349A1.txt",
+    "https://www.kyuk.org/economy/2025-05-13/high-speed-fiber-internet-arrives-in-bethel",
+    "https://www.akbizmag.com/industry/telecom-tech/gci-declares-airraq-network-phase-one-complete/",
+    "https://alaskapublic.org/2024/11/14/underwater-internet-fiber-cables-bring-bethel-a-step-closer-to-faster-cheaper-internet"
+   ],
+   "note": "Лицензиат и владелец морской части — Unicom, дочерняя компания GCI; Bethel Native Corporation — партнёр проекта. Показана только морская часть: Dillingham — Platinum (381 км) и Platinum — Eek (155 км), длина — сумма участков по лицензии. Дальше к Bethel — наземная сеть. Услуга в Bethel с мая 2025, фаза 1 закончена (февраль 2026); вся сеть с наземной частью — 840 миль."
+  },
+  {
+   "id": "brazilian-festoon",
+   "name": "Brazilian Festoon",
+   "status": "active",
+   "rfs_year": 1996,
+   "length_km": 2552,
+   "owners": [
+    "Claro"
+   ],
+   "landings": [
+    {
+     "key": "rio",
+     "place": "Rio de Janeiro",
+     "country": "BR",
+     "lat": -22.91,
+     "lon": -43.18
+    },
+    {
+     "key": "vitoria",
+     "place": "Vitória",
+     "country": "BR",
+     "lat": -20.32,
+     "lon": -40.34
+    },
+    {
+     "key": "sao_mateus",
+     "place": "São Mateus",
+     "country": "BR",
+     "lat": -18.72,
+     "lon": -39.86
+    },
+    {
+     "key": "porto_seguro",
+     "place": "Porto Seguro",
+     "country": "BR",
+     "lat": -16.45,
+     "lon": -39.06
+    },
+    {
+     "key": "salvador",
+     "place": "Salvador",
+     "country": "BR",
+     "lat": -12.98,
+     "lon": -38.49
+    },
+    {
+     "key": "aracaju",
+     "place": "Aracaju",
+     "country": "BR",
+     "lat": -10.91,
+     "lon": -37.07
+    },
+    {
+     "key": "maceio",
+     "place": "Maceió",
+     "country": "BR",
+     "lat": -9.67,
+     "lon": -35.74
+    },
+    {
+     "key": "recife",
+     "place": "Recife",
+     "country": "BR",
+     "lat": -8.05,
+     "lon": -34.88
+    },
+    {
+     "key": "joao_pessoa",
+     "place": "João Pessoa",
+     "country": "BR",
+     "lat": -7.12,
+     "lon": -34.86
+    },
+    {
+     "key": "natal",
+     "place": "Natal",
+     "country": "BR",
+     "lat": -5.8,
+     "lon": -35.21
+    }
+   ],
+   "chains": [
+    [
+     "rio",
+     "vitoria",
+     "sao_mateus"
+    ],
+    [
+     "porto_seguro",
+     "salvador",
+     "aracaju",
+     "maceio",
+     "recife",
+     "joao_pessoa",
+     "natal"
+    ]
+   ],
+   "sources": [
+    "https://teletime.com.br/24/10/2024/blue-marine-telecom-renova-contrato-de-sistema-submarino-da-claro/",
+    "https://fortaleza.forum.ix.br/files/apresentacao/arquivo/2108/Forum%20Fortaleza%20NicBR%20Jun2025.pdf",
+    "https://canaltech.com.br/produtos/quais-sao-os-cabos-submarinos-que-entram-e-saem-do-brasil-209075/",
+    "https://www.lightwaveonline.com/business/market-research/article/16661817/brazils-fiber-optic-networks-form-base-for-global-communications"
+   ],
+   "note": "Работает: в октябре 2024 Claro продлила договор на обслуживание кабеля до 2029 года; NIC.br числит его среди систем Бразилии в июне 2025. «2021» в таблице NIC.br — расчётный конец срока службы (год ввода + 25), а не вывод из эксплуатации. Построен Embratel (сейчас Claro). Два морских участка, между São Mateus и Porto Seguro — суша (план 1995 года). Показаны только названные города, промежуточных выходов больше. В договоре 2024 года концы названы как Santos — Natal; Santos другими источниками не подтверждён и не включён."
+  },
+  {
+   "id": "au-southeast",
+   "name": "Alaska United Southeast (AU-SE)",
+   "status": "active",
+   "rfs_year": 2008,
+   "length_km": null,
+   "owners": [
+    "GCI"
+   ],
+   "landings": [
+    {
+     "key": "ketchikan",
+     "place": "Ketchikan",
+     "country": "US",
+     "lat": 55.34,
+     "lon": -131.65
+    },
+    {
+     "key": "wrangell",
+     "place": "Wrangell",
+     "country": "US",
+     "lat": 56.47,
+     "lon": -132.38
+    },
+    {
+     "key": "petersburg",
+     "place": "Petersburg",
+     "country": "US",
+     "lat": 56.81,
+     "lon": -132.96
+    },
+    {
+     "key": "juneau",
+     "place": "Juneau",
+     "country": "US",
+     "lat": 58.3,
+     "lon": -134.42
+    },
+    {
+     "key": "angoon",
+     "place": "Angoon",
+     "country": "US",
+     "lat": 57.5,
+     "lon": -134.58,
+     "approximate": true
+    },
+    {
+     "key": "sitka",
+     "place": "Sitka",
+     "country": "US",
+     "lat": 57.05,
+     "lon": -135.33
+    }
+   ],
+   "chains": [
+    [
+     "ketchikan",
+     "wrangell",
+     "petersburg",
+     "juneau",
+     "angoon",
+     "sitka"
+    ]
+   ],
+   "sources": [
+    "https://www.sec.gov/Archives/edgar/data/75679/000080846113000012/incform10k123112.htm",
+    "https://d1io3yog0oux5.cloudfront.net/_8513bed221ad9cc17da97bdd74d304fe/libertybroadband/news/2008-07-17_Subsea_Work_Begins_on_Fiber_Optic_Cable_Network_234.pdf",
+    "https://docs.fcc.gov/public/attachments/DA-26-632A1.txt",
+    "https://www.lightwaveonline.com/optical-tech/article/16672134/gci-to-build-30-million-southeast-alaska-optical-network"
+   ],
+   "note": "Другое имя — SEAFAST. Порядок точек — по релизу GCI (17.07.2008): по Inside Passage от Ketchikan до Juneau, затем на юг к Angoon и на запад к Sitka. Год — отчёт GCI 10-K за 2012. Длина не поставлена: до постройки GCI называла 750, 754 и 802 мили (1207–1291 км), итоговой цифры нет. Подключён к Alaska United West и East."
+  },
+  {
+   "id": "gondwana-2",
+   "name": "Gondwana-2 / Picot-2",
+   "status": "active",
+   "rfs_year": 2022,
+   "length_km": 1775,
+   "owners": [
+    "OPT-NC"
+   ],
+   "landings": [
+    {
+     "key": "suva",
+     "place": "Suva",
+     "country": "FJ",
+     "lat": -18.14,
+     "lon": 178.43
+    },
+    {
+     "key": "noumea",
+     "place": "Nouméa",
+     "country": "NC",
+     "lat": -22.27,
+     "lon": 166.45
+    },
+    {
+     "key": "montdore",
+     "place": "Mont-Dore",
+     "country": "NC",
+     "lat": -22.26,
+     "lon": 166.57
+    },
+    {
+     "key": "yate",
+     "place": "Yaté",
+     "country": "NC",
+     "lat": -22.15,
+     "lon": 166.93,
+     "approximate": true
+    },
+    {
+     "key": "tadine",
+     "place": "Tadine",
+     "country": "NC",
+     "lat": -21.55,
+     "lon": 167.88
+    },
+    {
+     "key": "we",
+     "place": "Wé",
+     "country": "NC",
+     "lat": -20.92,
+     "lon": 167.27
+    }
+   ],
+   "chains": [
+    [
+     "noumea",
+     "suva"
+    ],
+    [
+     "noumea",
+     "montdore",
+     "yate",
+     "tadine",
+     "we"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://office.opt.nc/fr/media/fichier/mise-en-service-des-cables-sous-marins-gondwana-2-et-picot-2",
+    "https://office.opt.nc/fr/media/fichier/installation-du-second-cable-sous-marin-gondwana-2-et-picot-2-en-nouvelle-caledonie",
+    "https://office.opt.nc/fr/media/fichier/securisation-internationale-et-domestique-un-second-cable-sous-marin-pour-securiser",
+    "https://outremers360.com/bassin-pacifique-appli/nouvelle-caledonie-lopt-detaille-le-programme-de-pose-des-nouveaux-cables-sous-marins-gondwana-2-et-picot-2"
+   ],
+   "note": "Две системы одного проекта: международная Gondwana-2 (Нувиль, Нумеа — Сува) и внутренняя Picot-2 (Уэмо, Нумеа — Мон-Дор — Яте — Маре — Лифу). Введены 25.08.2022. Нувиль и Уэмо — районы Нумеа, сведены в одну точку. Для Маре и Лифу источник называет только острова: Tadine и Wé — их главные посёлки. Высадка в Куто (остров Пен) на 25.08.2022 не была завершена, завершение не подтверждено — точки нет. Длина 1775 км — изготовлено кабеля на весь проект; на участок Нумеа — Фиджи OPT-NC указывала 1515 км (план укладки, март 2022)."
+  },
+  {
+   "id": "chuuk-pohnpei",
+   "name": "Chuuk–Pohnpei Cable",
+   "status": "active",
+   "rfs_year": 2019,
+   "length_km": 781,
+   "owners": [
+    "FSM Telecommunications Cable Corporation"
+   ],
+   "landings": [
+    {
+     "key": "weno",
+     "place": "Weno",
+     "country": "FM",
+     "lat": 7.45,
+     "lon": 151.84
+    },
+    {
+     "key": "kolonia",
+     "place": "Kolonia",
+     "country": "FM",
+     "lat": 6.96,
+     "lon": 158.21
+    }
+   ],
+   "chains": [
+    [
+     "weno",
+     "kolonia"
+    ]
+   ],
+   "sources": [
+    "https://documents1.worldbank.org/curated/en/458171506543706838/pdf/SFG3660-EA-P130592-Box405301B-PUBLIC-Disclosed-9-27-2017.pdf",
+    "https://dofa.gov.fm/news/press-release-for-chuuk-fiber-optic-inauguration-ceremony-may-7-2019/",
+    "https://pacificislandtimes.com/post/2019/05/10/chuuk-s-fiber-optic-cable-now-up-and-running",
+    "https://www.fsmcable.com/"
+   ],
+   "note": "Открыт 07.05.2019 в Вено. Длина 781 км — плановая, по документу Всемирного банка 2017 года; фактическая не найдена. На Понпеи кабель выходит у Колонии, рядом с HANTRU1."
+  },
+  {
+   "id": "natitua-sud",
+   "name": "Natitua Sud",
+   "status": "active",
+   "rfs_year": 2023,
+   "length_km": 800,
+   "owners": [
+    "Office des postes et télécommunications (OPT)"
+   ],
+   "landings": [
+    {
+     "key": "toahotu",
+     "place": "Toahotu",
+     "country": "PF",
+     "lat": -17.75,
+     "lon": -149.31,
+     "approximate": true
+    },
+    {
+     "key": "mataura",
+     "place": "Mataura",
+     "country": "PF",
+     "lat": -23.35,
+     "lon": -149.49
+    },
+    {
+     "key": "moerai",
+     "place": "Moerai",
+     "country": "PF",
+     "lat": -22.45,
+     "lon": -151.34
+    }
+   ],
+   "chains": [
+    [
+     "toahotu",
+     "mataura"
+    ],
+    [
+     "toahotu",
+     "moerai"
+    ]
+   ],
+   "sources": [
+    "https://groupe.opt.pf/wp-content/uploads/2026/03/RA2023.pdf",
+    "https://www.tahiti-infos.com/Natitua-Sud-connecte-aux-Australes_a217299.html",
+    "https://la1ere.franceinfo.fr/polynesie/tahiti/polynesie-francaise/cable-natitua-sud-le-navire-cablier-est-arrive-la-pose-commence-des-lundi-1385410.html",
+    "https://www.service-public.pf/dgen/natitua-sud-projet-de-realisation-dun-cable-sous-marin-reliant-tahiti-a-tubuai-et-rurutu/",
+    "https://groupe.opt.pf/communique-de-presse-natitua-sud.html",
+    "https://subtelforum.com/natitua-sud-cable-lands-in-toahotu-bay/"
+   ],
+   "note": "Введён в эксплуатацию 04.07.2023 (годовой отчёт OPT за 2023 год). Магистраль Таити — Тубуаи, на Руруту — ответвление; точка ответвления в море не опубликована, поэтому ветвь показана от Тоахоту. Длина: 800 км по прессе 2023 года, 820 км (765 + 55) по проекту 2020 года."
+  },
+  {
+   "id": "okinawa-remote-islands",
+   "name": "Okinawa Remote Islands Cable",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 1700,
+   "owners": [
+    "Okinawa Prefecture"
+   ],
+   "landings": [
+    {
+     "key": "naha",
+     "place": "Naha",
+     "country": "JP",
+     "lat": 26.21,
+     "lon": 127.68
+    },
+    {
+     "key": "tarama",
+     "place": "Tarama",
+     "country": "JP",
+     "lat": 24.67,
+     "lon": 124.7
+    },
+    {
+     "key": "yonaguni",
+     "place": "Yonaguni",
+     "country": "JP",
+     "lat": 24.47,
+     "lon": 123.0,
+     "approximate": true
+    },
+    {
+     "key": "hateruma",
+     "place": "Hateruma",
+     "country": "JP",
+     "lat": 24.06,
+     "lon": 123.79,
+     "approximate": true
+    },
+    {
+     "key": "aguni",
+     "place": "Aguni",
+     "country": "JP",
+     "lat": 26.58,
+     "lon": 127.23,
+     "approximate": true
+    },
+    {
+     "key": "kumejima",
+     "place": "Kumejima",
+     "country": "JP",
+     "lat": 26.34,
+     "lon": 126.8
+    },
+    {
+     "key": "minamidaito",
+     "place": "Minamidaito",
+     "country": "JP",
+     "lat": 25.83,
+     "lon": 131.23
+    },
+    {
+     "key": "kitadaito",
+     "place": "Kitadaito",
+     "country": "JP",
+     "lat": 25.95,
+     "lon": 131.3,
+     "approximate": true
+    }
+   ],
+   "chains": [
+    [
+     "naha",
+     "tarama",
+     "yonaguni",
+     "hateruma"
+    ],
+    [
+     "naha",
+     "aguni",
+     "kumejima"
+    ],
+    [
+     "naha",
+     "minamidaito",
+     "kitadaito",
+     "naha"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.soumu.go.jp/main_content/001070023.pdf",
+    "https://www.pref.okinawa.lg.jp/_res/projects/default_project/_page_/001/023/433/50-36.pdf",
+    "https://ryukyushimpo.jp/news/entry-253754.html",
+    "https://ryukyushimpo.jp/news/entry-424906.html",
+    "https://ryukyushimpo.jp/news/entry-1616048.html"
+   ],
+   "note": "Сеть префектуры Окинава, построенная четырьмя проектами; эксплуатируют её операторы по договорам IRU. Участки: Окинава — Минамидайто (2009–2011 финансовые годы), Сакисима и Кумэдзима (открыт 10.01.2017), Окинава — Китадайто (открыт 14.11.2022), Минамидайто — Китадайто (2022–2025 финансовые годы; дата пуска не найдена). Общего года пуска нет. Длина — «около 1700 км» на все четыре проекта. Точки на главном острове источники не называют — условно Наха. Порядок островов взят с карты префектуры. Короткое кольцо к островам Дзамами и Токасики не показано."
+  },
+  {
+   "id": "ogasawara",
+   "name": "Ogasawara Cable",
+   "status": "active",
+   "rfs_year": 2011,
+   "length_km": 800,
+   "owners": [
+    "Tokyo Metropolitan Government"
+   ],
+   "landings": [
+    {
+     "key": "hachijo",
+     "place": "Hachijō",
+     "country": "JP",
+     "lat": 33.1,
+     "lon": 139.78
+    },
+    {
+     "key": "chichijima",
+     "place": "Ogasawara",
+     "country": "JP",
+     "lat": 27.1,
+     "lon": 142.2
+    },
+    {
+     "key": "hahajima",
+     "place": "Hahajima",
+     "country": "JP",
+     "lat": 26.64,
+     "lon": 142.16,
+     "approximate": true
+    }
+   ],
+   "chains": [
+    [
+     "hachijo",
+     "chichijima",
+     "hahajima"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://weekly.ascii.jp/elem/000/004/085/4085583/",
+    "https://ascii.jp/elem/000/004/090/4090988/",
+    "https://www.soumu.go.jp/main_content/000309470.pdf",
+    "https://ascii.jp/elem/000/004/101/4101869/"
+   ],
+   "note": "Хатидзёдзима — Титидзима — Хахадзима. Кабель готов в марте 2011 года, услуги — с июля 2011. Источники называют только острова, посёлки высадки не указаны. Длина — «около 800 км»."
+  },
+  {
+   "id": "okinawa-miyazaki",
+   "name": "Okinawa–Miyazaki Cable (KDDI)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": null,
+   "owners": [
+    "KDDI"
+   ],
+   "landings": [
+    {
+     "key": "miyazaki",
+     "place": "Miyazaki",
+     "country": "JP",
+     "lat": 31.92,
+     "lon": 131.42
+    },
+    {
+     "key": "yaese",
+     "place": "Yaese",
+     "country": "JP",
+     "lat": 26.13,
+     "lon": 127.74
+    }
+   ],
+   "chains": [
+    [
+     "miyazaki",
+     "yaese"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://ryukyushimpo.jp/news/entry-877496.html",
+    "https://weekly.ascii.jp/elem/000/001/998/1998131/",
+    "https://news.mynavi.jp/article/20191223-kddi/",
+    "https://ascii.jp/elem/000/004/007/4007822/",
+    "https://weekly.ascii.jp/elem/000/001/821/1821585/2/"
+   ],
+   "note": "Восточный маршрут KDDI: Яэсэ (Гусиками, Окинава) — Миядзаки; город в Миядзаки источники не уточняют. Собственного названия системы на открытых страницах нет. KDDI проложила по тихоокеанской стороне два кабеля от Гусиками — в 1997 и 1999 годах, к префектурам Миядзаки и Миэ; какой из них в каком году, источники не говорят, поэтому года нет. В 2020 году описан как действующий, более свежего подтверждения нет. Длина не найдена."
+  },
+  {
+   "id": "fnal-rnal",
+   "name": "FLAG North Asian Loop / REACH North Asia Loop",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 10000,
+   "owners": [
+    "FLAG",
+    "Reach"
+   ],
+   "landings": [
+    {
+     "key": "tongfuk",
+     "place": "Tong Fuk",
+     "country": "HK",
+     "lat": 22.23,
+     "lon": 113.93,
+     "approximate": true
+    },
+    {
+     "key": "toucheng",
+     "place": "Toucheng",
+     "country": "TW",
+     "lat": 24.86,
+     "lon": 121.82,
+     "approximate": true
+    },
+    {
+     "key": "wada",
+     "place": "Wada",
+     "country": "JP",
+     "lat": 35.04,
+     "lon": 140.02
+    },
+    {
+     "key": "busan",
+     "place": "Busan",
+     "country": "KR",
+     "lat": 35.16,
+     "lon": 129.16
+    }
+   ],
+   "chains": [
+    [
+     "tongfuk",
+     "toucheng",
+     "wada",
+     "busan",
+     "tongfuk"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.ofca.gov.hk/en/industry_focus/infrastructures/submarine_cables/index.html",
+    "https://flagtel.com/network-in-the-spotlight-fnal/",
+    "https://flagtel.com/cable-landing-stations/",
+    "https://www.lightwaveonline.com/network-design/dwdm-roadm/article/16659313/flag-telecom-and-level-3-communications-enter-agreement-for-pan-asia-submarine-cable-system",
+    "https://lightwaveonline.com/business/market-research/article/16659679/flag-telecom-and-level-3-communications-announce-joint-agreement-with-korea-telecom",
+    "https://www.info.gov.hk/gia/general/200805/02/P200805020110.htm"
+   ],
+   "note": "Работает: есть в списке регулятора Гонконга OFCA (июль 2026), FLAG описывает петлю как действующую. Кольцо Гонконг — Тайвань — Япония — Корея из шести пар волокон: половина у FLAG, половина у Level 3, позже — Reach. Точно названы Пусан и Тоучэн. Тонфук (Гонконг) и Вада (Япония) выведены из сведений о станциях Reach и FLAG, прямо с этой системой не связаны. Год не подтверждён: участки планировали запускать в 2001 году. Длина — «более 10 000 км» по проекту. Нынешний состав владельцев половины Reach (PCCW, Telstra) открытой страницей не подтверждён."
+  },
+  {
+   "id": "n0r5ke-viking",
+   "name": "N0r5ke Viking",
+   "status": "active",
+   "rfs_year": 2022,
+   "length_km": 810,
+   "owners": [
+    "N0r5ke Viking I AS"
+   ],
+   "landings": [
+    {
+     "key": "bergen",
+     "place": "Bergen",
+     "country": "NO",
+     "lat": 60.39,
+     "lon": 5.32
+    },
+    {
+     "key": "trondheim",
+     "place": "Trondheim",
+     "country": "NO",
+     "lat": 63.43,
+     "lon": 10.39
+    }
+   ],
+   "chains": [
+    [
+     "bergen",
+     "trondheim"
+    ]
+   ],
+   "sources": [
+    "https://live.euronext.com/sites/default/files/company_press_releases/attachments_oslo/2023/01/18/580304_N0r5ke%20viking%20i%20as%20Q4%202022%20financial%20report%20copy.pdf",
+    "https://live.euronext.com/sites/default/files/company_press_releases/attachments_oslo/2025/05/30/648042_N0r5ke%20Viking%20I%20AS%20Annual%20Report%202024%20signed.pdf",
+    "https://live.euronext.com/sites/default/files/company_press_releases/attachments_oslo/2025/12/08/661499_N0r5ke%20Viking%20I%20AS%20Q3%202025%20report%20signed.pdf",
+    "https://live.euronext.com/sites/default/files/company_press_releases/attachments_oslo/2025/12/23/662821_N0r5ke%20Viking%20I%20AS%20-%20announcement.pdf",
+    "https://greenmountain.no/fiber-projects-in-norway/"
+   ],
+   "note": "Введён 15.12.2022, 192 волокна. Кабель заходит на берег и в промежуточных точках западного побережья, но открытые страницы называют только Берген и Тронхейм. Владелец — дочерняя компания N0r5ke Fibre. В декабре 2025 года объявлена реструктуризация долга, сеть продолжает работать."
+  },
+  {
+   "id": "tpkm3",
+   "name": "Taiwan Penghu Kinmen Matsu No.3 (TPKM3)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 510,
+   "owners": [
+    "Chunghwa Telecom"
+   ],
+   "landings": [
+    {
+     "key": "taoyuan",
+     "place": "Taoyuan",
+     "country": "TW",
+     "lat": 24.99,
+     "lon": 121.3
+    },
+    {
+     "key": "beigan",
+     "place": "Beigan",
+     "country": "TW",
+     "lat": 26.22,
+     "lon": 120.0,
+     "approximate": true
+    },
+    {
+     "key": "dongyin",
+     "place": "Dongyin",
+     "country": "TW",
+     "lat": 26.37,
+     "lon": 120.49,
+     "approximate": true
+    },
+    {
+     "key": "tainan",
+     "place": "Tainan",
+     "country": "TW",
+     "lat": 22.99,
+     "lon": 120.2
+    },
+    {
+     "key": "magong",
+     "place": "Magong",
+     "country": "TW",
+     "lat": 23.57,
+     "lon": 119.58
+    },
+    {
+     "key": "jincheng",
+     "place": "Jincheng",
+     "country": "TW",
+     "lat": 24.43,
+     "lon": 118.32
+    }
+   ],
+   "chains": [
+    [
+     "taoyuan",
+     "beigan",
+     "dongyin"
+    ],
+    [
+     "tainan",
+     "magong",
+     "jincheng"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.varindia.com/news/nec-bags-tpkm3-supply-contract",
+    "https://moda.gov.tw/en/press/press-releases/15362",
+    "https://moda.gov.tw/en/press/press-releases/19582",
+    "https://moda.gov.tw/en/press/press-releases/15082"
+   ],
+   "note": "Две линии: Таоюань — Мацзу и Тайнань — Пэнху — Цзиньмэнь. Министерство цифрового развития Тайваня (MODA) пишет о них как о кабелях Taiwan–Penghu No.3, Penghu–Kinmen No.3 и Taiwan–Matsu No.3; что это и есть TPKM3, выведено по номеру и маршруту. Участок Бэйган — Дунъинь оборван 29.04.2026, ремонт обещали к концу июля 2026; итог не проверен. Для Пэнху и Цзиньмэня названы только острова: Magong и Jincheng — их главные города. Год пуска не найден. Длина 510 км — по контракту 2013 года. Chunghwa Telecom — заказчик системы и сторона, ведущая ремонт."
+  },
+  {
+   "id": "kjcn",
+   "name": "Korea–Japan Cable Network (KJCN)",
+   "status": "active",
+   "rfs_year": 2002,
+   "length_km": 500,
+   "owners": [
+    "KT",
+    "SoftBank",
+    "QTNet",
+    "NTT Communications"
+   ],
+   "landings": [
+    {
+     "key": "fukuoka",
+     "place": "Fukuoka",
+     "country": "JP",
+     "lat": 33.59,
+     "lon": 130.4
+    },
+    {
+     "key": "kitakyushu",
+     "place": "Kitakyushu",
+     "country": "JP",
+     "lat": 33.88,
+     "lon": 130.88
+    },
+    {
+     "key": "busan",
+     "place": "Busan",
+     "country": "KR",
+     "lat": 35.16,
+     "lon": 129.16
+    }
+   ],
+   "chains": [
+    [
+     "fukuoka",
+     "busan"
+    ],
+    [
+     "kitakyushu",
+     "busan"
+    ]
+   ],
+   "sources": [
+    "https://info.archives.global.fujitsu/jp/news/2001/05/25-2.html",
+    "https://www.itmedia.co.jp/broadband/0203/22/kaitei.html",
+    "https://m.corp.kt.com/eng/html/global/overview/journey.html",
+    "https://subtelforum.com/71kjcn-turns-to-ciena-for-submarine-network-upgrade/",
+    "https://www.koreatimes.co.kr/business/companies/20260916/kt-kisti-launch-koreas-1st-400-gbps-super-fast-data-highway-to-us"
+   ],
+   "note": "Два кабеля без повторителей, примерно по 250 км: Фукуока — Пусан и Китакюсю — Пусан; 500 км — сумма. Работает с 23.03.2002. В 2001 году владельцы — Japan Telecom (ныне SoftBank), Korea Telecom (KT), Kyushu Electric Power и NTT Communications; в 2015 году названы KT, SoftBank и QTNet «и другие». Участие NTT Communications подтверждено только на 2001 год. В сентябре 2026 года KT называет KJCN среди своих действующих систем."
+  },
+  {
+   "id": "hics",
+   "name": "Hawaii Inter-Island Cable System (HICS)",
+   "status": "active",
+   "rfs_year": 1994,
+   "length_km": 480,
+   "owners": [
+    "Hawaiian Telcom"
+   ],
+   "landings": [
+    {
+     "key": "lihue",
+     "place": "Lihue",
+     "country": "US",
+     "lat": 21.98,
+     "lon": -159.37
+    },
+    {
+     "key": "koolina",
+     "place": "Ko Olina",
+     "country": "US",
+     "lat": 21.34,
+     "lon": -158.12
+    },
+    {
+     "key": "honolulu",
+     "place": "Honolulu",
+     "country": "US",
+     "lat": 21.28,
+     "lon": -157.7
+    },
+    {
+     "key": "kihei",
+     "place": "Kihei",
+     "country": "US",
+     "lat": 20.76,
+     "lon": -156.45
+    },
+    {
+     "key": "kawaihae",
+     "place": "Kawaihae",
+     "country": "US",
+     "lat": 20.04,
+     "lon": -155.83,
+     "approximate": true
+    }
+   ],
+   "chains": [
+    [
+     "lihue",
+     "koolina"
+    ],
+    [
+     "honolulu",
+     "kihei",
+     "kawaihae"
+    ]
+   ],
+   "sources": [
+    "https://docs.fcc.gov/public/attachments/DA-24-821A1.txt"
+   ],
+   "note": "По решению FCC 2024 года: введён около 1994 года, около 300 миль (480 км), лицензия продлена до 29.07.2034. Участок Коко-Хед (Гонолулу) — Кихеи повреждён; решение о ремонте, замене или выводе ожидалось к концу 2024 года, итог не найден. Участки у Ко-Олины и Коко-Хед морем не соединены."
+  },
+  {
+   "id": "apollo-east-west",
+   "name": "Apollo East and West",
+   "status": "active",
+   "rfs_year": 2025,
+   "length_km": null,
+   "owners": [
+    "Grid Telecom"
+   ],
+   "landings": [
+    {
+     "key": "pachi",
+     "place": "Pachi",
+     "country": "GR",
+     "lat": 37.97,
+     "lon": 23.36
+    },
+    {
+     "key": "heraklion",
+     "place": "Heraklion",
+     "country": "GR",
+     "lat": 35.33,
+     "lon": 25.14
+    }
+   ],
+   "chains": [
+    [
+     "pachi",
+     "heraklion"
+    ]
+   ],
+   "sources": [
+    "https://subtelforum.com/?p=30367",
+    "https://www.naftemporiki.gr/english/2022734/grid-telecom-strategy-transforms-crete-into-an-international-data-gateway",
+    "https://ot.gr/2022/02/04/english-edition/grid-telecom-places-crete-on-international-broadband-maps",
+    "https://capacityglobal.com/news/grid-telecom-artemis/"
+   ],
+   "note": "Два кабеля Пахи (Мегара, Аттика) — Крит без промежуточных станций; коммерческая работа с мая 2025 года. На Крите кабели выходят в Коракье, недалеко от Ираклиона; точных координат в источниках нет, поэтому показан Ираклион. Владелец — Grid Telecom, дочерняя компания оператора сетей IPTO. Длина не подтверждена."
+  },
+  {
+   "id": "lfon",
+   "name": "Libyan Fiber Optic Network (LFON)",
+   "status": "active",
+   "rfs_year": 1999,
+   "length_km": 1600,
+   "owners": [
+    "LPTIC"
+   ],
+   "landings": [
+    {
+     "key": "zuwarah",
+     "place": "Zuwarah",
+     "country": "LY",
+     "lat": 32.93,
+     "lon": 12.08
+    },
+    {
+     "key": "zawiya",
+     "place": "Zawiya",
+     "country": "LY",
+     "lat": 32.75,
+     "lon": 12.73
+    },
+    {
+     "key": "tripoli",
+     "place": "Tripoli",
+     "country": "LY",
+     "lat": 32.89,
+     "lon": 13.19
+    },
+    {
+     "key": "khums",
+     "place": "Al Khums",
+     "country": "LY",
+     "lat": 32.65,
+     "lon": 14.26
+    },
+    {
+     "key": "misrata",
+     "place": "Misrata",
+     "country": "LY",
+     "lat": 32.38,
+     "lon": 15.09
+    },
+    {
+     "key": "sirte",
+     "place": "Sirte",
+     "country": "LY",
+     "lat": 31.21,
+     "lon": 16.59
+    },
+    {
+     "key": "raslanuf",
+     "place": "Ras Lanuf",
+     "country": "LY",
+     "lat": 30.5,
+     "lon": 18.57,
+     "approximate": true
+    },
+    {
+     "key": "brega",
+     "place": "Al Burayqah",
+     "country": "LY",
+     "lat": 30.41,
+     "lon": 19.57
+    },
+    {
+     "key": "benghazi",
+     "place": "Benghazi",
+     "country": "LY",
+     "lat": 32.12,
+     "lon": 20.07
+    },
+    {
+     "key": "tolmeta",
+     "place": "Tolmeta",
+     "country": "LY",
+     "lat": 32.71,
+     "lon": 20.95,
+     "approximate": true
+    },
+    {
+     "key": "derna",
+     "place": "Derna",
+     "country": "LY",
+     "lat": 32.77,
+     "lon": 22.64
+    },
+    {
+     "key": "tobruk",
+     "place": "Tobruk",
+     "country": "LY",
+     "lat": 32.09,
+     "lon": 23.95
+    }
+   ],
+   "chains": [
+    [
+     "zuwarah",
+     "zawiya",
+     "tripoli",
+     "khums",
+     "misrata",
+     "sirte",
+     "raslanuf",
+     "brega",
+     "benghazi",
+     "tolmeta",
+     "derna",
+     "tobruk"
+    ]
+   ],
+   "sources": [
+    "https://www.lightwaveonline.com/business/earnings-statements/article/16668879/libyan-fibre-deployments-aid-modernisation",
+    "https://www.sdxcentral.com/news/medusa-subsea-cable-to-land-in-libya/",
+    "https://www.worldbank.org/content/dam/Worldbank/document/MNA/Broadband_report/Broadband_MENA_annexes.pdf"
+   ],
+   "note": "Береговая гирлянда из 11 безусилительных участков; 12 городов названы в Lightwave. SDxCentral (ноябрь 2023) пишет о 13 точках, тринадцатая не названа; оттуда же признак работы (настоящее время), отдельного сообщения оператора о текущем состоянии нет. Заказчик 1998 года — GPTC, поставщик Alcatel; сейчас магистральной оптикой владеет холдинг LPTIC (Всемирный банк, 2014) — LFON там по имени не назван. Карта Ливии в отчёте банка построена по TeleGeography и не использовалась. Координаты Ras Lanuf и Tolmeta указаны вручную: в GeoNames cities500 их нет."
+  },
+  {
+   "id": "medloop",
+   "name": "Medloop",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": null,
+   "owners": [
+    "Medloop France (Sipartech)"
+   ],
+   "landings": [
+    {
+     "key": "barcelona",
+     "place": "Barcelona",
+     "country": "ES",
+     "lat": 41.39,
+     "lon": 2.16
+    },
+    {
+     "key": "marseille",
+     "place": "Marseille",
+     "country": "FR",
+     "lat": 43.3,
+     "lon": 5.37
+    },
+    {
+     "key": "genoa",
+     "place": "Genoa",
+     "country": "IT",
+     "lat": 44.41,
+     "lon": 8.93
+    }
+   ],
+   "chains": [
+    [
+     "barcelona",
+     "marseille",
+     "genoa"
+    ]
+   ],
+   "sources": [
+    "https://retn_newsroom.prowly.com/397670-retn-integrates-medloop-subsea-route-for-high-resilience-connectivity-between-marseille-paris-and-milan",
+    "https://www.sipartech.com/a-propos/histoire-vision-eres.html",
+    "https://dcmag.fr/medloop-le-17eme-cable-sous-marin-qui-atterrit-a-marseille/"
+   ],
+   "note": "Работа подтверждена: RETN в апреле 2025 подключила спектр системы. Год не подтверждён: запуск планировался на 2023 (DCmag), в хронике Sipartech маршрут по Medloop стоит под 2024 годом; прямого сообщения о вводе не найдено, вероятный год — 2024. Длина в открытых источниках не найдена. Аяччо не включён: высадку называли в планах (DCmag и Equinix, начало 2023), но после запуска RETN называет только Марсель, Геную и Барселону. Порядок точек условный."
+  },
+  {
+   "id": "dhiraagu-domestic",
+   "name": "Dhiraagu Domestic Submarine Cable Network (DDSCN)",
+   "status": "active",
+   "rfs_year": 2012,
+   "length_km": 1253,
+   "owners": [
+    "Dhiraagu"
+   ],
+   "landings": [
+    {
+     "key": "kulhudhuffushi",
+     "place": "Kulhudhuffushi",
+     "country": "MV",
+     "lat": 6.62,
+     "lon": 73.07
+    },
+    {
+     "key": "eydhafushi",
+     "place": "Eydhafushi",
+     "country": "MV",
+     "lat": 5.1,
+     "lon": 73.07
+    },
+    {
+     "key": "hulhumale",
+     "place": "Hulhumale",
+     "country": "MV",
+     "lat": 4.21,
+     "lon": 73.54
+    },
+    {
+     "key": "dhangethi",
+     "place": "Dhangethi",
+     "country": "MV",
+     "lat": 3.607,
+     "lon": 72.955,
+     "approximate": true
+    },
+    {
+     "key": "gan",
+     "place": "Gan",
+     "country": "MV",
+     "lat": 1.9,
+     "lon": 73.54,
+     "approximate": true
+    },
+    {
+     "key": "gadhdhoo",
+     "place": "Gadhdhoo",
+     "country": "MV",
+     "lat": 0.29,
+     "lon": 73.46
+    },
+    {
+     "key": "fuvahmulah",
+     "place": "Fuvahmulah",
+     "country": "MV",
+     "lat": -0.3,
+     "lon": 73.42
+    },
+    {
+     "key": "hithadhoo",
+     "place": "Hithadhoo",
+     "country": "MV",
+     "lat": -0.6,
+     "lon": 73.08
+    }
+   ],
+   "chains": [
+    [
+     "kulhudhuffushi",
+     "eydhafushi",
+     "hulhumale",
+     "dhangethi",
+     "gan",
+     "gadhdhoo",
+     "fuvahmulah",
+     "hithadhoo"
+    ]
+   ],
+   "sources": [
+    "https://www.developingtelecoms.com/telecom-technology/optical-fixed-networks/3681-cable-laying-operation-underway-in-the-maldives.html",
+    "https://www.telecompaper.com/news/nec-dhiraagu-partner-on-submarine-cable-system-in-maldives--796529",
+    "https://corporatemaldives.com/how-dhiraagu-connected-an-island-economy/",
+    "https://subtelforum.com/subsea-cable-boosts-connectivity-in-maldives/"
+   ],
+   "note": "Восемь островов — по контракту NEC 2011 года (длина тогда называлась около 1017 км); в январе 2012 Dhiraagu назвала 1253 км, эта же цифра у SubTel Forum в 2024. Gan — остров Gan атолла Лааму, не Gan на Адду. Порядок — с севера на юг, как описан в источнике. Не включены: более ранний участок Лааму — Гаафу-Даалу 237 км (2006–2007) и расширение DSCoM 2024 года (168,5 км, вместе с Ooredoo: Hulhumale, Maafushi, Maamigili, Kudahuvadhoo). Сайты dhiraagu.com.mv и nec.com отвечают 403 — стоит открыть вручную: https://www.dhiraagu.com.mv/about-us/corporate-information/milestones-and-achievements."
+  },
+  {
+   "id": "ooredoo-maldives-nationwide",
+   "name": "Nationwide Submarine Cable (Ooredoo Maldives)",
+   "status": "active",
+   "rfs_year": 2016,
+   "length_km": 1200,
+   "owners": [
+    "Ooredoo Maldives"
+   ],
+   "landings": [
+    {
+     "key": "kulhudhuffushi",
+     "place": "Kulhudhuffushi",
+     "country": "MV",
+     "lat": 6.62,
+     "lon": 73.07
+    },
+    {
+     "key": "eydhafushi",
+     "place": "Eydhafushi",
+     "country": "MV",
+     "lat": 5.1,
+     "lon": 73.07
+    },
+    {
+     "key": "hulhumale",
+     "place": "Hulhumale",
+     "country": "MV",
+     "lat": 4.21,
+     "lon": 73.54
+    },
+    {
+     "key": "kolhufushi",
+     "place": "Kolhufushi",
+     "country": "MV",
+     "lat": 2.775,
+     "lon": 73.425,
+     "approximate": true
+    },
+    {
+     "key": "thinadhoo",
+     "place": "Thinadhoo",
+     "country": "MV",
+     "lat": 0.53,
+     "lon": 73.0
+    },
+    {
+     "key": "hithadhoo",
+     "place": "Hithadhoo",
+     "country": "MV",
+     "lat": -0.6,
+     "lon": 73.08
+    }
+   ],
+   "chains": [
+    [
+     "kulhudhuffushi",
+     "eydhafushi",
+     "hulhumale",
+     "kolhufushi",
+     "thinadhoo",
+     "hithadhoo"
+    ]
+   ],
+   "sources": [
+    "https://www.huawei.com/en/news/2016/12/ooredoo-huawei-submarine-cable-maldives",
+    "https://edition.mv/business/2000",
+    "https://hoteliermaldives.com/ooredoo-successfully-deploys-nationwide-submarine-cable-across-maldives/"
+   ],
+   "note": "Торжественный запуск 16.12.2016 (Huawei), последняя высадка в Kulhudhuffushi — в начале января 2017 (The Edition), то есть полностью линия готова в 2017. The Edition пишет о семи станциях, но называет шесть; у Huawei тоже шесть островов."
+  },
+  {
+   "id": "dhiraagu-slt",
+   "name": "Dhiraagu–SLT Submarine Cable Network",
+   "status": "active",
+   "rfs_year": 2006,
+   "length_km": null,
+   "owners": [
+    "Dhiraagu",
+    "Sri Lanka Telecom"
+   ],
+   "landings": [
+    {
+     "key": "male",
+     "place": "Male",
+     "country": "MV",
+     "lat": 4.18,
+     "lon": 73.51
+    },
+    {
+     "key": "colombo",
+     "place": "Colombo",
+     "country": "LK",
+     "lat": 6.94,
+     "lon": 79.85
+    }
+   ],
+   "chains": [
+    [
+     "male",
+     "colombo"
+    ]
+   ],
+   "sources": [
+    "https://www.slt.lk/content/consortium-starts-deployment-sea-me-we-5-cable-system",
+    "https://www.lightwaveonline.com/network-design/article/16670454/nec-tapped-for-submarine-network-linking-maldives-and-sri-lanka",
+    "https://www.ft.lk/article/442953/SLT-s-global-connectivity-services-empower-Maldives--internet",
+    "https://lirneasia.net/2006/12/more-on-maldives/"
+   ],
+   "note": "Введён в декабре 2006 (SLT, LIRNEasia), официальное открытие — январь 2007. Длина не подтверждена: Lightwave даёт около 1100 км вместе с внутренними участками на Мальдивах; 850 км — только в пересказе поиска, страница https://lankapage.wordpress.com/2007/01/12/slt-inaugurates-dhiraagu-between-sri-lanka-and-maldives/ не ответила, стоит открыть вручную. Работа подтверждена на 2015 год (Daily FT); о выводе из эксплуатации сообщений не найдено. Станция на Мальдивах может быть в Hulhumale, открытые страницы называют Male."
+  },
+  {
+   "id": "saudi-vision-cable",
+   "name": "Saudi Vision Cable",
+   "status": "active",
+   "rfs_year": 2022,
+   "length_km": 1160,
+   "owners": [
+    "stc"
+   ],
+   "landings": [
+    {
+     "key": "jeddah",
+     "place": "Jeddah",
+     "country": "SA",
+     "lat": 21.49,
+     "lon": 39.19
+    },
+    {
+     "key": "yanbu",
+     "place": "Yanbu",
+     "country": "SA",
+     "lat": 24.09,
+     "lon": 38.06
+    },
+    {
+     "key": "duba",
+     "place": "Duba",
+     "country": "SA",
+     "lat": 27.35,
+     "lon": 35.69
+    },
+    {
+     "key": "haql",
+     "place": "Haql",
+     "country": "SA",
+     "lat": 29.29,
+     "lon": 34.95
+    }
+   ],
+   "chains": [
+    [
+     "jeddah",
+     "yanbu",
+     "duba",
+     "haql"
+    ]
+   ],
+   "sources": [
+    "https://www.arabnews.com/corporate-and-sponsored-content/stc-launches-first-high-speed-submarine-cable-in-red-sea-2152131",
+    "https://www.techerati.com/news-hub/stc-launches-subsea-cable-in-red-sea/",
+    "http://capacityglobal.com/article/2cb1q4ff523t0hnkp3wg0/news/8-future-middle-east-submarine-cable-projects"
+   ],
+   "note": "В августе 2022 запущена первая станция — Джидда (Techerati). Остальные три названы владельцем как точки системы, окончание Capacity ожидал в конце 2023; отдельного подтверждения их ввода не открыто: stc.com.sa, stc.com и center3.com отвечают 401/403 — проверить вручную https://www.stc.com.sa/content/stc/sa/en/wholesale/investment.html. Длина у stc 1160 км, у Capacity 1071 км. По Capacity магистраль идёт Джидда — Хакль, Янбу и Дуба — ответвления; на схеме показаны по пути."
+  },
+  {
+   "id": "piano-isole-minori",
+   "name": "Piano Isole Minori",
+   "status": "active",
+   "rfs_year": 2024,
+   "length_km": 860,
+   "owners": [
+    "Infratel Italia"
+   ],
+   "landings": [
+    {
+     "key": "elba",
+     "place": "Portoferraio",
+     "country": "IT",
+     "lat": 42.815,
+     "lon": 10.324
+    },
+    {
+     "key": "capraia",
+     "place": "Capraia Isola",
+     "country": "IT",
+     "lat": 43.046,
+     "lon": 9.837
+    },
+    {
+     "key": "trapani",
+     "place": "Trapani",
+     "country": "IT",
+     "lat": 38.018,
+     "lon": 12.52
+    },
+    {
+     "key": "levanzo",
+     "place": "Levanzo",
+     "country": "IT",
+     "lat": 37.987,
+     "lon": 12.342,
+     "approximate": true
+    },
+    {
+     "key": "marettimo",
+     "place": "Marettimo",
+     "country": "IT",
+     "lat": 37.968,
+     "lon": 12.074
+    },
+    {
+     "key": "patti",
+     "place": "Patti",
+     "country": "IT",
+     "lat": 38.154,
+     "lon": 14.964
+    },
+    {
+     "key": "vulcano",
+     "place": "Vulcano",
+     "country": "IT",
+     "lat": 38.415,
+     "lon": 14.961,
+     "approximate": true
+    },
+    {
+     "key": "lipari",
+     "place": "Lipari",
+     "country": "IT",
+     "lat": 38.469,
+     "lon": 14.953
+    },
+    {
+     "key": "salina",
+     "place": "Malfa",
+     "country": "IT",
+     "lat": 38.574,
+     "lon": 14.838
+    },
+    {
+     "key": "filicudi",
+     "place": "Filicudi",
+     "country": "IT",
+     "lat": 38.567,
+     "lon": 14.577,
+     "approximate": true
+    },
+    {
+     "key": "alicudi",
+     "place": "Alicudi",
+     "country": "IT",
+     "lat": 38.537,
+     "lon": 14.36,
+     "approximate": true
+    },
+    {
+     "key": "panarea",
+     "place": "Panarea",
+     "country": "IT",
+     "lat": 38.643,
+     "lon": 15.073,
+     "approximate": true
+    },
+    {
+     "key": "stromboli",
+     "place": "Stromboli",
+     "country": "IT",
+     "lat": 38.802,
+     "lon": 15.236
+    },
+    {
+     "key": "marsala",
+     "place": "Marsala",
+     "country": "IT",
+     "lat": 37.797,
+     "lon": 12.437
+    },
+    {
+     "key": "pantelleria",
+     "place": "Pantelleria",
+     "country": "IT",
+     "lat": 36.838,
+     "lon": 11.954
+    },
+    {
+     "key": "linosa",
+     "place": "Linosa",
+     "country": "IT",
+     "lat": 35.863,
+     "lon": 12.862,
+     "approximate": true
+    },
+    {
+     "key": "lampedusa",
+     "place": "Lampedusa",
+     "country": "IT",
+     "lat": 35.509,
+     "lon": 12.617
+    },
+    {
+     "key": "palermo",
+     "place": "Palermo",
+     "country": "IT",
+     "lat": 38.12,
+     "lon": 13.36
+    },
+    {
+     "key": "ustica",
+     "place": "Ustica",
+     "country": "IT",
+     "lat": 38.705,
+     "lon": 13.189
+    },
+    {
+     "key": "gaeta",
+     "place": "Gaeta",
+     "country": "IT",
+     "lat": 41.216,
+     "lon": 13.57
+    },
+    {
+     "key": "ponza",
+     "place": "Ponza",
+     "country": "IT",
+     "lat": 40.891,
+     "lon": 12.959
+    },
+    {
+     "key": "ventotene",
+     "place": "Ventotene",
+     "country": "IT",
+     "lat": 40.798,
+     "lon": 13.432
+    },
+    {
+     "key": "portoscuso",
+     "place": "Portoscuso",
+     "country": "IT",
+     "lat": 39.207,
+     "lon": 8.382
+    },
+    {
+     "key": "carloforte",
+     "place": "Carloforte",
+     "country": "IT",
+     "lat": 39.148,
+     "lon": 8.304
+    },
+    {
+     "key": "sannicandro",
+     "place": "San Nicandro Garganico",
+     "country": "IT",
+     "lat": 41.836,
+     "lon": 15.567
+    },
+    {
+     "key": "tremiti",
+     "place": "Isole Tremiti",
+     "country": "IT",
+     "lat": 42.1215,
+     "lon": 15.494
+    }
+   ],
+   "chains": [
+    [
+     "elba",
+     "capraia"
+    ],
+    [
+     "trapani",
+     "levanzo",
+     "marettimo"
+    ],
+    [
+     "patti",
+     "vulcano",
+     "lipari",
+     "salina",
+     "filicudi",
+     "alicudi"
+    ],
+    [
+     "lipari",
+     "panarea",
+     "stromboli"
+    ],
+    [
+     "marsala",
+     "pantelleria",
+     "linosa",
+     "lampedusa"
+    ],
+    [
+     "palermo",
+     "ustica"
+    ],
+    [
+     "gaeta",
+     "ponza",
+     "ventotene"
+    ],
+    [
+     "portoscuso",
+     "carloforte"
+    ],
+    [
+     "sannicandro",
+     "tremiti"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.infratelitalia.it/infratel-italia-per-il-pnrr/piano-isole-minori",
+    "https://www.infratelitalia.it/sites/infratel.mise.gov.it/files/Aggiornamento%20listino%20prezzi%20Isole%20Minori%20-%20Delibera%20AGCOM.pdf",
+    "https://www.infratelitalia.it/archivio-news/notizie/reti-ultraveloci-piano-isole-minori-completati-i-lavori-il-collegamento-con",
+    "https://www.infratelitalia.it/sites/infratel.mise.gov.it/files/-/media/infratel/documents/piano-isole-minori-a-consultazionecleaned.pdf",
+    "https://www.iltempo.it/adnkronos/2022/05/31/news/piano-isole-minori-in-arrivo-la-banda-ultralarga-31818262/"
+   ],
+   "note": "Девять отдельных систем, 21 участок. Список участков — из прейскуранта Infratel, утверждённого AGCOM (решение 181/25/CONS): это построенные связи, они отличаются от плана 2021 года (Патти — Вулькано — Липари вместо Патти — Салина, Пантеллерия — Линоза вместо Пантеллерия — Лампедуза). Все работы завершены в ноябре 2024, проект закрыт в декабре 2024; дата первого трафика не найдена. Длина 860 км — плановая (Adnkronos, 2022), итоговая не опубликована. Прейскурант называет острова, а не посёлки: места взяты по координатам станций плана 2021 года (Эльба — Portoferraio, Салина — Malfa, Сан-Пьетро — Carloforte), для Вулькано координаты указаны вручную; станция Палермо по координатам ближе к Sferracavallo. Infratel — государственный исполнитель и продавец прав на волокна, подрядчик — Elettra. Не показаны: Вентотене — Санто-Стефано, Стинтино — Азинара, Сан-Домино — Сан-Никола."
+  },
+  {
+   "id": "anel-acores",
+   "name": "Anel Açores (Azores Ring)",
+   "status": "active",
+   "rfs_year": 1998,
+   "length_km": 839,
+   "owners": [
+    "MEO (Altice Portugal)"
+   ],
+   "landings": [
+    {
+     "key": "pontadelgada",
+     "place": "Ponta Delgada",
+     "country": "PT",
+     "lat": 37.74,
+     "lon": -25.67
+    },
+    {
+     "key": "viladoporto",
+     "place": "Vila do Porto",
+     "country": "PT",
+     "lat": 36.95,
+     "lon": -25.15,
+     "approximate": true
+    },
+    {
+     "key": "madalena",
+     "place": "Madalena",
+     "country": "PT",
+     "lat": 38.53,
+     "lon": -28.53
+    },
+    {
+     "key": "horta",
+     "place": "Horta",
+     "country": "PT",
+     "lat": 38.53,
+     "lon": -28.63
+    },
+    {
+     "key": "velas",
+     "place": "Velas",
+     "country": "PT",
+     "lat": 38.68,
+     "lon": -28.21
+    },
+    {
+     "key": "graciosa",
+     "place": "Santa Cruz da Graciosa",
+     "country": "PT",
+     "lat": 39.09,
+     "lon": -28.01
+    },
+    {
+     "key": "angra",
+     "place": "Angra do Heroísmo",
+     "country": "PT",
+     "lat": 38.65,
+     "lon": -27.22
+    }
+   ],
+   "chains": [
+    [
+     "pontadelgada",
+     "viladoporto",
+     "madalena",
+     "horta",
+     "velas",
+     "graciosa",
+     "angra",
+     "pontadelgada"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.berec.europa.eu/system/files/2025-12/BoR%20(25)%20171_BEREC%20Report%20on%20domestic%20submarine%20cables%20connectivity%20in%20Europe_1.pdf",
+    "https://www.fpc.pt/wp-content/uploads/2017/07/Cat%C3%A1logo-da-exposi%C3%A7%C3%A3o-3.pdf",
+    "https://jornalacores9.pt/2024/08/13/governo-cria-grupo-de-projeto-anel-interilhas-que-tem-de-concluir-trabalho-ate-outubro/",
+    "http://www.centroatl.pt/netnews/nn_ano1/nn8_acor.html"
+   ],
+   "note": "Кольцо семи островов без Флореша и Корву; порядок — по карте ANACOM в отчёте BEREC (рис. 9). Карта подписывает города, но не станции: у Грасиозы линия подходит к южному берегу, поэтому город там приблизительный. Длина 839,357 км и год — каталог Fundação Portuguesa das Comunicações по данным PT Portugal. Срок службы 25 лет истёк, замена готовится, но кольцо работает (2024–2025). Кабель Fibroglobal (Грасиоза — Корву — Флореш — Фаял, около 635 км) — отдельная система, сюда не входит."
+  },
+  {
+   "id": "orval-alval",
+   "name": "ORVAL/ALVAL",
+   "status": "active",
+   "rfs_year": 2020,
+   "length_km": 770,
+   "owners": [
+    "Algérie Télécom"
+   ],
+   "landings": [
+    {
+     "key": "oran",
+     "place": "Oran",
+     "country": "DZ",
+     "lat": 35.7,
+     "lon": -0.64
+    },
+    {
+     "key": "valencia",
+     "place": "Valencia",
+     "country": "ES",
+     "lat": 39.47,
+     "lon": -0.38
+    },
+    {
+     "key": "algiers",
+     "place": "Algiers",
+     "country": "DZ",
+     "lat": 36.75,
+     "lon": 3.06
+    }
+   ],
+   "chains": [
+    [
+     "oran",
+     "valencia"
+    ],
+    [
+     "valencia",
+     "algiers"
+    ]
+   ],
+   "sources": [
+    "https://subtelforum.com/alval-orval-cable-in-service/",
+    "https://lapatrienews.dz/internet-le-cable-sous-marin-alval-orval-operationnel/",
+    "https://algerie-eco.com/2019/12/05/internet-mise-service-cable-sous-marin-reliant-algerie-espagne/"
+   ],
+   "note": "Введён 31.12.2020 (министерство связи Алжира); открытие в Валенсии прошло ещё 05.12.2019. Около 800 км всего, из них 770 км под водой — указана подводная часть. Алжирская станция — El Djamila. В море одно ответвительное устройство, его место в источниках не названо, поэтому ветви сведены в Валенсии."
+  },
+  {
+   "id": "aletar",
+   "name": "ALETAR",
+   "status": "active",
+   "rfs_year": 1997,
+   "length_km": 787,
+   "owners": [
+    "Syrian Telecom"
+   ],
+   "landings": [
+    {
+     "key": "tartus",
+     "place": "Tartus",
+     "country": "SY",
+     "lat": 34.89,
+     "lon": 35.89
+    },
+    {
+     "key": "alexandria",
+     "place": "Alexandria",
+     "country": "EG",
+     "lat": 31.2,
+     "lon": 29.92
+    }
+   ],
+   "chains": [
+    [
+     "tartus",
+     "alexandria"
+    ]
+   ],
+   "sources": [
+    "https://sana.sy/locals/2503853/",
+    "https://alikhbariah.com/%D8%A7%D9%84%D8%B3%D9%88%D8%B1%D9%8A%D8%A9-%D9%84%D9%84%D8%A7%D8%AA%D8%B5%D8%A7%D9%84%D8%A7%D8%AA-%D8%AA%D8%B9%D9%84%D9%86-%D8%A5%D8%B9%D8%A7%D8%AF%D8%A9-%D8%AA%D8%B4%D8%BA%D9%8A%D9%84-%D8%A7%D9%84/",
+    "https://www.telecompaper.com/news/underwater-cables-profiled--82266",
+    "https://www.worldbank.org/content/dam/Worldbank/document/MNA/Broadband_report/Broadband_MENA_annexes.pdf"
+   ],
+   "note": "Работает: в июне 2026 повреждён у Тартуса, 16.06.2026 ремонт завершён, трафик восстановлен (SANA). Год и 787 км — сирийское гостелевидение; Telecompaper до запуска (1996) называл 760 км. Подтверждён только сирийский владелец; египетский совладелец (вероятно, Telecom Egypt) в открытых страницах не назван. Имя ALETAR дают Telecompaper и Всемирный банк (станция Александрия), сирийские новости пишут «международный кабель Тартус — Александрия»."
+  },
+  {
+   "id": "share",
+   "name": "SHARE",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 720,
+   "owners": [
+    "Sénégal Numérique SA"
+   ],
+   "landings": [
+    {
+     "key": "dakar",
+     "place": "Dakar",
+     "country": "SN",
+     "lat": 14.69,
+     "lon": -17.44
+    },
+    {
+     "key": "praia",
+     "place": "Praia",
+     "country": "CV",
+     "lat": 14.93,
+     "lon": -23.51
+    }
+   ],
+   "chains": [
+    [
+     "dakar",
+     "praia"
+    ]
+   ],
+   "sources": [
+    "https://oceannews.com/news/subsea-cable/hmn-tech-completes-marine-installation-of-share-cable/",
+    "https://www.osiris.sn/cap-vert-telecom-coupe-internet-a-l-administration-senegalaise-pour-factures.html",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/20942-mali-and-senegal-interconnect-national-fibre-networks.html",
+    "https://www.wearetech.africa/en/fils-uk/news/telecom/the-senegal-cabo-verde-optic-fiber-interconnection-project-is-95-completed-senum-sa"
+   ],
+   "note": "Работает: в сентябре 2026 Cabo Verde Telecom на сутки отключала связь по кабелю из-за долга (OSIRIS), в октябре 2026 Developing Telecoms описывает его как действующий. Год начала работы не подтверждён: морская прокладка закончена в январе 2022, ввод обещали в I квартале 2022, но в январе 2023 готовность была 95 %, а открытие только ожидалось."
+  },
+  {
+   "id": "mars",
+   "name": "Mauritius and Rodrigues Submarine Cable System (MARS)",
+   "status": "active",
+   "rfs_year": 2019,
+   "length_km": 730,
+   "owners": [
+    "Mauritius Telecom"
+   ],
+   "landings": [
+    {
+     "key": "jacotet",
+     "place": "Bel Ombre",
+     "country": "MU",
+     "lat": -20.49,
+     "lon": 57.43
+    },
+    {
+     "key": "rodrigues",
+     "place": "Port Mathurin",
+     "country": "MU",
+     "lat": -19.68,
+     "lon": 63.42
+    }
+   ],
+   "chains": [
+    [
+     "jacotet",
+     "rodrigues"
+    ]
+   ],
+   "sources": [
+    "https://environment.govmu.org/Documents/eia/eiareports/2018/2707%20-%20MARS%20SSubmarine/chap8.pdf",
+    "https://ict.io/mars-fibre-optic-cable-goes-into-service/",
+    "https://www.huawei.com/en/news/2018/11/huawei-marine-mars-cable-rodrigues-island"
+   ],
+   "note": "Запуск 16.02.2019 (ICT.io). Высадки — из оценки воздействия на среду Mauritius Telecom: пляж La Prairie со станцией Baie du Jacotet и пляж Grand Baie со станцией Mont Venus; указаны ближайшие посёлки GeoNames (Bel Ombre, Port Mathurin). Длина 730 км — Huawei Marine после прокладки; в проекте 709 км, у PCCW Global 700 км. Владелец — по тендеру, который выиграла Mauritius Telecom; прямой формулировки о праве собственности нет."
+  },
+  {
+   "id": "omran-epeg",
+   "name": "OMRAN/EPEG",
+   "status": "active",
+   "rfs_year": 2013,
+   "length_km": null,
+   "owners": [
+    "Omantel",
+    "Telecommunication Infrastructure Company of Iran (TIC)"
+   ],
+   "landings": [
+    {
+     "key": "barka",
+     "place": "Barkā’",
+     "country": "OM",
+     "lat": 23.68,
+     "lon": 57.89
+    },
+    {
+     "key": "diba",
+     "place": "Mīnā’ Dabā",
+     "country": "OM",
+     "lat": 25.65,
+     "lon": 56.27
+    },
+    {
+     "key": "khasab",
+     "place": "Khasab",
+     "country": "OM",
+     "lat": 26.18,
+     "lon": 56.25
+    },
+    {
+     "key": "jask",
+     "place": "Jask",
+     "country": "IR",
+     "lat": 25.64,
+     "lon": 57.77
+    }
+   ],
+   "chains": [
+    [
+     "barka",
+     "diba",
+     "khasab"
+    ],
+    [
+     "barka",
+     "jask"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://annualreport.omantel.om/2024/overview/enabling_global_reach.html",
+    "https://www.sec.gov/Archives/edgar/data/839923/000110465913027914/filename1.htm",
+    "https://www.lightwaveonline.com/network-design/high-speed-networks/article/16658212/europe-persia-express-gateway-cable-system-now-in-operation",
+    "https://www.trend.az/azerbaijan/2188782.html",
+    "https://www.sec.gov/Archives/edgar/data/886125/000119312512303545/filename1.htm"
+   ],
+   "note": "Диба и Хасаб — отчёт Omantel за 2024 год (OMRAN/EPEG значится на этих станциях), Барка — письмо Vodafone в SEC (2013). Иранская точка Джаск прямо не подтверждена: она названа лишь как возможная в предложении ASN на эту систему (2011), от которого ASN отказалась; кто построил кабель, не найдено. Год — запуск всего маршрута EPEG Франкфурт — Маскат в сентябре 2013. Длина морской части не найдена (около 10 000 км — весь маршрут по суше). Порядок точек и место ответвления к Ирану условные. Кабель Pishgaman Oman Iran (POI) — другая система, её Omantel указывает отдельно."
+  },
+  {
+   "id": "jaka2ladema",
+   "name": "JaKa2LaDeMa",
+   "status": "active",
+   "rfs_year": 2010,
+   "length_km": null,
+   "owners": [
+    "Telkom Indonesia"
+   ],
+   "landings": [
+    {
+     "key": "sangatta",
+     "place": "Sangatta",
+     "country": "ID",
+     "lat": 0.5,
+     "lon": 117.53
+    },
+    {
+     "key": "donggala",
+     "place": "Donggala",
+     "country": "ID",
+     "lat": -0.67,
+     "lon": 119.74
+    },
+    {
+     "key": "banjarmasin",
+     "place": "Banjarmasin",
+     "country": "ID",
+     "lat": -3.32,
+     "lon": 114.59
+    },
+    {
+     "key": "pangkalanbun",
+     "place": "Pangkalanbuun",
+     "country": "ID",
+     "lat": -2.68,
+     "lon": 111.63
+    },
+    {
+     "key": "ketapang",
+     "place": "Ketapang",
+     "country": "ID",
+     "lat": -1.84,
+     "lon": 109.98
+    },
+    {
+     "key": "pontianak",
+     "place": "Pontianak",
+     "country": "ID",
+     "lat": -0.03,
+     "lon": 109.33
+    },
+    {
+     "key": "benculuk",
+     "place": "Benculuk",
+     "country": "ID",
+     "lat": -8.43,
+     "lon": 114.22,
+     "approximate": true
+    },
+    {
+     "key": "denpasar",
+     "place": "Denpasar",
+     "country": "ID",
+     "lat": -8.65,
+     "lon": 115.22
+    },
+    {
+     "key": "mataram",
+     "place": "Mataram",
+     "country": "ID",
+     "lat": -8.58,
+     "lon": 116.12
+    }
+   ],
+   "chains": [
+    [
+     "sangatta",
+     "donggala"
+    ],
+    [
+     "banjarmasin",
+     "pangkalanbun",
+     "ketapang",
+     "pontianak"
+    ],
+    [
+     "benculuk",
+     "denpasar",
+     "mataram"
+    ]
+   ],
+   "sources": [
+    "https://www.sec.gov/Archives/edgar/data/1001807/000114554909000769/u00157exv4w4.htm",
+    "https://www.sec.gov/Archives/edgar/data/1001807/000100180715000010/telkom_20f2014.htm",
+    "https://www.sec.gov/Archives/edgar/data/1001807/000095012310033123/u00537e6vk.htm",
+    "https://lightwaveonline.com/network-design/article/16671772/fujitsu-nsw-complete-indonesian-jaka2ladema-submarine-fiber-optic-network"
+   ],
+   "note": "Три не связанных под водой участка (дальше кольца замыкаются по суше): Сангатта — Донггала; Банджармасин — Панкалан-Бун — Кетапанг — Понтианак; Бенчулук (Баньюванги, Восточная Ява) — Денпасар — Матарам. Города — по договору Telkom с консорциумом NSW — Fujitsu от 30.12.2008; завершение проекта в апреле 2010 года — отчёты Telkom 20-F. Берега высадки в договоре не названы. Длина не подтверждена: число 1 592 км видно только в поисковой выдаче по годовому отчёту Telkom за 2010 год (файл слишком велик, не открылся) — проверить вручную: https://www.sec.gov/Archives/edgar/data/1001807/000100180711000016/ar_telkom2010.htm. Бенчулука нет в GeoNames cities500, координаты приблизительные; Панкалан-Бун в GeoNames записан как Pangkalanbuun."
+  },
+  {
+   "id": "mkcs",
+   "name": "Mataram Kupang Cable System (MKCS)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 1200,
+   "owners": [
+    "Telkom Indonesia"
+   ],
+   "landings": [
+    {
+     "key": "mataram",
+     "place": "Mataram",
+     "country": "ID",
+     "lat": -8.58,
+     "lon": 116.12
+    },
+    {
+     "key": "kawindanae",
+     "place": "Kawinda Nae",
+     "country": "ID",
+     "lat": -8.13,
+     "lon": 118.0,
+     "approximate": true
+    },
+    {
+     "key": "raba",
+     "place": "Raba",
+     "country": "ID",
+     "lat": -8.46,
+     "lon": 118.75
+    },
+    {
+     "key": "waingapu",
+     "place": "Waingapu",
+     "country": "ID",
+     "lat": -9.66,
+     "lon": 120.26
+    },
+    {
+     "key": "ende",
+     "place": "Ende",
+     "country": "ID",
+     "lat": -8.84,
+     "lon": 121.66
+    },
+    {
+     "key": "kupang",
+     "place": "Kupang",
+     "country": "ID",
+     "lat": -10.17,
+     "lon": 123.61
+    }
+   ],
+   "chains": [
+    [
+     "mataram",
+     "kawindanae",
+     "raba",
+     "waingapu",
+     "ende",
+     "kupang"
+    ]
+   ],
+   "sources": [
+    "https://www.antaranews.com/berita/163934/palapa-ring-babak-baru-industri-tik",
+    "https://subtelforum.com/?p=887",
+    "https://subtelforum.com/article-index/read/wf186c0d143849276/",
+    "https://www.sec.gov/Archives/edgar/data/1001807/000095012310033123/u00537e6vk.htm",
+    "https://subtelforum.com/?p=831"
+   ],
+   "note": "Точки и порядок — по участкам из Antara (декабрь 2009): Матарам — Кавинда-Нае 292,3 км, — Раба 142,5, — Вайнгапу 307,5, — Энде 210,1, — Купанг 285,4 (сумма 1 238 км). Длина 1 200 км — поставщик Huawei Marine и статья SubTel Forum (сентябрь 2011); Telkom в 2009 году называл 1 041 км по морю. SubTel Forum говорит о семи точках на пяти островах, в плане Telkom октября 2009 года есть ещё Сумбава-Бесар — здесь не показана (в списке участков её нет). Год: Telkom ждал ввода в конце декабря 2010; ноябрь 2011 виден только в поисковой выдаче по отчёту 20-F за 2011 год (страница ответила 403) — открыть вручную: https://www.sec.gov/Archives/edgar/containers/fix060/1001807/000100180712000004/f20_0104.htm. Статус active — по статье 2011 года о сдаче системы, прямого подтверждения работы сейчас не найдено. Кавинда-Нае нет в GeoNames cities500, координаты приблизительные."
+  },
+  {
+   "id": "patara-2",
+   "name": "Patara-2",
+   "status": "active",
+   "rfs_year": 2023,
+   "length_km": 1200,
+   "owners": [
+    "Telkom Indonesia"
+   ],
+   "landings": [
+    {
+     "key": "waisai",
+     "place": "Waisai",
+     "country": "ID",
+     "lat": -0.43,
+     "lon": 130.82
+    },
+    {
+     "key": "manokwari",
+     "place": "Manokwari",
+     "country": "ID",
+     "lat": -0.86,
+     "lon": 134.06
+    },
+    {
+     "key": "sorendiweri",
+     "place": "Sorendiweri",
+     "country": "ID",
+     "lat": -0.73,
+     "lon": 135.74
+    }
+   ],
+   "chains": [
+    [
+     "waisai",
+     "manokwari",
+     "sorendiweri"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://www.lightreading.com/cable-technology/nec-completes-indonesia-s-new-subsea-cable-system",
+    "https://oceannews.com/news/subsea-cable/nec-completes-patara-2-submarine-cable-system-in-indonesia"
+   ],
+   "note": "NEC объявила о завершении и работе 02.10.2023; около 1 200 км, 2 пары волокон. Названы Вайсай, Маноквари и Супиори; Супиори — остров и округ, посёлок высадки не назван, поставлен центр округа Сорендивери. Страница NEC отвечает 403, данные — по Light Reading и Ocean News, которые пересказывают её релиз."
+  },
+  {
+   "id": "rising-8",
+   "name": "RISING 8",
+   "status": "active",
+   "rfs_year": 2026,
+   "length_km": 1128,
+   "owners": [
+    "Ketrosden Triasmitra",
+    "MoraRepublic (Moratelindo)"
+   ],
+   "landings": [
+    {
+     "key": "tanjungpakis",
+     "place": "Tanjung Pakis",
+     "country": "ID",
+     "lat": -5.95,
+     "lon": 107.1,
+     "approximate": true
+    },
+    {
+     "key": "batam",
+     "place": "Batam",
+     "country": "ID",
+     "lat": 1.15,
+     "lon": 104.02
+    }
+   ],
+   "chains": [
+    [
+     "tanjungpakis",
+     "batam"
+    ]
+   ],
+   "sources": [
+    "https://ekonomi.republika.co.id/berita/tgrxpb368/skkl-rising-8-tergelar-konektivitas-digital-indonesia-semakin-andal",
+    "https://www.cnnindonesia.com/teknologi/20260617222246-197-1370210/dukung-konektivitas-digital-morarepublic-operasikan-skkl-rising-8",
+    "https://e-book.moratelindo.co.id/annual-report-2025.html",
+    "https://triasmitra.com/services/developer"
+   ],
+   "note": "Работает только участок Танджунг-Пакис (у Джакарты, Караванг) — Танджунг-Бембан (Батам): построен в мае 2026, введён 17.06.2026. Участок Батам — Сингапур на июнь 2026 ещё не проложен, поэтому Сингапур на карте не показан; в отчёте Moratelindo за 2024 год конечная точка — Changi 1A. Длина 1 128 км — вся система вместе с сингапурским участком (в источниках 1 128,5). 16 пар волокон."
+  },
+  {
+   "id": "b3js",
+   "name": "B3JS (Jakarta–Bangka–Bintan–Batam–Singapore)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": 775,
+   "owners": [
+    "Moratelindo"
+   ],
+   "landings": [
+    {
+     "key": "jakarta",
+     "place": "Jakarta",
+     "country": "ID",
+     "lat": -6.2,
+     "lon": 106.85
+    },
+    {
+     "key": "pangkalpinang",
+     "place": "Pangkalpinang",
+     "country": "ID",
+     "lat": -2.13,
+     "lon": 106.11
+    },
+    {
+     "key": "batam",
+     "place": "Batam",
+     "country": "ID",
+     "lat": 1.15,
+     "lon": 104.02
+    },
+    {
+     "key": "singapore",
+     "place": "Singapore",
+     "country": "SG",
+     "lat": 1.32,
+     "lon": 103.95
+    },
+    {
+     "key": "tanjunguban",
+     "place": "Tanjung Uban",
+     "country": "ID",
+     "lat": 1.07,
+     "lon": 104.22,
+     "approximate": true
+    }
+   ],
+   "chains": [
+    [
+     "jakarta",
+     "pangkalpinang",
+     "batam",
+     "singapore"
+    ],
+    [
+     "batam",
+     "tanjunguban"
+    ]
+   ],
+   "landings_confirmed": false,
+   "sources": [
+    "https://e-book.moratelindo.co.id/annual-report-2024.html",
+    "https://e-book.moratelindo.co.id/annual-report-2025.html",
+    "https://triasmitra.com/services/developer",
+    "https://moratelindo.co.id/"
+   ],
+   "note": "Источники называют Джакарту, острова Банка и Бинтан, Батам и Сингапур, но не посёлки высадки. На Банке поставлен главный город Панкалпинанг; на Бинтане — Танджунг-Убан на западном берегу: морской участок Батам — Бинтан всего 16 км. Длина 775 км — морская часть по Triasmitra (строитель), с сушей 1 086 км. Год не подтверждён: в вехах Moratelindo система стоит под 2012 годом, Triasmitra даёт стройку со II квартала 2012 по II квартал 2013. Работа: B3JS есть в списке действующих международных магистралей на сайте Moratelindo; компания теперь называется Ekamas Mora Republik."
+  },
+  {
+   "id": "east-west-sacofa",
+   "name": "East-West Submarine Cable System",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": null,
+   "owners": [
+    "Sacofa"
+   ],
+   "landings": [
+    {
+     "key": "mersing",
+     "place": "Mersing",
+     "country": "MY",
+     "lat": 2.43,
+     "lon": 103.84
+    },
+    {
+     "key": "kuching",
+     "place": "Kuching",
+     "country": "MY",
+     "lat": 1.55,
+     "lon": 110.33
+    }
+   ],
+   "chains": [
+    [
+     "mersing",
+     "kuching"
+    ]
+   ],
+   "sources": [
+    "https://malaymail.com/news/malaysia/2024/12/18/teo-nie-ching-sea-h2x-undersea-cable-to-enhance-sarawaks-digital-connectivity-to-asia-pacific-by-third-quarter-of-2025/160304",
+    "https://thesun.my/news/malaysia-news/teo-most-undersea-cable-construction-are-private-investment-no-govt-funds-involved-gk10834640/",
+    "https://subtelforum.com/indonesia-demolishes-sacofas-landing-station/",
+    "https://www.kemhan.go.id/itjen/?p=12808"
+   ],
+   "note": "Работа и точки Мерсинг — Кучинг, 600 Гбит/с — заявление правительства Малайзии в парламенте (декабрь 2024). Была промежуточная станция Sacofa в Индонезии (Тарампа, острова Анамбас, построена в 2002 году): в апреле 2017 её закрыли военные, в мае 2017 снесли; поэтому индонезийские точки не показаны. Связь этой станции именно с системой East-West источники прямо не называют. Год ввода и длина не подтверждены."
+  },
+  {
+   "id": "jayabaya",
+   "name": "JAYABAYA",
+   "status": "active",
+   "rfs_year": 2018,
+   "length_km": 881,
+   "owners": [
+    "Ketrosden Triasmitra",
+    "Moratelindo"
+   ],
+   "landings": [
+    {
+     "key": "jakarta",
+     "place": "Jakarta",
+     "country": "ID",
+     "lat": -6.2,
+     "lon": 106.85
+    },
+    {
+     "key": "cirebon",
+     "place": "Cirebon",
+     "country": "ID",
+     "lat": -6.71,
+     "lon": 108.56
+    },
+    {
+     "key": "semarang",
+     "place": "Semarang",
+     "country": "ID",
+     "lat": -6.99,
+     "lon": 110.42
+    },
+    {
+     "key": "surabaya",
+     "place": "Surabaya",
+     "country": "ID",
+     "lat": -7.25,
+     "lon": 112.75
+    }
+   ],
+   "chains": [
+    [
+     "jakarta",
+     "cirebon",
+     "semarang",
+     "surabaya"
+    ]
+   ],
+   "sources": [
+    "https://triasmitra.com/services/developer",
+    "https://moratelindo.co.id/eng/news_19-11-18.html",
+    "https://inet.detik.com/telecommunication/d-4221158/proyek-kabel-optik-jakarta-surabaya-jelang-rampung",
+    "https://developingtelecoms.com/telecom-technology/optical-fixed-networks/8157-nexans-extends-indonesia-s-jayabaya-submarine-fibre-optic-cable.html"
+   ],
+   "note": "Три морских участка: Джакарта — Чиребон — Семаранг — Сурабая; берега высадки не названы. Длина 881 км — морская часть по Triasmitra (с сушей 1 227 км); Moratelindo и Nexans в 2018 году называли 915 км, detikInet — 875. Год — окончание стройки (IV квартал 2018, Triasmitra; торжественное открытие 18.09.2018 по detikInet), отдельная дата начала услуг не найдена. Владельцы: detikInet называет Triasmitra (дочерняя JMP строила, TMI обслуживает), Moratelindo в своём релизе называет линию своей; доли не раскрыты."
+  },
+  {
+   "id": "basics",
+   "name": "Batam Sarawak Internet Cable System (BaSICS)",
+   "status": "active",
+   "rfs_year": 2022,
+   "length_km": 750,
+   "owners": [
+    "irix"
+   ],
+   "landings": [
+    {
+     "key": "kuching",
+     "place": "Kuching",
+     "country": "MY",
+     "lat": 1.55,
+     "lon": 110.33
+    },
+    {
+     "key": "batam",
+     "place": "Batam",
+     "country": "ID",
+     "lat": 1.15,
+     "lon": 104.02
+    }
+   ],
+   "chains": [
+    [
+     "kuching",
+     "batam"
+    ]
+   ],
+   "sources": [
+    "https://www.irix.my/basics.php",
+    "https://inet.detik.com/telecommunication/d-6120254/kabel-bawah-laut-batam-serawak-tuntas-koneksi-internet-xl-melesat",
+    "https://www.lowyat.net/2022/283714/batam-sarawak-internet-cable-system-launches/",
+    "https://subtelforum.com/xl-axiata-announces-basic-cable-now-in-service/"
+   ],
+   "note": "Станции: Сантубонг (у Кучинга) и Танджунг-Бембан (Батам). Владелец — irix (бывшая PP Telecommunication), на сайте указано, что система принадлежит ей полностью; XL Axiata — партнёр по высадке в Батаме, в индонезийской прессе её называют соучастником. Длина: около 750 км по irix, 700 км по прессе. Работа: 01.06.2022 по XL Axiata, III квартал 2022 по irix. До Сингапура irix продаёт сквозную ёмкость (Global Switch), это не точка высадки, поэтому Сингапур не показан."
+  },
+  {
+   "id": "cat-domestic-thailand",
+   "name": "CAT Domestic Submarine System (Gulf of Thailand)",
+   "status": "active",
+   "rfs_year": null,
+   "length_km": null,
+   "owners": [
+    "National Telecom (NT)"
+   ],
+   "landings": [
+    {
+     "key": "phetchaburi",
+     "place": "Phetchaburi",
+     "country": "TH",
+     "lat": 13.11,
+     "lon": 99.94
+    },
+    {
+     "key": "chumphon",
+     "place": "Chumphon",
+     "country": "TH",
+     "lat": 10.5,
+     "lon": 99.18
+    },
+    {
+     "key": "samui",
+     "place": "Ko Samui",
+     "country": "TH",
+     "lat": 9.54,
+     "lon": 99.94
+    },
+    {
+     "key": "songkhla",
+     "place": "Songkhla",
+     "country": "TH",
+     "lat": 7.2,
+     "lon": 100.6
+    }
+   ],
+   "chains": [
+    [
+     "phetchaburi",
+     "chumphon",
+     "samui",
+     "songkhla"
+    ]
+   ],
+   "sources": [
+    "https://archive.apricot.net/apricot2012/__data/assets/pdf_file/0007/45538/03-suchok.pdf",
+    "https://peeringforum.bknix.co.th/2016/docs/Prasong%20Ruangsirikulchai%20(TCT).pdf",
+    "https://www.ntplc.co.th/en/enterprise/products-and-services/international/data-international-service"
+   ],
+   "note": "Точки и порядок — по схеме «Domestic submarine system» в докладе CAT Telecom на APRICOT 2012 (пунктир Пхетчабури — Чумпхон — Самуи — Сонгкхла). Доклад на форуме BKNIX (2016) подтверждает, что станции Чумпхон и Самуи служат только внутренней сети CAT; на сайте NT станция Пхетчабури и сейчас помечена как внутренняя. CAT с 2021 года — часть National Telecom (NT). Год и длина не подтверждены; на сайте NT может быть и пятая точка (Чонбури), страница не открылась."
+  },
+  {
+   "id": "converge-domestic",
+   "name": "Converge Domestic Submarine Cable Network",
+   "status": "active",
+   "rfs_year": 2021,
+   "length_km": 1800,
+   "owners": [
+    "Converge ICT Solutions"
+   ],
+   "landings": [
+    {
+     "key": "coron",
+     "place": "Coron",
+     "country": "PH",
+     "lat": 12.0,
+     "lon": 120.2
+    },
+    {
+     "key": "roxasmindoro",
+     "place": "Roxas",
+     "country": "PH",
+     "lat": 12.58,
+     "lon": 121.52
+    },
+    {
+     "key": "roxascity",
+     "place": "Roxas City",
+     "country": "PH",
+     "lat": 11.59,
+     "lon": 122.75
+    },
+    {
+     "key": "bogo",
+     "place": "Bogo",
+     "country": "PH",
+     "lat": 11.05,
+     "lon": 124.01
+    },
+    {
+     "key": "cdo",
+     "place": "Cagayan de Oro",
+     "country": "PH",
+     "lat": 8.48,
+     "lon": 124.65
+    },
+    {
+     "key": "buenavista",
+     "place": "Buenavista",
+     "country": "PH",
+     "lat": 8.98,
+     "lon": 125.41
+    }
+   ],
+   "chains": [
+    [
+     "coron",
+     "roxasmindoro",
+     "roxascity",
+     "bogo",
+     "cdo"
+    ],
+    [
+     "bogo",
+     "buenavista"
+    ]
+   ],
+   "sources": [
+    "https://corporate.convergeict.com/wp-content/uploads/2022/02/Converge-Final-Prospectus-2022-03-25-vF.pdf",
+    "https://www.sunstar.com.ph/pampanga/business/converge-completes-p6-b-domestic-submarine-cable-project",
+    "https://philstar.com/business/2021/10/30/2137607/converge-make-final-landing-p6-billion-domestic-submarine-cable",
+    "https://thetechcapital.com/philippines-5bn-fibre-giant-completes-p6-billion-submarine-cable/",
+    "https://subtelforum.com/converge-ict-lands-final-cable-connection-in-mindanao/"
+   ],
+   "note": "Показаны 6 названных точек из 20 станций; полный список Converge не публикует. Первая очередь: Бого (Себу) — Кагаян-де-Оро (апрель 2021); вторая: Рохас-Сити (Капис) и Буэнависта (Агусан-дель-Норте); последняя высадка — Корон (Палаван), 31.10.2021. Рохас на Миндоро — по подписи к фото в релизе (SunStar). Источники дают города, но не схему участков: порядок в цепочках — по географии, кроме Бого — Кагаян-де-Оро. Точка на севере Себу названа и как Бого, и как соседний Сан-Ремихио. 1 800 км — вся подводная сеть; завершение в ноябре 2021 — проспект Converge (март 2022)."
   }
  ]
 }

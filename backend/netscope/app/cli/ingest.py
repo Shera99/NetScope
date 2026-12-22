@@ -24,6 +24,7 @@ from netscope.ingest.public import (
     build_topology,
     collector_peer_stats,
     fetch_basemap,
+    fetch_imagery,
     fetch_latest_ribs,
     latest_ribs,
     load_geonames_data,
@@ -272,7 +273,7 @@ def basemap_cmd(
         "--max-zoom",
         min=0,
         max=12,
-        help="Верхний zoom выборки (по умолчанию NETSCOPE_BASEMAP_MAX_ZOOM, 7 ≈ 191 МБ).",
+        help="Верхний zoom выборки (по умолчанию NETSCOPE_BASEMAP_MAX_ZOOM, 7: качает ≈ 191 МБ).",
     ),
 ) -> None:
     """Выборка последней сборки подложки Protomaps до zoom (D-08); публикация — tiles publish."""
@@ -284,6 +285,20 @@ def basemap_cmd(
     typer.echo(
         f"Protomaps {report.version_label} (схема {report.build.schema_version}): "
         f"{report.size_bytes / 1e6:.0f} МБ, {state}  {report.path}"
+    )
+
+
+@ingest_app.command("imagery")
+def imagery_cmd() -> None:
+    """Снимок Земли NASA Blue Marble (26 МБ) в тайлы карты; один раз, затем tiles publish."""
+    settings = get_settings()
+    report = fetch_imagery(
+        psycopg_conninfo(settings), settings.data_dir / "ref", settings.tiles_dir
+    )
+    state = "уже были" if report.reused else f"собраны за {report.seconds:.0f} с"
+    typer.echo(
+        f"Blue Marble {report.version_label}: {report.size_bytes / 1e6:.0f} МБ, {state}; "
+        f"пик памяти {_peak_rss_mb():.0f} МБ  {report.path}"
     )
 
 

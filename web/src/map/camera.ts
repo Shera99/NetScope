@@ -56,3 +56,12 @@ export function globeZoom(points: readonly LngLat[], center: LngLat, availablePx
 export function aroundLongitude(points: readonly LngLat[], centerLon: number): LngLat[] {
   return points.map(([lon, lat]) => [centerLon + ((((lon - centerLon + 180) % 360) + 360) % 360) - 180, lat]);
 }
+
+/** Доля меньшей стороны окна под глобус при входе: вокруг остаётся небо. */
+const START_FILL = 0.78;
+
+/** Zoom при входе: глобус целиком в окне карты (диаметр шара — 512·2^zoom / π px). */
+export function startZoom(width: number, height: number): number {
+  const diameter = Math.min(width, height) * START_FILL;
+  return Math.min(Math.max(Math.log2((diameter * Math.PI) / 512), 0.6), 2.6);
+}

@@ -106,6 +106,7 @@ $P run --rm worker ingest osm-telecom
 ```
 
 ```bash
+$P run --rm worker ingest imagery        # снимок Земли NASA, один раз; пик памяти ~2 ГБ
 $P run --rm worker tiles publish
 ```
 

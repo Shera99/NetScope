@@ -84,7 +84,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod --profile tunnel up -d
 
 ```bash
 make web-install   # зависимости frontend (pnpm) в Docker-том
-make tiles         # подложка карты: выборка Protomaps до z7 (~191 МБ) и манифест слоёв
+make tiles         # подложка карты: выборка Protomaps до z7 (качает ~191 МБ, хранит 38) и манифест слоёв
 make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 проксируются на API
 ```
 
@@ -97,6 +97,7 @@ make web           # API и frontend: http://127.0.0.1:5173, запросы /v1 
 - **Подсказки поиска** в полях A и B: AS по имени и номеру, IP и префикс с origin, подводные кабели по названию (пометка «Cable», выбор открывает карточку; пробелы и дефисы не важны, опечатка допустима), затем города (GeoNames, латиницей и по-русски, с пометкой «City»). Город — не сеть: его выбор перемещает карту к городу, подсвечивает его и подсказывает, что указать как A или B. При наведении на карту видно название города под курсором. Управление с клавиатуры: стрелки, Enter, Escape.
 - **IXP:** точки IXP из экспортов IX-F allowlist с подписями (свои глифы Noto Sans, OFL — `web/public/fonts`), размер — по числу участников, при наведении — имя и число сетей; в карточке IP адреса из LAN IXP — IXP, LAN-префикс и сеть участника по IX-F.
 - **ЦОД и станции высадки (OSM):** необязательный слой, по умолчанию выключен — флажок в легенде (`?l=dc`). Точки `telecom=data_center` (~4,9 тыс.) и кольца `telecom=cable_landing_station` (62), при наведении — имя и оператор; подпись «OSM, неполно», атрибуция «© OpenStreetMap contributors» — пока слой включён.
+- **Глобус:** снимок Земли NASA Blue Marble с рельефом суши и дна, атмосфера и условное звёздное небо; вблизи (zoom 6–7) снимок сменяется векторной картой.
 - **Подводные кабели:** слой включён сразу, выключатель — в обозначениях (`?l=nocables`). Линии и точки высадки — из собственного каталога главных систем, линии условные. Клик по кабелю открывает карточку `/cable/<id>`: год, длина, владельцы, точки высадки, ссылки на источники. Пока на карте маршрут, слой скрыт.
 - **Карточки (Inspector):** `/as/174`, `/ip/8.8.8.8`, `/prefix/8.8.8.0/24` открывают карточку в панели, маршрут остаётся на карте. Номера AS в пути — ссылки на карточки. Из карточки: «Use as A», «Route to here (B)».
 - **Ссылка на маршрут:** «Copy link» даёт `?r=<route_id>`, она открывает ровно этот вариант пути.
@@ -128,7 +129,7 @@ NETSCOPE_DATABASE_URL=postgresql+psycopg://netscope:netscope@127.0.0.1:55432/net
 | `NETSCOPE_APP_ORIGINS` | backend | `http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:4173,http://localhost:4173` | Origin приложения через запятую: анонимный `POST /v1/routes/compare` с другим `Origin` — `403 CSRF_FAILED` |
 | `NETSCOPE_DATA_DIR` | backend | `data` (в compose — `/app/data`) | Каталог данных: MRT-кеш, статистика сессий, набор путей |
 | `NETSCOPE_MRT_CACHE_MAX_AGE_HOURS` | backend, worker | `72` | Воркер удаляет из MRT-кеша дампы старше этого срока, часы (08 §5.1: ≤ 72 ч). Набор дампов 11 коллекторов — около 1,6 ГБ каждые 8 ч, за 72 ч — до ~15 ГБ |
-| `NETSCOPE_BASEMAP_MAX_ZOOM` | backend, worker | `7` | Верхний zoom выборки подложки Protomaps: z6 — 45 МБ, z7 — 191 МБ, z8 — 566 МБ, z10 — 3,8 ГБ (сборка 2026-12-16); выше — овер-зум |
+| `NETSCOPE_BASEMAP_MAX_ZOOM` | backend, worker | `7` | Верхний zoom выборки подложки Protomaps: скачивается z6 — 45 МБ, z7 — 191 МБ, z8 — 566 МБ, z10 — 3,8 ГБ (сборка 2026-12-16), хранится примерно впятеро меньше; выше — овер-зум |
 | `NETSCOPE_TILES_URL_PREFIX` | backend, worker | `/tiles` | Префикс URL файлов тайлов в манифесте (на шаге 2 — домен тайлов) |
 | `NETSCOPE_WORKER_CONCURRENCY` | worker | `2` | Сколько задач воркер выполняет одновременно; тяжёлые загрузки всё равно идут по одной |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | compose | `netscope` | Учётная запись и база dev-PostgreSQL |
@@ -269,13 +270,20 @@ docker compose run --rm backend uv run --frozen netscope routes path AS6939 8.8.
 
 ### Тайлы и подложка карты
 
-Подложка — выборка ежедневной сборки [Protomaps](https://docs.protomaps.com/basemaps/downloads) (ODbL Produced Work данных OpenStreetMap): `pmtiles extract` берёт из сборки планеты только zoom 0–7, хотлинка нет — копия лежит у нас. Тайлы раздаёт сервис `tiles` (nginx, Range-запросы), Vite проксирует на него `/tiles`:
+Подложка — выборка ежедневной сборки [Protomaps](https://docs.protomaps.com/basemaps/downloads) (ODbL Produced Work данных OpenStreetMap): `pmtiles extract` берёт из сборки планеты только zoom 0–7, `tile-join` оставляет сушу, воду и границы (38 МБ вместо 191); хотлинка нет — копия лежит у нас. Тайлы раздаёт сервис `tiles` (nginx, Range-запросы), Vite проксирует на него `/tiles`:
 
 ```bash
 make tiles    # = netscope ingest basemap [--max-zoom N] + netscope tiles publish
 ```
 
-Классы: `base` — подложка, `ixf` — IXP из IX-F allowlist (точки с подписями, «неполные данные»), `open` — города GeoNames (cities5000 без частей городов, Tippecanoe, ~7 МБ; появляется после `netscope ingest geonames`), `open-osm` — ЦОД и станции высадки OSM (~1,5 МБ; после `netscope ingest osm-telecom`). `data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Векторные классы (города, IXP, ЦОД) собирает Tippecanoe.
+Снимок Земли под границами — [NASA Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) (июль 2004, 26 МБ). Набор не обновляется, команда нужна один раз; пик памяти — около 2 ГБ:
+
+```bash
+docker compose run --rm backend uv run --frozen netscope ingest imagery
+docker compose run --rm backend uv run --frozen netscope tiles publish
+```
+
+Классы: `base` — подложка, `imagery` — снимок Земли (WebP, ~10 МБ; нет его — видна векторная подложка), `ixf` — IXP из IX-F allowlist (точки с подписями, «неполные данные»), `open` — города GeoNames (cities5000 без частей городов, Tippecanoe, ~7 МБ; появляется после `netscope ingest geonames`), `open-osm` — ЦОД и станции высадки OSM (~1,5 МБ; после `netscope ingest osm-telecom`). `data/tiles/sources/` — входы классов, `data/tiles/public/` — то, что раздаётся: `base-<версия>.pmtiles`, `manifest/<N>.json` и указатель `current.json`. Публикация регистрирует файлы в `sources.artifact` с lineage, версии манифеста — в `tiles.tile_manifest`; файлы прежних версий удаляются через 7 суток. Векторные классы (города, IXP, ЦОД) собирает Tippecanoe.
 
 ### Обновление по расписанию (воркер)
 

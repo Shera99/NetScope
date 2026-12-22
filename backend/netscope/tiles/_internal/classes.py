@@ -25,9 +25,10 @@ class TileClass:
     """Лицензионный класс PMTiles и слой манифеста, который из него получается."""
 
     layer_id: str  # id слоя в манифесте (07 §11.6)
-    class_name: str  # класс D-08: base, open, open-osm, ixf, …
+    class_name: str  # класс D-08: base, imagery, open, open-osm, ixf, …
     source: SourceId  # набор, из которого собран класс (его атрибуция — в слое)
-    # extract — готовый файл от ingest (выборка Protomaps); vector — сборка Tippecanoe из БД.
+    # extract — готовый файл от ingest (выборка Protomaps, тайлы снимка); vector — сборка
+    # Tippecanoe из БД.
     kind: Literal["extract", "vector"] = "extract"
     # Ревизия содержимого файла: меняются слои или свойства — новая ревизия, новый файл.
     revision: str = ""
@@ -38,6 +39,9 @@ class TileClass:
 
 BASE = TileClass(layer_id="base", class_name="base", source=SourceId.PROTOMAPS_BASEMAP)
 """Подложка: выборка сборки Protomaps (суша, вода, границы; ODbL Produced Work)."""
+
+IMAGERY = TileClass(layer_id="imagery", class_name="imagery", source=SourceId.NASA_BLUE_MARBLE)
+"""Снимок Земли NASA Blue Marble: растр WebP под границами и слоями (решение 2026-12-22)."""
 
 OPEN = TileClass(
     layer_id="open",
@@ -79,7 +83,7 @@ CABLES = TileClass(
 )
 """Подводные кабели каталога NetScope: source-layer ``cables`` и ``landings``."""
 
-CLASSES: tuple[TileClass, ...] = (BASE, OPEN, IXF, OPEN_OSM, CABLES)
+CLASSES: tuple[TileClass, ...] = (BASE, IMAGERY, OPEN, IXF, OPEN_OSM, CABLES)
 
 MANIFEST_FILE = "current.json"
 RETAINED_DAYS = 7  # прежние версии файлов и манифеста живут ≥ 7 суток (D-08)
@@ -93,6 +97,11 @@ def public_dir(tiles_dir: Path) -> Path:
 def basemap_source_path(tiles_dir: Path, version_label: str) -> Path:
     """Выборка сборки Protomaps версии ``version_label`` (её кладёт ``ingest``)."""
     return tiles_dir / "sources" / "protomaps" / f"protomaps-{version_label}.pmtiles"
+
+
+def imagery_source_path(tiles_dir: Path, version_label: str) -> Path:
+    """Тайлы снимка Земли версии ``version_label`` (их собирает ``ingest``)."""
+    return tiles_dir / "sources" / "blue_marble" / f"blue-marble-{version_label}.pmtiles"
 
 
 def layer_version(tile_class: TileClass, dataset_label: str) -> str:

@@ -3,6 +3,7 @@
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -68,6 +69,12 @@ def _basemap(conninfo: str, tiles_dir: Path, label: str, as_of: datetime) -> Non
         upsert_dataset_version(conn, SourceId.PROTOMAPS_BASEMAP.value, label, as_of, "published")
 
 
+def _layer(current: dict[str, Any], layer_id: str) -> dict[str, Any]:
+    """Слой манифеста по id: порядок классов в записи не важен."""
+    found: dict[str, Any] = next(x for x in current["layers"] if x["id"] == layer_id)
+    return found
+
+
 def _statuses(conninfo: str) -> dict[int, str]:
     with psycopg.connect(conninfo) as conn:
         rows = conn.execute("SELECT manifest_version, status FROM tiles.tile_manifest").fetchall()
@@ -84,7 +91,7 @@ async def test_publish_writes_manifest_files_and_lineage(migrated_db: str, tmp_p
     public = public_dir(tmp_path)
     current = json.loads((public / "current.json").read_text(encoding="utf-8"))
     assert current == json.loads((public / "manifest" / "1.json").read_text(encoding="utf-8"))
-    layer = current["layers"][0]
+    layer = _layer(current, "base")
     assert layer["url"] == "/tiles/base-20261216-z3.pmtiles"
     assert (layer["version"], layer["min_zoom"], layer["max_zoom"]) == ("20261216-z3", 0, 3)
     assert layer["data_as_of"] == "2026-12-17T04:00:00Z"
@@ -137,6 +144,7 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
         (),
         (
             ("base", "DATA_REBUILDING"),
+            ("imagery", "DATA_REBUILDING"),
             ("open", "DATA_REBUILDING"),
             ("ixp", "DATA_REBUILDING"),
             ("osm", "DATA_REBUILDING"),
@@ -153,7 +161,7 @@ def test_layer_unavailable_without_data_or_permission(migrated_db: str, tmp_path
     assert denied.unavailable[0] == ("base", "SOURCE_NOT_DISPLAYABLE")
     assert list(public_dir(tmp_path).glob("*.pmtiles")) == []
     current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
-    assert current["layers"][0] == {
+    assert _layer(current, "base") == {
         "id": "base",
         "class": "base",
         "available": False,
@@ -194,7 +202,7 @@ def test_open_class_is_built_from_catalog(migrated_db: str, tmp_path: Path) -> N
     report = publish_manifest(migrated_db, tmp_path, "/tiles", now=T0)
     assert report.available == ("open",)
     current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
-    layer = current["layers"][1]
+    layer = _layer(current, "open")
     assert (layer["id"], layer["class"], layer["version"]) == (
         "open",
         "open",
@@ -239,7 +247,7 @@ def test_failed_class_keeps_layer_and_does_not_block_withdrawal(
     assert ("base", "SOURCE_NOT_DISPLAYABLE") in report.unavailable
     assert report.removed_files == ("base-20261216-z3.pmtiles",)
     current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
-    assert current["layers"][1]["url"] == f"/tiles/{old_open}"
+    assert _layer(current, "open")["url"] == f"/tiles/{old_open}"
 
 
 @pytest.mark.integration
@@ -252,4 +260,4 @@ def test_lost_basemap_file_keeps_layer(migrated_db: str, tmp_path: Path) -> None
     with pytest.raises(TilePublishError):
         publish_manifest(migrated_db, tmp_path, "/tiles", now=T0 + timedelta(hours=1))
     current = json.loads((public_dir(tmp_path) / "current.json").read_text(encoding="utf-8"))
-    assert current["layers"][0]["available"] is True
+    assert _layer(current, "base")["available"] is True

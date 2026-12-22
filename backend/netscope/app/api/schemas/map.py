@@ -37,7 +37,10 @@ class MapLayer(BaseModel):
     id: str = Field(description="Идентификатор слоя.", examples=["base"])
     class_: str = Field(
         alias="class",
-        description="Лицензионный класс PMTiles (D-08): `base`, `open`, `open-osm`, `ixf` …",
+        description=(
+            "Лицензионный класс PMTiles (D-08): `base`, `imagery` (растровый снимок Земли), "
+            "`open`, `open-osm`, `ixf`, `cables`."
+        ),
         examples=["base"],
     )
     available: bool = Field(

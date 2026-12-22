@@ -7,6 +7,10 @@
 проверено 2026-12-17). Стиль подложки во frontend написан под схему v4: сборки другой
 мажорной версии схемы не берутся.
 
+Из выборки остаются только слои и свойства, которые рисует карта (``tile-join``): суша, вода
+и границы без подписей на десятках языков, дорог и зданий. Файл z7 — 38 МБ вместо 191,
+тайлы первого экрана легче в 4–9 раз (замер 2026-12-22).
+
 Выборка кладётся в ``<tiles>/sources/protomaps/`` и регистрируется версией набора
 ``protomaps_basemap``; класс ``base`` из неё публикует модуль ``tiles``.
 """
@@ -32,7 +36,14 @@ BUILDS_URL = "https://build-metadata.protomaps.dev/builds.json"
 BUILD_URL = "https://build.protomaps.com/{key}"
 SCHEMA_MAJOR = "4"  # схема basemap v4 (слои earth, water, boundaries …)
 PMTILES = "pmtiles"
+TILE_JOIN = "tile-join"
+# Что читает стиль карты (web/src/map/basemap.ts): новый слой или свойство в стиле — сюда же
+# и новая ревизия, иначе в файле их не будет.
+KEPT_LAYERS = ("earth", "water", "boundaries")
+KEPT_PROPERTIES = ("kind", "disputed")
+_REVISION = "m1"
 _EXTRACT_TIMEOUT_S = 60 * 60
+_OSM_TIME_PREFIX = "OSM data as of "
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +59,7 @@ class ProtomapsBuild:
 class BasemapReport:
     """Итог выборки подложки."""
 
-    version_label: str  # 20261216-z8: дата сборки и верхний zoom
+    version_label: str  # 20261216-z8-m1: дата сборки, верхний zoom и ревизия состава
     path: Path
     size_bytes: int
     seconds: float
@@ -93,11 +104,16 @@ def extract_basemap(
     """
     started = time.monotonic()
     build = latest_build(client)
-    label = f"{build.key.removesuffix('.pmtiles')}-z{max_zoom}"
+    label = f"{build.key.removesuffix('.pmtiles')}-z{max_zoom}-{_REVISION}"
     out = basemap_source_path(tiles_dir, label)
     reused = out.exists()
     if not reused:
-        _extract(BUILD_URL.format(key=build.key), out, max_zoom)
+        full = out.with_name(f".{out.stem}.full.pmtiles")
+        try:
+            _extract(BUILD_URL.format(key=build.key), full, max_zoom)
+            slim_basemap(full, out)
+        finally:
+            full.unlink(missing_ok=True)
     as_of = _osm_replication_time(out) or build.uploaded
     with psycopg.connect(conninfo, autocommit=True) as conn, conn.transaction():
         sync_registry(conn)
@@ -132,8 +148,38 @@ def _extract(url: str, out: Path, max_zoom: int) -> None:
     tmp.replace(out)
 
 
+def slim_basemap(full: Path, out: Path) -> None:
+    """Оставляет в выборке слои ``KEPT_LAYERS`` со свойствами ``KEPT_PROPERTIES``.
+
+    ``tile-join`` не переносит поля метаданных сборки, поэтому момент данных OSM
+    записывается в описание файла (``--description``) — его читает ``_osm_replication_time``.
+
+    Raises:
+        DownloadError: ``tile-join`` завершился с ошибкой.
+    """
+    tmp = out.with_name(f".{out.stem}.slim.pmtiles")
+    replicated = _osm_replication_time(full)
+    cmd = [TILE_JOIN, "--quiet", "--force", "--no-tile-size-limit", "--output", str(tmp)]
+    cmd += [f"--layer={name}" for name in KEPT_LAYERS]
+    cmd += [f"--include={name}" for name in KEPT_PROPERTIES]
+    if replicated is not None:
+        cmd.append(f"--description={_OSM_TIME_PREFIX}{replicated.isoformat()}")
+    cmd.append(str(full))
+    try:
+        subprocess.run(  # noqa: S603 — фиксированная команда, без shell
+            cmd, check=True, capture_output=True, text=True, timeout=_EXTRACT_TIMEOUT_S
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        for leftover in (tmp, tmp.with_name(f"{tmp.name}-journal")):  # tile-join пишет SQLite
+            leftover.unlink(missing_ok=True)
+        detail = getattr(exc, "stderr", "") or ""
+        raise DownloadError(f"tile-join {full.name}: {str(detail).strip()[-500:]}") from exc
+    tmp.replace(out)
+
+
 def _osm_replication_time(path: Path) -> datetime | None:
-    """Момент данных OSM в сборке (``planetiler:osm:osmosisreplicationtime`` метаданных).
+    """Момент данных OSM: поле сборки ``planetiler:osm:osmosisreplicationtime`` или, после
+    ``slim_basemap``, описание файла.
 
     Сборка выкладывается через несколько часов после среза OSM: момент данных — срез.
     Нет поля или ``pmtiles`` не прочитал файл — ``None`` (берётся время выкладки).
@@ -146,7 +192,11 @@ def _osm_replication_time(path: Path) -> datetime | None:
             text=True,
             timeout=60,
         )
-        value = json.loads(shown.stdout).get("planetiler:osm:osmosisreplicationtime")
+        metadata = json.loads(shown.stdout)
+        value = metadata.get("planetiler:osm:osmosisreplicationtime")
+        described = str(metadata.get("description", ""))
+        if value is None and described.startswith(_OSM_TIME_PREFIX):
+            value = described.removeprefix(_OSM_TIME_PREFIX)
     except (subprocess.SubprocessError, ValueError):
         return None
     if not isinstance(value, str):

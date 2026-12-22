@@ -1,5 +1,8 @@
 """Подложка Protomaps в ingest: выбор сборки и выборка до zoom (D-08)."""
 
+import json
+import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -8,9 +11,21 @@ import pytest
 from test_tiles import _pmtiles
 
 from netscope.ingest._internal import basemap
-from netscope.ingest._internal.basemap import BUILDS_URL, extract_basemap, latest_build
+from netscope.ingest._internal.basemap import (
+    BUILDS_URL,
+    _osm_replication_time,
+    extract_basemap,
+    latest_build,
+    slim_basemap,
+)
 from netscope.ingest.public import DownloadError
-from netscope.tiles.public import basemap_source_path
+from netscope.tiles.public import (
+    VectorLayer,
+    basemap_source_path,
+    build_vector_tiles,
+    feature,
+    read_header,
+)
 
 BUILDS = [
     {"key": "20261214.pmtiles", "uploaded": "2026-12-14T08:57:07Z", "version": "4.15.2"},
@@ -61,11 +76,50 @@ def test_extract_registers_version_and_is_idempotent(
         first = extract_basemap(migrated_db, tmp_path, client, 3)
         second = extract_basemap(migrated_db, tmp_path, client, 3)
     assert calls == [("https://build.protomaps.com/20261216.pmtiles", 3)]
-    assert (first.version_label, first.reused, second.reused) == ("20261216-z3", False, True)
+    assert (first.version_label, first.reused, second.reused) == ("20261216-z3-m1", False, True)
     assert not old.exists()
     with psycopg.connect(migrated_db) as conn:
         rows = conn.execute(
             "SELECT v.version_label, v.status FROM sources.dataset_version v "
             "JOIN sources.data_source s USING (source_id) WHERE s.code = 'protomaps_basemap'"
         ).fetchall()
-    assert rows == [("20261216-z3", "published")]
+    assert rows == [("20261216-z3-m1", "published")]
+
+
+def test_slim_keeps_only_what_the_map_draws(tmp_path: Path) -> None:
+    """Лишние слои и подписи отброшены, zoom прежний, момент данных OSM не потерян."""
+    line = {"type": "LineString", "coordinates": [[0, 0], [40, 30]]}
+    names = {"name": "Граница", "name:en": "Border"}
+    full = build_vector_tiles(
+        [
+            feature(line, {"kind": "country", "disputed": True, **names}, layer="boundaries"),
+            feature(line, {"kind": "highway", **names}, layer="roads"),
+        ],
+        tmp_path / "full.pmtiles",
+        VectorLayer("earth", 0, 3),
+        ["--description=OSM data as of 2026-12-16T04:00:00+00:00"],
+    )
+    out = tmp_path / "slim.pmtiles"
+    slim_basemap(full, out)
+    shown = subprocess.run(  # noqa: S603 — фиксированная команда, без shell
+        ["pmtiles", "show", str(out), "--metadata"],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    layers = json.loads(shown.stdout)["vector_layers"]
+    assert [(x["id"], sorted(x["fields"])) for x in layers] == [
+        ("boundaries", ["disputed", "kind"])
+    ]
+    header = read_header(out)
+    assert (header.min_zoom, header.max_zoom) == (0, 3)
+    assert _osm_replication_time(out) == datetime(2026, 12, 16, 4, tzinfo=UTC)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["full.pmtiles", "slim.pmtiles"]
+
+
+def test_slim_failure_leaves_no_files(tmp_path: Path) -> None:
+    broken = tmp_path / "full.pmtiles"
+    broken.write_bytes(b"not tiles")
+    with pytest.raises(DownloadError, match="tile-join"):
+        slim_basemap(broken, tmp_path / "slim.pmtiles")
+    assert [p.name for p in tmp_path.iterdir()] == ["full.pmtiles"]
