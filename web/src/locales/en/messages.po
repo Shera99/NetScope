@@ -357,7 +357,7 @@ msgstr "Exchange points and cities are compared only between measured routes."
 msgid "External datasets"
 msgstr "External datasets"
 
-#: src/panels/CablePanel.tsx:105
+#: src/panels/CablePanel.tsx:112
 msgid "Facts checked at"
 msgstr "Facts checked at"
 
@@ -451,6 +451,10 @@ msgstr "IP, prefix or AS"
 msgid "Landing points ({0})"
 msgstr "Landing points ({0})"
 
+#: src/panels/CablePanel.tsx:88
+msgid "Landing towns are not fully confirmed: for some, sources give only the country or indirect evidence."
+msgstr "Landing towns are not fully confirmed: for some, sources give only the country or indirect evidence."
+
 #: src/i18n/LanguageSwitch.tsx:24
 msgid "Language"
 msgstr "Language"
@@ -530,7 +534,7 @@ msgstr "Metrics"
 msgid "Monthly"
 msgstr "Monthly"
 
-#: src/panels/CablePanel.tsx:124
+#: src/panels/CablePanel.tsx:131
 msgid "nearest town where the landing place is not in it"
 msgstr "nearest town where the landing place is not in it"
 
@@ -705,7 +709,7 @@ msgstr "Place"
 msgid "Planned for"
 msgstr "Planned for"
 
-#: src/panels/CablePanel.tsx:118
+#: src/panels/CablePanel.tsx:125
 msgid "Positions"
 msgstr "Positions"
 
@@ -946,7 +950,7 @@ msgstr "The IP addresses, prefixes, networks and cities you enter are sent to ou
 msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 msgstr "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 
-#: src/panels/CablePanel.tsx:97
+#: src/panels/CablePanel.tsx:104
 msgid "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 msgstr "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 

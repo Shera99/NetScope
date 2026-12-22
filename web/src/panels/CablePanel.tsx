@@ -83,6 +83,13 @@ export function CablePanel({ query, hasRoute }: Props) {
         <div className={styles.subhead}>
           <Trans>Landing points ({c.landings.length})</Trans>
         </div>
+        {!c.landings_confirmed && (
+          <p role="note" className={styles.small}>
+            <Trans>
+              Landing towns are not fully confirmed: for some, sources give only the country or indirect evidence.
+            </Trans>
+          </p>
+        )}
         <ol className={styles.path}>
           {c.landings.map((x) => (
             <li key={`${x.name}|${x.country}`} className={styles.pathRow}>

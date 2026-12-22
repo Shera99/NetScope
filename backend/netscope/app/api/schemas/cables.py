@@ -39,6 +39,7 @@ class CableCard(BaseModel):
                         {"name": "Virginia Beach", "country": "US", "lon": -75.98, "lat": 36.85},
                         {"name": "Sopelana", "country": "ES", "lon": -2.98, "lat": 43.38},
                     ],
+                    "landings_confirmed": True,
                     "geometry_kind": "schematic",
                     "references": ["https://example.org/marea"],
                     "source_set": ["geonames", "netscope_cables"],
@@ -65,6 +66,13 @@ class CableCard(BaseModel):
         examples=[["Meta", "Microsoft", "Telxius"]],
     )
     landings: list[CableLandingOut] = Field(description="Точки высадки.")
+    landings_confirmed: bool = Field(
+        description=(
+            "`false` — часть городов в `landings` источники не подтверждают: известна только "
+            "страна или сведения косвенные."
+        ),
+        examples=[True],
+    )
     geometry_kind: Literal["schematic"] = Field(
         default="schematic",
         description="Линия на карте условна: соединяет точки высадки по морю, это не трасса.",

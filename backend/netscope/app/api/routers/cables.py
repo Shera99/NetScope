@@ -82,6 +82,7 @@ async def get_cable_card(
             CableLandingOut(name=x.name, country=x.country_code, lon=x.lon, lat=x.lat)
             for x in cable.landings
         ],
+        landings_confirmed=cable.landings_confirmed,
         references=list(cable.source_urls),
         source_set=source_set(_SOURCES),
     )

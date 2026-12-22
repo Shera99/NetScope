@@ -1018,7 +1018,7 @@ Hostname в поиске **не резолвится** (DNS только в `res
 
 В ответе: `completeness: "partial"` для IXP, если покрытие allowlist неполное («неполно», G0-9); `attribution` — в `meta`.
 
-**Реализация `GET /v1/cables/{cable_id}` (2026-12-20).** `cable_id` — латинский slug, свойство `id` в тайлах слоя `cables`. Поля: `name`, `status` (`active`, `planned`), `rfs_year`, `length_km`, `owners`, `landings[]` (`name`, `country`, `lon`, `lat`), `geometry_kind: "schematic"`, `references[]` (страницы, по которым проверены факты), `source_set`. Это свои данные, поэтому кеш — обычный публичный GET (CDN 300 с), ETag — по версии каталога. `404` — кабеля нет или отозван GeoNames.
+**Реализация `GET /v1/cables/{cable_id}` (2026-12-20).** `cable_id` — латинский slug, свойство `id` в тайлах слоя `cables`. Поля: `name`, `status` (`active`, `planned`), `rfs_year`, `length_km`, `owners`, `landings[]` (`name`, `country`, `lon`, `lat`), `landings_confirmed` (`false` — часть городов источники не подтверждают, карточка это подписывает; с 2026-12-22), `geometry_kind: "schematic"`, `references[]` (страницы, по которым проверены факты), `source_set`. Это свои данные, поэтому кеш — обычный публичный GET (CDN 300 с), ETag — по версии каталога. `404` — кабеля нет или отозван GeoNames.
 
 ### 11.6. `GET /v1/map/layers`
 

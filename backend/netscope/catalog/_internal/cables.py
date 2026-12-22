@@ -68,6 +68,8 @@ class CableFact(_Strict):
     owners: list[str]
     landings: list[LandingFact] = Field(min_length=2)
     chains: list[list[str]] = Field(min_length=1)
+    # False — часть городов источники не подтверждают (известна страна или сведения косвенные).
+    landings_confirmed: bool = True
     sources: list[HttpUrl] = Field(min_length=1)
     note: str | None
 
@@ -173,6 +175,7 @@ class Cable:
     length_km: int | None
     owners: tuple[str, ...]
     source_urls: tuple[str, ...]
+    landings_confirmed: bool
     landings: tuple[CableLanding, ...]
 
 
@@ -238,7 +241,8 @@ def load_cables(
                 shape = geo.cables[c.id]
                 cur.execute(
                     "INSERT INTO catalog.cable (cable_id, feature_id, name, status, rfs_year, "
-                    "length_km, owners, source_urls, geom, dataset_version_id) VALUES (%s, %s, "
+                    "length_km, owners, source_urls, landings_confirmed, geom, dataset_version_id) "
+                    "VALUES (%s, %s, %s, "
                     "%s, %s, %s, %s, %s, %s, ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), %s)",
                     (
                         c.id,
@@ -249,6 +253,7 @@ def load_cables(
                         c.length_km,
                         c.owners,
                         [str(u) for u in c.sources],
+                        c.landings_confirmed,
                         json.dumps({"type": "MultiLineString", "coordinates": shape.lines}),
                         dv_id,
                     ),
@@ -298,7 +303,7 @@ async def cable_by_id(conn: AsyncConn, cable_id: str) -> Cable | None:
     """Кабель с точками высадки по порядку; нет в каталоге — None."""
     row = await fetch_one(
         conn,
-        "SELECT name, status, rfs_year, length_km, owners, source_urls "
+        "SELECT name, status, rfs_year, length_km, owners, source_urls, landings_confirmed "
         "FROM catalog.cable WHERE cable_id = %s",
         (cable_id,),
     )
@@ -310,7 +315,7 @@ async def cable_by_id(conn: AsyncConn, cable_id: str) -> Cable | None:
         "WHERE cable_id = %s ORDER BY position",
         (cable_id,),
     )
-    name, status, rfs_year, length_km, owners, urls = row
+    name, status, rfs_year, length_km, owners, urls, confirmed = row
     return Cable(
         cable_id,
         name,
@@ -319,6 +324,7 @@ async def cable_by_id(conn: AsyncConn, cable_id: str) -> Cable | None:
         length_km,
         tuple(owners),
         tuple(urls),
+        confirmed,
         tuple(CableLanding(n, cc, float(x), float(y)) for n, cc, x, y in landings),
     )
 

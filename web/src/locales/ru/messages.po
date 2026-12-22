@@ -357,7 +357,7 @@ msgstr "Точки обмена и города сравниваются тол�
 msgid "External datasets"
 msgstr "Внешние наборы данных"
 
-#: src/panels/CablePanel.tsx:105
+#: src/panels/CablePanel.tsx:112
 msgid "Facts checked at"
 msgstr "Факты проверены по"
 
@@ -451,6 +451,10 @@ msgstr "IP, префикс или AS"
 msgid "Landing points ({0})"
 msgstr "Точки высадки ({0})"
 
+#: src/panels/CablePanel.tsx:88
+msgid "Landing towns are not fully confirmed: for some, sources give only the country or indirect evidence."
+msgstr "Города высадки подтверждены не полностью: для некоторых в источниках есть только страна или косвенные сведения."
+
 #: src/i18n/LanguageSwitch.tsx:24
 msgid "Language"
 msgstr "Язык"
@@ -530,7 +534,7 @@ msgstr "Метрики"
 msgid "Monthly"
 msgstr "Раз в месяц"
 
-#: src/panels/CablePanel.tsx:124
+#: src/panels/CablePanel.tsx:131
 msgid "nearest town where the landing place is not in it"
 msgstr "где посёлка нет — ближайший город"
 
@@ -705,7 +709,7 @@ msgstr "Место"
 msgid "Planned for"
 msgstr "Запуск планируется"
 
-#: src/panels/CablePanel.tsx:118
+#: src/panels/CablePanel.tsx:125
 msgid "Positions"
 msgstr "Координаты"
 
@@ -946,7 +950,7 @@ msgstr "Введённые вами IP-адреса, префиксы, сети 
 msgid "The legal basis is our legitimate interest in running the site and keeping it secure (Article 6(1)(f) of the GDPR). Without processing your IP address the site cannot be delivered to you."
 msgstr "Правовое основание — наш законный интерес в том, чтобы сайт работал и был защищён (статья 6(1)(f) GDPR). Без обработки вашего IP-адреса сайт нельзя вам доставить."
 
-#: src/panels/CablePanel.tsx:97
+#: src/panels/CablePanel.tsx:104
 msgid "The line on the map is schematic: it joins the landing points by sea and is not the real route. Which cable carries the traffic of a route is not known."
 msgstr "Линия на карте условная: она соединяет точки высадки по морю и не повторяет настоящую трассу. По какому кабелю идёт трафик маршрута, неизвестно."
 

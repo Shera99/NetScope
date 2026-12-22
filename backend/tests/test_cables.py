@@ -82,7 +82,10 @@ def files(tmp_path: Path) -> Path:
     """Два кабеля с общей точкой east."""
     return _write(
         tmp_path / "cables",
-        [_fact("marea", ["east", "west"]), _fact("pacific-1", ["east", "fiji"], rfs_year=None)],
+        [
+            _fact("marea", ["east", "west"]),
+            _fact("pacific-1", ["east", "fiji"], rfs_year=None, landings_confirmed=False),
+        ],
     )
 
 
@@ -175,6 +178,9 @@ def test_cable_card(api: TestClient) -> None:
     assert (card["name"], card["rfs_year"], card["length_km"]) == ("MAREA", 2018, 6600)
     assert [x["name"] for x in card["landings"]] == ["East", "West"]
     assert card["geometry_kind"] == "schematic"
+    assert card["landings_confirmed"] is True
+    weak = api.get("/v1/cables/pacific-1").json()["data"]
+    assert weak["landings_confirmed"] is False
     assert card["references"] == ["https://example.org/x"]
     assert card["source_set"] == ["geonames", "netscope_cables"]
     assert {a["source_id"] for a in r.json()["meta"]["attribution"]} == set(card["source_set"])

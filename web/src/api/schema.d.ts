@@ -607,6 +607,7 @@ export interface components {
          *           "name": "Sopelana"
          *         }
          *       ],
+         *       "landings_confirmed": true,
          *       "length_km": 6600,
          *       "name": "MAREA",
          *       "owners": [
@@ -672,6 +673,12 @@ export interface components {
              * @description Точки высадки.
              */
             landings: components["schemas"]["CableLandingOut"][];
+            /**
+             * Landings Confirmed
+             * @description `false` — часть городов в `landings` источники не подтверждают: известна только страна или сведения косвенные.
+             * @example true
+             */
+            landings_confirmed: boolean;
             /**
              * Geometry Kind
              * @description Линия на карте условна: соединяет точки высадки по морю, это не трасса.
