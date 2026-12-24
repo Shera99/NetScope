@@ -1,8 +1,8 @@
-# NetScope — backend
+# NetScope backend
 
-Backend NetScope: модульный монолит на Python и FastAPI ([ADF D-01](../docs/architecture/14-architecture-decisions.md)). Обзор проекта — в [README репозитория](../README.md), правила разработки — в [CLAUDE.md](../CLAUDE.md).
+A modular monolith on Python and FastAPI. See the [main README](../README.md) for an overview and setup.
 
-Всё запускается в Docker, на хост ничего не ставится. Команды выполняются из корня репозитория:
+Everything runs in Docker. Run commands from the repository root:
 
 ```bash
 make help

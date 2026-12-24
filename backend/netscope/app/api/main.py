@@ -215,6 +215,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         openapi_tags=OPENAPI_TAGS,
         contact={"name": "NetScope", "url": "https://github.com/Shera99/NetScope"},
+        # Лицензия кода (файл LICENSE); условия данных — у каждого источника в /v1/sources.
+        license_info={"name": "GNU AGPL v3.0", "identifier": "AGPL-3.0-only"},
         openapi_url="/v1/openapi.json",
         docs_url="/v1/docs",
         redoc_url="/v1/redoc",
@@ -302,6 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             routes=app.routes,
             tags=app.openapi_tags,
             contact=app.contact,
+            license_info=app.license_info,
         )
         schema.setdefault("components", {})["securitySchemes"] = SECURITY_SCHEMES
         schema["security"] = []

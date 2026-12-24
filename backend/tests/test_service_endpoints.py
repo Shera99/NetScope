@@ -50,6 +50,13 @@ def test_service_paths_not_in_public_schema() -> None:
     assert "/readyz" not in paths
 
 
+def test_code_license_in_public_schema() -> None:
+    """Лицензия кода видна в OpenAPI: схема собирается вручную, поле легко потерять."""
+    with TestClient(create_app(UNREACHABLE_DB)) as client:
+        info = client.get("/v1/openapi.json").json()["info"]
+    assert info["license"] == {"name": "GNU AGPL v3.0", "identifier": "AGPL-3.0-only"}
+
+
 @pytest.mark.integration
 def test_readyz_ok_with_database() -> None:
     """С живой БД из Docker Compose readiness отвечает 200."""

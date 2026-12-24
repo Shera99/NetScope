@@ -3,6 +3,7 @@ name = "netscope"
 version = "0.1.0"
 description = "NetScope — Interactive Internet Infrastructure & Network Route Analysis Platform (backend)"
 readme = "README.md"
+license = "AGPL-3.0-only"
 # Целевая версия — 3.14; 3.13 — запасная (ADF §1), если доменные пакеты не соберутся.
 requires-python = ">=3.13"
 dependencies = [
